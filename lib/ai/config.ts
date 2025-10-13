@@ -13,7 +13,12 @@ export const ai = genkit({
 
 // Get the configured model based on model ID or environment variable
 // Using the correct Google AI API model identifiers with googleai/ prefix
-export function getModel(modelId?: ModelId) {
+export function getModel(modelId?: ModelId, forceFlash: boolean = false) {
+  // Force Flash for specific use cases (query generation, smart selection, recommendations, icebreakers)
+  if (forceFlash) {
+    return 'googleai/gemini-flash-latest';
+  }
+  
   const modelName = modelId || (process.env.GEMINI_MODEL as ModelId) || 'gemini-2.5-flash';
   
   // Return the Genkit model reference string

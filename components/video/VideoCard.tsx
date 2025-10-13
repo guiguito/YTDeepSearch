@@ -36,7 +36,7 @@ export function VideoCard({
   };
 
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-shadow">
+    <Card className="overflow-hidden hover:shadow-md transition-shadow">
       <div className="relative aspect-video w-full bg-muted">
         <Image
           src={video.thumbnail}
@@ -44,32 +44,28 @@ export function VideoCard({
           fill
           className="object-cover"
         />
-        <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+        <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
           {video.duration}
         </div>
         {showAIBadge && (
-          <Badge className="absolute top-2 left-2 bg-yellow-500 text-black">
-            ✨ AI Selected
+          <Badge className="absolute top-1 left-1 text-[10px] bg-yellow-500 text-black py-0 px-1.5">
+            ✨ AI
           </Badge>
         )}
       </div>
 
-      <CardHeader className="p-4">
-        <CardTitle className="line-clamp-2 text-base">{video.title}</CardTitle>
-        <CardDescription className="flex items-center gap-2 text-sm">
-          <span>{video.channelName}</span>
+      <CardHeader className="p-3 pb-2">
+        <CardTitle className="line-clamp-2 text-sm leading-tight">{video.title}</CardTitle>
+        <CardDescription className="text-xs mt-1">
+          {video.channelName}
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="p-4 pt-0 space-y-3">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+      <CardContent className="p-3 pt-0 space-y-2">
+        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <Eye className="w-3 h-3" />
             <span>{formatViews(video.viewCount)}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Clock className="w-3 h-3" />
-            <span>{video.duration}</span>
           </div>
           <div className="flex items-center gap-1">
             <Calendar className="w-3 h-3" />
@@ -78,15 +74,15 @@ export function VideoCard({
         </div>
 
         {aiReason && (
-          <p className="text-xs text-muted-foreground italic line-clamp-2">
+          <p className="text-[10px] text-muted-foreground italic line-clamp-2">
             {aiReason}
           </p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex gap-1.5">
           {!isSelected && onSelect && (
-            <Button onClick={onSelect} className="flex-1" size="sm">
-              <Plus className="w-4 h-4 mr-1" />
+            <Button onClick={onSelect} className="flex-1 h-8 text-xs" size="sm">
+              <Plus className="w-3 h-3 mr-1" />
               Add
             </Button>
           )}
@@ -94,20 +90,21 @@ export function VideoCard({
             <Button 
               onClick={onRemove} 
               variant="destructive" 
-              className="flex-1 hover:bg-destructive/80" 
+              className="flex-1 h-8 text-xs hover:bg-destructive/80" 
               size="sm"
               title="Click to remove from selection"
             >
-              <X className="w-4 h-4 mr-1" />
+              <X className="w-3 h-3 mr-1" />
               Remove
             </Button>
           )}
           <Button
             variant="outline"
             size="sm"
+            className="h-8 px-2"
             onClick={() => window.open(video.url, '_blank')}
           >
-            <ExternalLink className="w-4 h-4" />
+            <ExternalLink className="w-3 h-3" />
           </Button>
         </div>
       </CardContent>

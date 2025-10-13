@@ -6,7 +6,7 @@ export async function generateSearchRecommendations(
   topic: string,
   count: number = 5
 ): Promise<SearchRecommendation[]> {
-  const model = getModel();
+  const model = getModel(undefined, true); // Force Flash for recommendations
 
   const prompt = `You are an expert at helping people learn new topics through YouTube videos.
 

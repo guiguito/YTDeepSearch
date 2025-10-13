@@ -143,6 +143,20 @@ export interface ApiResponse<T = any> {
   };
 }
 
+// Search Result Group Types
+export interface SearchResultGroup {
+  id: string;
+  query: string;
+  reason: string;
+  type: 'beginner' | 'intermediate' | 'advanced' | 'direct';
+  results: YouTubeVideo[];
+  nextPageToken?: string;
+  sortBy: 'relevance' | 'date' | 'views';
+  isLoading: boolean;
+  isCollapsed: boolean;
+  error?: string;
+}
+
 // App State Types
 export interface SearchState {
   query: string;

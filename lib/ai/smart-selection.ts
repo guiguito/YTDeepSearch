@@ -8,7 +8,7 @@ export async function analyzeAndSelectVideos(
   channelStats?: Map<string, ChannelStats>,
   maxSelection: number = 5
 ): Promise<SmartSelectionResult> {
-  const model = getModel();
+  const model = getModel(undefined, true); // Force Flash for smart selection
 
   // Limit to top 20 videos to avoid overwhelming the AI with data
   const videosToAnalyze = videos.slice(0, 20);

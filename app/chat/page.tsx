@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/lib/context/AppContext';
+import { useApp, ModelId } from '@/lib/context/AppContext';
 import { Header } from '@/components/Header';
+import { ModelSelector } from '@/components/ModelSelector';
 import { ChatMessage as ChatMessageType } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +21,8 @@ interface Icebreaker {
 
 export default function ChatPage() {
   const router = useRouter();
-  const { selectedVideos, topic } = useApp();
+  const { selectedVideos, topic, selectedModel: globalModel, setSelectedModel } = useApp();
+  const [localModel, setLocalModel] = useState<ModelId>(globalModel);
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -93,6 +95,7 @@ export default function ChatPage() {
             topic,
           },
           history: messages.slice(-5),
+          modelId: localModel,
         }),
       });
 
@@ -165,8 +168,21 @@ export default function ChatPage() {
               <ArrowLeft className="w-4 h-4" />
               Back
             </Button>
-            <div className="text-sm text-muted-foreground">
-              Chatting with {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''}
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <div className="text-xs text-muted-foreground mb-1">AI Model for Chat</div>
+                <ModelSelector 
+                  selectedModel={localModel}
+                  onModelChange={(model) => {
+                    setLocalModel(model);
+                    setSelectedModel(model);
+                  }}
+                  label="Chat Model"
+                />
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''}
+              </div>
             </div>
           </div>
         </div>

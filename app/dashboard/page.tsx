@@ -1,11 +1,12 @@
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, useRef, Suspense } from 'react';
 import { useApp } from '@/lib/context/AppContext';
 import { Header } from '@/components/Header';
-import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation } from '@/types';
+import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
+import SearchResultCard from '@/components/SearchResultCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
 import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, ArrowUpDown, Calendar, Eye } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
+import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
 
 function DashboardContent() {
   const searchParams = useSearchParams();
@@ -34,39 +36,44 @@ function DashboardContent() {
   } = useApp();
   
   const [searchQuery, setSearchQuery] = useState(topicParam);
-  const [searchResults, setSearchResults] = useState<YouTubeVideo[]>([]);
+  const [searchResultGroups, setSearchResultGroups] = useState<SearchResultGroup[]>([]);
   const [recommendations, setRecommendations] = useState<SearchRecommendation[]>([]);
-  const [nextPageToken, setNextPageToken] = useState<string>();
-  const [isSearching, setIsSearching] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isGeneratingQueries, setIsGeneratingQueries] = useState(false);
   const [isSmartSelecting, setIsSmartSelecting] = useState(false);
-  const [error, setError] = useState<string>();
-  const [sortBy, setSortBy] = useState<'relevance' | 'date' | 'views'>('relevance');
+  const [globalError, setGlobalError] = useState<string>();
+  const [isInitialSearch, setIsInitialSearch] = useState(true);
+  const initializedRef = useRef(false);
+  const lastTimestampRef = useRef<string>('');
 
   // Handle initialization from URL parameters
   useEffect(() => {
-    if (topicParam && timestampParam) {
+    // Prevent double execution in React StrictMode or from multiple renders
+    if (topicParam && timestampParam && timestampParam !== lastTimestampRef.current) {
       // This is a NEW search session from main page (has timestamp)
+      lastTimestampRef.current = timestampParam;
+      initializedRef.current = true;
+      
       clearAll();
-      setSearchResults([]);
+      setSearchResultGroups([]);
       setRecommendations([]);
-      setNextPageToken(undefined);
-      setError(undefined);
+      setGlobalError(undefined);
+      setIsInitialSearch(true);
       
       // Use setTimeout to ensure state is cleared before setting new values
       setTimeout(() => {
         setTopic(topicParam);
         setSearchQuery(topicParam);
-        performSearch(topicParam);
+        executeMultiSearch(topicParam, true);
         loadRecommendations(topicParam);
       }, 0);
-    } else if (topicParam && !topic && searchResults.length === 0) {
+    } else if (topicParam && !initializedRef.current && searchResultGroups.length === 0) {
       // Fallback for direct navigation without timestamp
+      initializedRef.current = true;
       clearAll();
       setTimeout(() => {
         setTopic(topicParam);
         setSearchQuery(topicParam);
-        performSearch(topicParam);
+        executeMultiSearch(topicParam, true);
         loadRecommendations(topicParam);
       }, 0);
     }
@@ -81,17 +88,80 @@ function DashboardContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedVideos.length]);
 
-  const performSearch = async (query: string, pageToken?: string) => {
-    if (!query.trim()) return;
+  // Execute multi-query search based on user input
+  const executeMultiSearch = async (userInput: string, isInitial: boolean = false) => {
+    if (!userInput.trim()) return;
 
-    const isLoadingMore = !!pageToken;
-    if (isLoadingMore) {
-      setIsLoadingMore(true);
-    } else {
-      setIsSearching(true);
-      setError(undefined);
+    // For follow-up searches, do direct search only (no AI query generation)
+    if (!isInitial) {
+      const directGroup: SearchResultGroup = {
+        id: `${Date.now()}`,
+        query: userInput,
+        reason: 'Follow-up search',
+        type: 'direct',
+        results: [],
+        sortBy: 'relevance',
+        isLoading: true,
+        isCollapsed: false,
+        nextPageToken: undefined,
+        error: undefined,
+      };
+
+      setSearchResultGroups(prev => [directGroup, ...prev]);
+      performGroupSearch(directGroup.id, userInput);
+      return;
     }
 
+    // For initial search, use AI to generate queries
+    setIsGeneratingQueries(true);
+    setGlobalError(undefined);
+
+    try {
+      // Step 1: Generate search queries using AI
+      const queriesResponse = await fetch('/api/generate-queries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userInput }),
+      });
+
+      const queriesData = await queriesResponse.json();
+      if (!queriesData.queries || queriesData.queries.length === 0) {
+        throw new Error('Failed to generate search queries');
+      }
+
+      const generatedQueries: GeneratedSearchQuery[] = queriesData.queries;
+
+      // Step 2: Create search result groups and start searching
+      const newGroups: SearchResultGroup[] = generatedQueries.map((q, index) => ({
+        id: `${Date.now()}-${index}`,
+        query: q.query,
+        reason: q.reason,
+        type: q.type,
+        results: [],
+        sortBy: 'relevance',
+        isLoading: true,
+        isCollapsed: false,
+        nextPageToken: undefined,
+        error: undefined,
+      }));
+
+      // Add new groups at the top
+      setSearchResultGroups(prev => [...newGroups, ...prev]);
+      setIsGeneratingQueries(false);
+
+      // Step 3: Execute searches for all groups in parallel
+      newGroups.forEach((group) => {
+        performGroupSearch(group.id, group.query);
+      });
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to generate searches');
+      console.error('Multi-search error:', err);
+      setIsGeneratingQueries(false);
+    }
+  };
+
+  // Perform search for a specific group
+  const performGroupSearch = async (groupId: string, query: string, pageToken?: string) => {
     try {
       const params = new URLSearchParams({
         q: query,
@@ -108,25 +178,38 @@ function DashboardContent() {
 
       const result: YouTubeSearchResult = data.data;
 
-      if (isLoadingMore) {
-        setSearchResults(prev => [...prev, ...result.videos]);
-      } else {
-        setSearchResults(result.videos);
-        // Only trigger smart selection if no videos are currently selected (new search session)
-        if (result.videos.length > 0 && selectedVideos.length === 0) {
-          setTimeout(() => {
-            smartSelectVideos(result.videos, query);
-          }, 500);
-        }
-      }
+      setSearchResultGroups(prev => prev.map(group => {
+        if (group.id === groupId) {
+          const newResults = pageToken ? [...group.results, ...result.videos] : result.videos;
+          
+          // Trigger smart selection for first group only, and only if no videos selected
+          if (!pageToken && prev.indexOf(group) === 0 && selectedVideos.length === 0) {
+            setTimeout(() => {
+              smartSelectVideos(result.videos, query);
+            }, 500);
+          }
 
-      setNextPageToken(result.nextPageToken);
+          return {
+            ...group,
+            results: newResults,
+            nextPageToken: result.nextPageToken,
+            isLoading: false,
+            error: undefined,
+          };
+        }
+        return group;
+      }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-      console.error('Search error:', err);
-    } finally {
-      setIsSearching(false);
-      setIsLoadingMore(false);
+      setSearchResultGroups(prev => prev.map(group => {
+        if (group.id === groupId) {
+          return {
+            ...group,
+            isLoading: false,
+            error: err instanceof Error ? err.message : 'Search failed',
+          };
+        }
+        return group;
+      }));
     }
   };
 
@@ -179,40 +262,43 @@ function DashboardContent() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      // Only clear search results, NOT selected videos for follow-up searches
-      setSearchResults([]);
-      setRecommendations([]);
-      setNextPageToken(undefined);
-      setError(undefined);
-      
       setTopic(searchQuery);
-      performSearch(searchQuery);
-      loadRecommendations(searchQuery);
+      setIsInitialSearch(false); // Mark as follow-up search
+      executeMultiSearch(searchQuery, false); // false = not initial, do direct search
     }
   };
 
   const handleRecommendationClick = (query: string) => {
-    // Only clear search results, NOT selected videos for follow-up searches
-    setSearchResults([]);
-    setRecommendations([]);
-    setNextPageToken(undefined);
-    setError(undefined);
-    
     setSearchQuery(query);
     setTopic(query);
-    performSearch(query);
-    loadRecommendations(query);
+    setIsInitialSearch(false); // Mark as follow-up search
+    executeMultiSearch(query, false); // false = not initial, do direct search
   };
 
-  // Sort search results
-  const sortedResults = [...searchResults].sort((a, b) => {
-    if (sortBy === 'date') {
-      return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-    } else if (sortBy === 'views') {
-      return (b.viewCount || 0) - (a.viewCount || 0);
+  // Handle load more for a specific group
+  const handleLoadMore = (groupId: string) => {
+    const group = searchResultGroups.find(g => g.id === groupId);
+    if (group && group.nextPageToken) {
+      setSearchResultGroups(prev => prev.map(g => 
+        g.id === groupId ? { ...g, isLoading: true } : g
+      ));
+      performGroupSearch(groupId, group.query, group.nextPageToken);
     }
-    return 0; // relevance - keep original order
-  });
+  };
+
+  // Handle sort change for a specific group
+  const handleSort = (groupId: string, sortBy: 'relevance' | 'date' | 'views') => {
+    setSearchResultGroups(prev => prev.map(g => 
+      g.id === groupId ? { ...g, sortBy } : g
+    ));
+  };
+
+  // Handle collapse/expand for a specific group
+  const handleToggleCollapse = (groupId: string) => {
+    setSearchResultGroups(prev => prev.map(g => 
+      g.id === groupId ? { ...g, isCollapsed: !g.isCollapsed } : g
+    ));
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
@@ -227,8 +313,7 @@ function DashboardContent() {
                 // Clear all state when going back to main page
                 clearAll();
                 setSearchQuery('');
-                setSearchResults([]);
-                setRecommendations([]);
+                setSearchResultGroups([]);
                 router.push('/');
               }}
               className="gap-2"
@@ -278,7 +363,7 @@ function DashboardContent() {
                 Clear All
               </Button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
               {selectedVideos.map((video) => (
                 <VideoCard
                   key={video.id}
@@ -309,12 +394,12 @@ function DashboardContent() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search for videos..."
+                placeholder="What do you want to learn about?"
                 className="pl-10"
               />
             </div>
-            <Button type="submit" disabled={isSearching}>
-              {isSearching ? 'Searching...' : 'Search'}
+            <Button type="submit" disabled={isGeneratingQueries}>
+              {isGeneratingQueries ? 'Generating...' : 'Search'}
             </Button>
           </form>
         </Card>
@@ -348,100 +433,46 @@ function DashboardContent() {
           </Card>
         )}
 
-        {/* Error Message */}
-        {error && (
+        {/* Global Error Message */}
+        {globalError && (
           <Card className="p-4 bg-destructive/10 border-destructive/20">
-            <p className="text-destructive text-sm">{error}</p>
+            <p className="text-destructive text-sm">{globalError}</p>
           </Card>
         )}
 
-        {/* Search Results */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">
-              Search Results {searchResults.length > 0 && `(${searchResults.length})`}
-            </h2>
-            {searchResults.length > 0 && (
-              <div className="flex gap-2">
-                <Button
-                  variant={sortBy === 'relevance' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSortBy('relevance')}
-                >
-                  Relevance
-                </Button>
-                <Button
-                  variant={sortBy === 'date' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSortBy('date')}
-                >
-                  Date
-                </Button>
-                <Button
-                  variant={sortBy === 'views' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSortBy('views')}
-                >
-                  Views
-                </Button>
-              </div>
-            )}
-          </div>
-          
-          {isSearching ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Card key={i} className="overflow-hidden">
-                  <Skeleton className="aspect-video w-full" />
-                  <div className="p-4 space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-8 w-full mt-4" />
-                  </div>
-                </Card>
-              ))}
+        {/* Generating Queries Status */}
+        {isGeneratingQueries && (
+          <Card className="p-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary animate-pulse" />
+              <span className="text-sm font-medium">Generating smart search queries...</span>
             </div>
-          ) : searchResults.length > 0 ? (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sortedResults.map((video) => (
-                  <VideoCard
-                    key={video.id}
-                    video={video}
-                    isSelected={isVideoSelected(video.id)}
-                    onSelect={() => addVideo(video)}
-                    onRemove={() => removeVideo(video.id)}
-                  />
-                ))}
-              </div>
-              
-              {nextPageToken && (
-                <div className="mt-6 text-center">
-                  <Button
-                    onClick={() => performSearch(searchQuery, nextPageToken)}
-                    disabled={isLoadingMore}
-                    variant="outline"
-                    size="lg"
-                  >
-                    {isLoadingMore ? 'Loading...' : 'Load More Videos'}
-                  </Button>
-                </div>
-              )}
-            </>
-          ) : topic ? (
-            <Card className="p-8">
-              <p className="text-center text-muted-foreground">
-                No results found. Try a different search term.
-              </p>
-            </Card>
-          ) : (
-            <Card className="p-8">
-              <p className="text-center text-muted-foreground">
-                Enter a search term to find videos
-              </p>
-            </Card>
-          )}
-        </div>
+          </Card>
+        )}
+
+        {/* Search Result Groups */}
+        {searchResultGroups.length > 0 && (
+          <div className="space-y-6">
+            {searchResultGroups.map((group) => (
+              <SearchResultCard
+                key={group.id}
+                group={group}
+                onLoadMore={handleLoadMore}
+                onSort={handleSort}
+                onToggleCollapse={handleToggleCollapse}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!isGeneratingQueries && searchResultGroups.length === 0 && topic && (
+          <Card className="p-8">
+            <p className="text-center text-muted-foreground">
+              Start searching to find videos
+            </p>
+          </Card>
+        )}
       </div>
     </div>
   );

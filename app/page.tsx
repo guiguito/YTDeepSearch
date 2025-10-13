@@ -58,7 +58,7 @@ export default function Home() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <Input
               type="text"
-              placeholder="What do you want to learn about?"
+              placeholder="What do you want to learn about from YouTube videos?"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               className="pl-12 pr-4 py-6 text-lg bg-white dark:bg-slate-800 border-2 focus:border-primary"

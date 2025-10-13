@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useApp } from '@/lib/context/AppContext';
+import { useApp, ModelId } from '@/lib/context/AppContext';
 import { Header } from '@/components/Header';
+import { ModelSelector } from '@/components/ModelSelector';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,7 +32,8 @@ interface GeneratedContent {
 
 export default function GeneratePage() {
   const router = useRouter();
-  const { selectedVideos, topic, selectedModel } = useApp();
+  const { selectedVideos, topic, selectedModel: globalModel, setSelectedModel } = useApp();
+  const [localModel, setLocalModel] = useState<ModelId>(globalModel);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string>();
   
@@ -72,7 +74,7 @@ export default function GeneratePage() {
           topic,
           format: 'markdown',
           contentType: contentType.id,
-          modelId: selectedModel,
+          modelId: localModel,
         }),
       });
 
@@ -315,11 +317,24 @@ export default function GeneratePage() {
                 {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
               </p>
             </div>
-            {generatedContents.length > 0 && (
-              <Badge variant="secondary" className="text-lg px-4 py-2">
-                {generatedContents.length} generated
-              </Badge>
-            )}
+            <div className="flex items-center gap-3">
+              <div className="text-right mr-2">
+                <div className="text-xs text-muted-foreground mb-1">AI Model for Generation</div>
+                <ModelSelector 
+                  selectedModel={localModel}
+                  onModelChange={(model) => {
+                    setLocalModel(model);
+                    setSelectedModel(model);
+                  }}
+                  label="Content Generation Model"
+                />
+              </div>
+              {generatedContents.length > 0 && (
+                <Badge variant="secondary" className="text-lg px-4 py-2">
+                  {generatedContents.length} generated
+                </Badge>
+              )}
+            </div>
           </div>
         </Card>
 

@@ -11,7 +11,7 @@ export async function generateIcebreakers(
   topic: string,
   videos: SelectedVideo[]
 ): Promise<Icebreaker[]> {
-  const model = getModel();
+  const model = getModel(undefined, true); // Force Flash for icebreakers
 
   const videoTitles = videos.map(v => v.title).join('\n- ');
 
