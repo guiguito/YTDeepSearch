@@ -1,0 +1,38 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { searchVideos } from '@/lib/services/youtube';
+import { ApiResponse, YouTubeSearchResult } from '@/types';
+
+export async function GET(request: NextRequest) {
+  try {
+    const searchParams = request.nextUrl.searchParams;
+    const query = searchParams.get('q');
+    const maxResults = parseInt(searchParams.get('maxResults') || '10');
+    const pageToken = searchParams.get('pageToken') || undefined;
+
+    if (!query) {
+      return NextResponse.json<ApiResponse>(
+        {
+          success: false,
+          error: { message: 'Search query is required', code: 'MISSING_QUERY' },
+        },
+        { status: 400 }
+      );
+    }
+
+    const result = await searchVideos(query, maxResults, pageToken);
+
+    return NextResponse.json<ApiResponse<YouTubeSearchResult>>({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error('Search API error:', error);
+    return NextResponse.json<ApiResponse>(
+      {
+        success: false,
+        error: { message: 'Failed to search videos', code: 'SEARCH_ERROR' },
+      },
+      { status: 500 }
+    );
+  }
+}
