@@ -7,12 +7,13 @@ import { Header } from '@/components/Header';
 import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
 import SearchResultCard from '@/components/SearchResultCard';
+import { AddVideoDialog } from '@/components/AddVideoDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
-import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, ArrowUpDown, Calendar, Eye } from 'lucide-react';
+import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, Plus, ArrowUpDown, Calendar, Eye } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
 import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
 
@@ -42,6 +43,7 @@ function DashboardContent() {
   const [isSmartSelecting, setIsSmartSelecting] = useState(false);
   const [globalError, setGlobalError] = useState<string>();
   const [isInitialSearch, setIsInitialSearch] = useState(true);
+  const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const initializedRef = useRef(false);
   const lastTimestampRef = useRef<string>('');
 
@@ -345,14 +347,21 @@ function DashboardContent() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* Selected Videos Section */}
-        {selectedVideos.length > 0 && (
-          <Card className="p-4">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-yellow-500" />
-                Selected Videos ({selectedVideos.length})
-              </h2>
+        {/* Selected Videos Section - Always visible */}
+        <Card className="p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-yellow-500" />
+              Selected Videos ({selectedVideos.length})
+              <button 
+                title="Add video manually" 
+                className="ml-2 text-sm p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                onClick={() => setIsAddVideoDialogOpen(true)}
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </h2>
+            {selectedVideos.length > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -362,7 +371,9 @@ function DashboardContent() {
                 <Trash2 className="w-4 h-4" />
                 Clear All
               </Button>
-            </div>
+            )}
+          </div>
+          {selectedVideos.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
               {selectedVideos.map((video) => (
                 <VideoCard
@@ -375,8 +386,12 @@ function DashboardContent() {
                 />
               ))}
             </div>
-          </Card>
-        )}
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <p className="text-sm">No videos selected yet. Click the + button above to add videos manually or search below to find videos.</p>
+            </div>
+          )}
+        </Card>
 
         {/* Context Window Tracker */}
         {selectedVideos.length > 0 && (
@@ -474,6 +489,13 @@ function DashboardContent() {
           </Card>
         )}
       </div>
+
+      {/* Add Video Dialog */}
+      <AddVideoDialog
+        open={isAddVideoDialogOpen}
+        onOpenChange={setIsAddVideoDialogOpen}
+        onAddVideo={(video) => addVideo(video)}
+      />
     </div>
   );
 }
