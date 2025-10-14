@@ -26,14 +26,9 @@ export function Header({ title = "YouTube Deep Search" }: HeaderProps) {
                   Dashboard
                 </Button>
               </Link>
-              <Link href="/generate">
+              <Link href="/create">
                 <Button variant="ghost" size="sm">
-                  Generate
-                </Button>
-              </Link>
-              <Link href="/chat">
-                <Button variant="ghost" size="sm">
-                  Chat
+                  Create
                 </Button>
               </Link>
             </nav>

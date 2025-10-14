@@ -14,7 +14,7 @@ This document contains potential improvements and feature ideas for enhancing th
   - "AI helps you find the best ones"
   - "Chat or generate content from them"
 - [x] **Example Searches**: Show "trending topics" or "popular searches" on landing page
-- [ ] **Sample Content**: Pre-loaded demo with 3 videos so users can immediately try chat/generate
+- [x] **Sample Content**: Pre-loaded demo with 3 videos so users can immediately try chat/generate
 - [ ] **Progress Indicator**: Show steps (Search → Select → Chat/Generate)
 
 ### 2. **Smarter Search Flow**
@@ -28,7 +28,7 @@ This document contains potential improvements and feature ideas for enhancing th
 
 ### 3. **Enhanced Selection Process**
 - [x] **Quick Preview**: Hover over video card to see 10-second preview (YouTube embed)
-- [ ] **Batch Actions**: 
+- [x] **Batch Actions**: 
   - "Select all AI recommendations"
   - "Deselect all and start fresh"
   - "Select top 5 by views"
@@ -39,14 +39,15 @@ This document contains potential improvements and feature ideas for enhancing th
 - [ ] **Smart Suggestions**: 
   - "You're at 750K tokens - consider removing 2 videos"
   - "You have room for 3 more videos"
-- [ ] **Video Length Indicator**: Show estimated tokens per video on card
+- [x] **Video Length Indicator**: Show estimated tokens per video on card
 - [ ] **Optimization Button**: "Optimize selection" - AI removes least relevant videos to fit under threshold
 - [ ] **Token Breakdown**: Pie chart showing token distribution per video
 
 ### 5. **Unified Generation Experience**
-- [ ] **Single "Create" Page**: Instead of separate Chat/Generate:
+- [x] **Single "Create" Page**: Instead of separate Chat/Generate:
   - Top tabs: Chat | Generate | Insights
   - Same context, different outputs
+  - ✅ Implemented October 2025 (see UNIFIED_CREATE_IMPLEMENTATION.md)
 - [ ] **Generation Queue**: Generate multiple content types at once
   - Check boxes for multiple types
   - "Generate All" button
@@ -110,11 +111,11 @@ This document contains potential improvements and feature ideas for enhancing th
 ### 12. **Performance & Quick Actions** 🌟
 *High Priority - Power users will love this*
 
-- [ ] **Keyboard Shortcuts**: 
+- [x] **Keyboard Shortcuts**: 
   - `Cmd+K` - Quick search
   - `Cmd+Enter` - Generate
   - `Cmd+/` - Open chat
-- [ ] **Command Palette**: `Cmd+P` for power users
+- [x] **Command Palette**: `Cmd+P` for power users
   - "Generate blog post"
   - "Add 5 more videos"
   - "Chat about main concepts"

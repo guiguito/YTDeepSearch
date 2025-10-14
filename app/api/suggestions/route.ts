@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     
     // The response is JSONP format, we need to extract the JSON
     // Format: window.google.ac.h(["query", [["suggestion1"],["suggestion2"],...]])
-    const jsonMatch = text.match(/\[(.*)\]/s);
+    const jsonMatch = text.match(/\[([\s\S]*)\]/);
     if (!jsonMatch) {
       throw new Error('Failed to parse suggestions response');
     }
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     // Extract suggestions from the response
     // data[1] contains the array of suggestions, each as [text, type]
     const suggestions: string[] = data[1]
-      ? data[1].map((item: any) => item[0])
+      ? data[1].map((item: [string, unknown]) => item[0])
       : [];
 
     return NextResponse.json({

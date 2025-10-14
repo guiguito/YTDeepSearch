@@ -29,7 +29,7 @@ export function VideoCard({
 }: VideoCardProps) {
   const [showPreview, setShowPreview] = useState(false);
   const [hoverTimeout, setHoverTimeout] = useState<NodeJS.Timeout | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null!);
 
   const formatViews = (views: number) => {
     if (views >= 1000000) {

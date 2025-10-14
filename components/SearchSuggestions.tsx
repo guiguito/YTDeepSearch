@@ -110,13 +110,13 @@ export function SearchSuggestions({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (isVisible && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) {
-        handleKeyDown(e as any);
+        handleKeyDown(e as unknown as React.KeyboardEvent);
       }
     };
 
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [isVisible, selectedIndex, suggestions]);
+  }, [isVisible, selectedIndex, suggestions, handleKeyDown]);
 
   if (!isVisible || suggestions.length === 0) {
     return null;
