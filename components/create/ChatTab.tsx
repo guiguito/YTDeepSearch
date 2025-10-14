@@ -10,6 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, MessageSquare, Loader2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface Icebreaker {
   question: string;
@@ -83,8 +84,18 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     setInputMessage('');
     setIsSending(true);
 
+    // Create placeholder for streaming response
+    const assistantMessageId = (Date.now() + 1).toString();
+    const assistantMessage: ChatMessageType = {
+      id: assistantMessageId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, assistantMessage]);
+
     try {
-      const response = await fetch('/api/chat', {
+      const response = await fetch('/api/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -99,30 +110,58 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
         }),
       });
 
-      const data = await response.json();
-
-      if (!data.success) {
-        throw new Error(data.error?.message || 'Failed to send message');
+      if (!response.ok) {
+        throw new Error('Failed to send message');
       }
 
-      const assistantMessage: ChatMessageType = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: data.data.message,
-        timestamp: new Date(),
-        sources: data.data.sources,
-      };
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let accumulatedContent = '';
 
-      setMessages(prev => [...prev, assistantMessage]);
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n').filter(line => line.trim());
+
+          for (const line of lines) {
+            try {
+              const data = JSON.parse(line);
+              
+              if (data.type === 'chunk') {
+                accumulatedContent += data.content;
+                // Update the message in place
+                setMessages(prev => 
+                  prev.map(msg => 
+                    msg.id === assistantMessageId 
+                      ? { ...msg, content: accumulatedContent }
+                      : msg
+                  )
+                );
+              } else if (data.type === 'error') {
+                throw new Error(data.message);
+              } else if (data.type === 'done') {
+                // Streaming complete
+                break;
+              }
+            } catch (parseError) {
+              console.error('Error parsing stream chunk:', parseError);
+            }
+          }
+        }
+      }
     } catch (err) {
       console.error('Chat error:', err);
-      const errorMessage: ChatMessageType = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: 'Sorry, I encountered an error. Please try again.',
-        timestamp: new Date(),
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      // Update the placeholder message with error
+      setMessages(prev => 
+        prev.map(msg => 
+          msg.id === assistantMessageId 
+            ? { ...msg, content: 'Sorry, I encountered an error. Please try again.' }
+            : msg
+        )
+      );
     } finally {
       setIsSending(false);
     }
@@ -195,8 +234,20 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
                   {message.role === 'user' ? (
                     <p className="whitespace-pre-wrap">{message.content}</p>
                   ) : (
-                    <div className="markdown-content text-sm">
-                      <ReactMarkdown>{message.content}</ReactMarkdown>
+                    <div className="markdown-content text-sm prose prose-slate max-w-none
+                      prose-p:my-2 prose-p:text-sm
+                      prose-ul:my-2 prose-ul:text-sm
+                      prose-ol:my-2 prose-ol:text-sm
+                      prose-li:my-0.5
+                      prose-table:text-sm prose-table:my-4 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+                      prose-th:px-3 prose-th:py-1.5 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500
+                      prose-td:px-3 prose-td:py-1.5 prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600
+                      prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500
+                      prose-code:text-xs prose-code:bg-slate-100 dark:prose-code:bg-slate-800">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+                      {isSending && message.content && messages[messages.length - 1]?.id === message.id && (
+                        <span className="inline-block w-1.5 h-3 ml-0.5 bg-primary animate-pulse" />
+                      )}
                     </div>
                   )}
                 </Card>

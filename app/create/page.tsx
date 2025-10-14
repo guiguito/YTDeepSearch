@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useApp, ModelId } from '@/lib/context/AppContext';
 import { Header } from '@/components/Header';
@@ -15,7 +15,7 @@ import { InsightsTab } from '@/components/create/InsightsTab';
 
 type TabValue = 'chat' | 'generate' | 'insights';
 
-export default function CreatePage() {
+function CreatePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { selectedVideos, topic, selectedModel: globalModel, setSelectedModel } = useApp();
@@ -147,5 +147,20 @@ export default function CreatePage() {
         </Tabs>
       </div>
     </div>
+  );
+}
+
+export default function CreatePage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+        <div className="text-center space-y-4">
+          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    }>
+      <CreatePageContent />
+    </Suspense>
   );
 }

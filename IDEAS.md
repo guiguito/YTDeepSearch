@@ -65,7 +65,8 @@ This document contains potential improvements and feature ideas for enhancing th
 - [ ] **Export Chat**: Export entire conversation as markdown/PDF
 
 ### 7. **Content Generation Improvements**
-- [ ] **Live Preview**: See content being generated token by token (streaming)
+- [x] **Live Preview**: See content being generated token by token (streaming)
+  - ✅ Implemented October 2025 (see LIVE_STREAMING_IMPLEMENTATION.md)
 - [ ] **Quick Edit Shortcuts**: 
   - "Make shorter"
   - "Add more details"

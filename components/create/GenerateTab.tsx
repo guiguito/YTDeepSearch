@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ModelId } from '@/lib/context/AppContext';
 import { SelectedVideo } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import {
   Check
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/contentTypes';
 import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
 
@@ -42,6 +43,11 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
   const [activeContentIndex, setActiveContentIndex] = useState(0);
   const [suggestedTypes, setSuggestedTypes] = useState<ContentType[]>([]);
   
+  // Streaming state
+  const [streamingContent, setStreamingContent] = useState<string>('');
+  const [isStreaming, setIsStreaming] = useState(false);
+  const streamingContentRef = useRef<HTMLDivElement>(null);
+  
   // View mode
   const [isEditMode, setIsEditMode] = useState(false);
   const [editedContent, setEditedContent] = useState('');
@@ -57,16 +63,25 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
     }
   }, [topic, selectedVideos.length]);
 
+  // Auto-scroll to bottom when streaming content updates
+  useEffect(() => {
+    if (isStreaming && streamingContentRef.current) {
+      streamingContentRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [streamingContent, isStreaming]);
+
   const activeContent = generatedContents[activeContentIndex];
   
   const generateContent = async (contentType: ContentType) => {
     if (selectedVideos.length === 0) return;
 
     setIsGenerating(true);
+    setIsStreaming(true);
+    setStreamingContent('');
     setError(undefined);
 
     try {
-      const response = await fetch('/api/generate', {
+      const response = await fetch('/api/generate/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -78,23 +93,50 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
         }),
       });
 
-      const data = await response.json();
-
-      if (!data.success) {
-        const errorMsg = data.error?.message || 'Failed to generate content';
-        console.error('API Error:', data.error);
-        throw new Error(errorMsg);
+      if (!response.ok) {
+        throw new Error('Failed to generate content');
       }
 
-      const newContent: GeneratedContent = {
-        contentTypeId: contentType.id,
-        content: data.data.content,
-        generatedAt: new Date(),
-      };
-      
-      setGeneratedContents(prev => [...prev, newContent]);
-      setActiveContentIndex(generatedContents.length);
-      setEditedContent(data.data.content);
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let accumulatedContent = '';
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n').filter(line => line.trim());
+
+          for (const line of lines) {
+            try {
+              const data = JSON.parse(line);
+              
+              if (data.type === 'chunk') {
+                accumulatedContent += data.content;
+                setStreamingContent(accumulatedContent);
+              } else if (data.type === 'error') {
+                throw new Error(data.message);
+              } else if (data.type === 'done') {
+                // Streaming complete
+                const newContent: GeneratedContent = {
+                  contentTypeId: contentType.id,
+                  content: accumulatedContent,
+                  generatedAt: new Date(),
+                };
+                
+                setGeneratedContents(prev => [...prev, newContent]);
+                setActiveContentIndex(generatedContents.length);
+                setEditedContent(accumulatedContent);
+                setStreamingContent('');
+              }
+            } catch (parseError) {
+              console.error('Error parsing stream chunk:', parseError);
+            }
+          }
+        }
+      }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
       setError(errorMessage);
@@ -102,6 +144,7 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
       console.error('Error details:', { err, modelId, selectedVideos: selectedVideos.length });
     } finally {
       setIsGenerating(false);
+      setIsStreaming(false);
     }
   };
 
@@ -363,13 +406,49 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
       {isGenerating && (
         <Card className="p-8">
           <div className="space-y-4">
-            <div className="flex items-center justify-center gap-2 mb-6">
-              <Sparkles className="w-6 h-6 text-primary animate-pulse" />
-              <span className="text-lg font-medium">Generating...</span>
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-6 h-6 text-primary animate-pulse" />
+                <span className="text-lg font-medium">Generating {isStreaming ? 'Live' : ''}...</span>
+              </div>
+              <Badge variant="secondary" className="animate-pulse">
+                {isStreaming ? '🔴 Streaming' : 'Processing'}
+              </Badge>
             </div>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Skeleton className="h-32 w-full mt-6" />
+            
+            {/* Show streaming content if available */}
+            {streamingContent ? (
+              <div ref={streamingContentRef} className="markdown-content prose prose-slate max-w-none
+                prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-slate-100
+                prose-h1:text-3xl prose-h1:mb-4 prose-h1:mt-6
+                prose-h2:text-2xl prose-h2:mb-3 prose-h2:mt-5 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 dark:prose-h2:border-slate-700
+                prose-h3:text-xl prose-h3:mb-2 prose-h3:mt-4
+                prose-p:text-slate-700 dark:prose-p:text-slate-300 prose-p:leading-relaxed prose-p:my-3
+                prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+                prose-strong:text-slate-900 dark:prose-strong:text-slate-100 prose-strong:font-semibold
+                prose-ul:my-4 prose-ul:list-disc prose-ul:pl-6
+                prose-ol:my-4 prose-ol:list-decimal prose-ol:pl-6
+                prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
+                prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
+                prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
+                prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
+                prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+                prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
+                prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
+                prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500
+                min-h-[400px]">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingContent}</ReactMarkdown>
+                {isStreaming && (
+                  <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse" />
+                )}
+              </div>
+            ) : (
+              <>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-32 w-full mt-6" />
+              </>
+            )}
           </div>
         </Card>
       )}
@@ -467,8 +546,12 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
               prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
               prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
               prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
-              prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto">
-              <ReactMarkdown>{activeContent.content}</ReactMarkdown>
+              prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
+              prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+              prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
+              prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
+              prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeContent.content}</ReactMarkdown>
             </div>
           )}
         </Card>
