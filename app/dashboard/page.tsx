@@ -8,6 +8,7 @@ import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGr
 import { VideoCard } from '@/components/video/VideoCard';
 import SearchResultCard from '@/components/SearchResultCard';
 import { AddVideoDialog } from '@/components/AddVideoDialog';
+import { SearchSuggestions } from '@/components/SearchSuggestions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,7 @@ function DashboardContent() {
   const [globalError, setGlobalError] = useState<string>();
   const [isInitialSearch, setIsInitialSearch] = useState(true);
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const initializedRef = useRef(false);
   const lastTimestampRef = useRef<string>('');
 
@@ -289,7 +291,7 @@ function DashboardContent() {
   };
 
   // Handle sort change for a specific group
-  const handleSort = (groupId: string, sortBy: 'relevance' | 'date' | 'views') => {
+  const handleSort = (groupId: string, sortBy: 'relevance' | 'date' | 'views' | 'duration') => {
     setSearchResultGroups(prev => prev.map(g => 
       g.id === groupId ? { ...g, sortBy } : g
     ));
@@ -405,12 +407,32 @@ function DashboardContent() {
         <Card className="p-4">
           <form onSubmit={handleSearch} className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
               <Input
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
                 placeholder="What do you want to learn about?"
                 className="pl-10"
+              />
+              <SearchSuggestions
+                query={searchQuery}
+                onSelect={(suggestion) => {
+                  setSearchQuery(suggestion);
+                  setShowSuggestions(false);
+                  // Auto-submit the form after selecting a suggestion
+                  setTimeout(() => {
+                    const form = document.querySelector('form');
+                    if (form) {
+                      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                    }
+                  }, 100);
+                }}
+                isVisible={showSuggestions}
+                onVisibilityChange={setShowSuggestions}
               />
             </div>
             <Button type="submit" disabled={isGeneratingQueries}>

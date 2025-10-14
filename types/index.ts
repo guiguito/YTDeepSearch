@@ -151,7 +151,7 @@ export interface SearchResultGroup {
   type: 'beginner' | 'intermediate' | 'advanced' | 'direct';
   results: YouTubeVideo[];
   nextPageToken?: string;
-  sortBy: 'relevance' | 'date' | 'views';
+  sortBy: 'relevance' | 'date' | 'views' | 'duration';
   isLoading: boolean;
   isCollapsed: boolean;
   error?: string;

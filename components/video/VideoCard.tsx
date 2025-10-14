@@ -64,6 +64,10 @@ export function VideoCard({
       <CardContent className="p-3 pt-0 space-y-2">
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
+            <Clock className="w-3 h-3" />
+            <span>{video.duration}</span>
+          </div>
+          <div className="flex items-center gap-1">
             <Eye className="w-3 h-3" />
             <span>{formatViews(video.viewCount)}</span>
           </div>

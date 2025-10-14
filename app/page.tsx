@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Sparkles, Video } from 'lucide-react';
+import { SearchSuggestions } from '@/components/SearchSuggestions';
 
 export default function Home() {
   const [topic, setTopic] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const router = useRouter();
   
   // Clear any existing topic state when component mounts
@@ -55,14 +57,27 @@ export default function Home() {
         {/* Search Form */}
         <form onSubmit={handleSearch} className="space-y-4">
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground z-10" />
             <Input
               type="text"
               placeholder="What do you want to learn about from YouTube videos?"
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={(e) => {
+                setTopic(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
               className="pl-12 pr-4 py-6 text-lg bg-white dark:bg-slate-800 border-2 focus:border-primary"
               disabled={isLoading}
+            />
+            <SearchSuggestions
+              query={topic}
+              onSelect={(suggestion) => {
+                setTopic(suggestion);
+                setShowSuggestions(false);
+              }}
+              isVisible={showSuggestions}
+              onVisibilityChange={setShowSuggestions}
             />
           </div>
           <Button

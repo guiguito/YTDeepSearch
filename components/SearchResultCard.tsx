@@ -12,7 +12,7 @@ import { useApp } from '@/lib/context/AppContext';
 interface SearchResultCardProps {
   group: SearchResultGroup;
   onLoadMore: (groupId: string) => void;
-  onSort: (groupId: string, sortBy: 'relevance' | 'date' | 'views') => void;
+  onSort: (groupId: string, sortBy: 'relevance' | 'date' | 'views' | 'duration') => void;
   onToggleCollapse: (groupId: string) => void;
 }
 
@@ -54,12 +54,25 @@ export default function SearchResultCard({
   const config = typeConfig[group.type];
   const Icon = config.icon;
 
+  // Helper function to convert duration string to seconds
+  const durationToSeconds = (duration: string): number => {
+    // Duration format: "HH:MM:SS" or "MM:SS" or "SS"
+    const parts = duration.split(':').map(Number).reverse();
+    let seconds = 0;
+    if (parts[0]) seconds += parts[0]; // seconds
+    if (parts[1]) seconds += parts[1] * 60; // minutes
+    if (parts[2]) seconds += parts[2] * 3600; // hours
+    return seconds;
+  };
+
   // Sort results
   const sortedResults = [...group.results].sort((a, b) => {
     if (group.sortBy === 'date') {
       return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
     } else if (group.sortBy === 'views') {
       return (b.viewCount || 0) - (a.viewCount || 0);
+    } else if (group.sortBy === 'duration') {
+      return durationToSeconds(b.duration) - durationToSeconds(a.duration);
     }
     return 0; // relevance - keep original order
   });
@@ -121,6 +134,13 @@ export default function SearchResultCard({
                 onClick={() => onSort(group.id, 'views')}
               >
                 Views
+              </Button>
+              <Button
+                variant={group.sortBy === 'duration' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => onSort(group.id, 'duration')}
+              >
+                Duration
               </Button>
             </div>
           </div>
