@@ -27,7 +27,7 @@ This document contains potential improvements and feature ideas for enhancing th
 - [x] **Related Topics**: After first search, suggest related follow-up topics
 
 ### 3. **Enhanced Selection Process**
-- [ ] **Quick Preview**: Hover over video card to see 10-second preview (YouTube embed)
+- [x] **Quick Preview**: Hover over video card to see 10-second preview (YouTube embed)
 - [ ] **Batch Actions**: 
   - "Select all AI recommendations"
   - "Deselect all and start fresh"

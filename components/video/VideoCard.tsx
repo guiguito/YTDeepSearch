@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useRef, useEffect } from 'react';
 import { YouTubeVideo } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, ExternalLink, Clock, Eye, X, Calendar } from 'lucide-react';
 import Image from 'next/image';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
+import { VideoPreview } from './VideoPreview';
 
 interface VideoCardProps {
   video: YouTubeVideo;
@@ -25,6 +27,10 @@ export function VideoCard({
   showAIBadge = false,
   aiReason,
 }: VideoCardProps) {
+  const [showPreview, setShowPreview] = useState(false);
+  const [hoverTimeout, setHoverTimeout] = useState<NodeJS.Timeout | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
   const formatViews = (views: number) => {
     if (views >= 1000000) {
       return `${(views / 1000000).toFixed(1)}M views`;
@@ -35,8 +41,41 @@ export function VideoCard({
     return `${views} views`;
   };
 
+  const handleMouseEnter = () => {
+    // Show preview after 500ms of hovering
+    const timeout = setTimeout(() => {
+      setShowPreview(true);
+    }, 500);
+    setHoverTimeout(timeout);
+  };
+
+  const handleMouseLeave = () => {
+    // Cancel timeout if user leaves before preview shows
+    if (hoverTimeout) {
+      clearTimeout(hoverTimeout);
+      setHoverTimeout(null);
+    }
+    // Don't immediately close preview - give user time to move mouse into it
+    // The preview itself will handle closing when mouse leaves both card and preview
+  };
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (hoverTimeout) {
+        clearTimeout(hoverTimeout);
+      }
+    };
+  }, [hoverTimeout]);
+
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow">
+    <>
+      <Card 
+        ref={cardRef}
+        className="overflow-hidden hover:shadow-md transition-shadow"
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
       <div className="relative aspect-video w-full bg-muted">
         <Image
           src={video.thumbnail}
@@ -113,5 +152,21 @@ export function VideoCard({
         </div>
       </CardContent>
     </Card>
+    
+    {/* Video Preview on Hover */}
+    <VideoPreview
+      videoId={video.id}
+      isVisible={showPreview}
+      onClose={() => setShowPreview(false)}
+      anchorRef={cardRef}
+      onMouseEnter={() => {
+        // Keep preview open when mouse is over it
+        if (hoverTimeout) {
+          clearTimeout(hoverTimeout);
+          setHoverTimeout(null);
+        }
+      }}
+    />
+    </>
   );
 }
