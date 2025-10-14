@@ -1,85 +1,66 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Card } from '@/components/ui/card';
-import { X } from 'lucide-react';
+import { X, Move } from 'lucide-react';
 
 interface VideoPreviewProps {
   videoId: string;
   isVisible: boolean;
   onClose: () => void;
-  anchorRef: React.RefObject<HTMLDivElement>;
-  onMouseEnter?: () => void;
 }
 
-export function VideoPreview({ videoId, isVisible, onClose, anchorRef, onMouseEnter }: VideoPreviewProps) {
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const [isMouseOver, setIsMouseOver] = useState(false);
+export function VideoPreview({ videoId, isVisible, onClose }: VideoPreviewProps) {
+  const [position, setPosition] = useState({ top: 100, left: 100 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const previewRef = useRef<HTMLDivElement>(null);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Center on screen when first opened
   useEffect(() => {
-    if (isVisible && anchorRef.current) {
-      const rect = anchorRef.current.getBoundingClientRect();
+    if (isVisible) {
       const previewWidth = 480;
       const previewHeight = 270;
-      
-      // Calculate position - try to show on the right, but adjust if it goes off screen
-      let left = rect.right + 10;
-      let top = rect.top;
-
-      // Check if preview would go off the right edge of the screen
-      if (left + previewWidth > window.innerWidth) {
-        // Show on the left instead
-        left = rect.left - previewWidth - 10;
-      }
-
-      // Check if preview would go off the left edge
-      if (left < 10) {
-        // Center it horizontally
-        left = (window.innerWidth - previewWidth) / 2;
-      }
-
-      // Check if preview would go off the bottom
-      if (top + previewHeight > window.innerHeight) {
-        top = window.innerHeight - previewHeight - 10;
-      }
-
-      // Check if preview would go off the top
-      if (top < 10) {
-        top = 10;
-      }
-
-      setPosition({ top, left });
+      setPosition({
+        top: (window.innerHeight - previewHeight) / 2,
+        left: (window.innerWidth - previewWidth) / 2,
+      });
     }
-  }, [isVisible, anchorRef]);
+  }, [isVisible]);
 
-  // Cleanup timeout on unmount
+  // Handle dragging
   useEffect(() => {
-    return () => {
-      if (closeTimeoutRef.current) {
-        clearTimeout(closeTimeoutRef.current);
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        setPosition({
+          top: e.clientY - dragOffset.y,
+          left: e.clientX - dragOffset.x,
+        });
       }
     };
-  }, []);
 
-  const handleMouseEnter = () => {
-    setIsMouseOver(true);
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
-    }
-    if (onMouseEnter) {
-      onMouseEnter();
-    }
-  };
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
 
-  const handleMouseLeave = () => {
-    setIsMouseOver(false);
-    // Delay closing to allow moving back to card
-    closeTimeoutRef.current = setTimeout(() => {
-      onClose();
-    }, 300);
+    if (isDragging) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [isDragging, dragOffset]);
+
+  const handleDragStart = (e: React.MouseEvent) => {
+    if (previewRef.current) {
+      const rect = previewRef.current.getBoundingClientRect();
+      setDragOffset({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      });
+      setIsDragging(true);
+    }
   };
 
   if (!isVisible) return null;
@@ -91,19 +72,27 @@ export function VideoPreview({ videoId, isVisible, onClose, anchorRef, onMouseEn
       style={{
         top: `${position.top}px`,
         left: `${position.left}px`,
+        cursor: isDragging ? 'grabbing' : 'default',
       }}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
-      <Card className="overflow-hidden shadow-2xl border-2 border-primary/20 animate-in fade-in zoom-in-95 duration-200">
-        <div className="relative w-[480px] h-[270px] bg-black">
+      <div className="overflow-hidden shadow-2xl border border-gray-700 bg-black animate-in fade-in zoom-in-95 duration-200">
+        {/* Drag Handle Bar - Minimal */}
+        <div 
+          className="bg-black text-white px-2 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing"
+          onMouseDown={handleDragStart}
+        >
+          <Move className="w-4 h-4 opacity-50 hover:opacity-100 transition-opacity" />
           <button
             onClick={onClose}
-            className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white transition-colors"
+            className="p-0.5 rounded hover:bg-white/20 transition-colors"
             title="Close preview"
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+        
+        {/* Video Player */}
+        <div className="w-[480px] h-[270px] bg-black">
           <iframe
             width="480"
             height="270"
@@ -112,10 +101,10 @@ export function VideoPreview({ videoId, isVisible, onClose, anchorRef, onMouseEn
             frameBorder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            className="w-full h-full"
+            className="w-full h-full block"
           />
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

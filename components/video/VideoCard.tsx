@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { YouTubeVideo } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, ExternalLink, Clock, Eye, X, Calendar } from 'lucide-react';
+import { Plus, ExternalLink, Clock, Eye, X, Calendar, Play } from 'lucide-react';
 import Image from 'next/image';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
 import { VideoPreview } from './VideoPreview';
@@ -28,7 +28,6 @@ export function VideoCard({
   aiReason,
 }: VideoCardProps) {
   const [showPreview, setShowPreview] = useState(false);
-  const [hoverTimeout, setHoverTimeout] = useState<NodeJS.Timeout | null>(null);
   const cardRef = useRef<HTMLDivElement>(null!);
 
   const formatViews = (views: number) => {
@@ -41,48 +40,29 @@ export function VideoCard({
     return `${views} views`;
   };
 
-  const handleMouseEnter = () => {
-    // Show preview after 500ms of hovering
-    const timeout = setTimeout(() => {
-      setShowPreview(true);
-    }, 500);
-    setHoverTimeout(timeout);
-  };
-
-  const handleMouseLeave = () => {
-    // Cancel timeout if user leaves before preview shows
-    if (hoverTimeout) {
-      clearTimeout(hoverTimeout);
-      setHoverTimeout(null);
-    }
-    // Don't immediately close preview - give user time to move mouse into it
-    // The preview itself will handle closing when mouse leaves both card and preview
-  };
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (hoverTimeout) {
-        clearTimeout(hoverTimeout);
-      }
-    };
-  }, [hoverTimeout]);
-
   return (
     <>
       <Card 
         ref={cardRef}
         className="overflow-hidden hover:shadow-md transition-shadow"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
       >
-      <div className="relative aspect-video w-full bg-muted">
+      <div className="relative aspect-video w-full bg-muted group">
         <Image
           src={video.thumbnail}
           alt={video.title}
           fill
           className="object-cover"
         />
+        {/* Play button overlay */}
+        <button
+          onClick={() => setShowPreview(true)}
+          className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity"
+          title="Preview video"
+        >
+          <div className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-700 flex items-center justify-center transition-colors">
+            <Play className="w-8 h-8 text-white ml-1" fill="white" />
+          </div>
+        </button>
         <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
           {video.duration}
         </div>
@@ -153,19 +133,11 @@ export function VideoCard({
       </CardContent>
     </Card>
     
-    {/* Video Preview on Hover */}
+    {/* Video Preview - Click to open */}
     <VideoPreview
       videoId={video.id}
       isVisible={showPreview}
       onClose={() => setShowPreview(false)}
-      anchorRef={cardRef}
-      onMouseEnter={() => {
-        // Keep preview open when mouse is over it
-        if (hoverTimeout) {
-          clearTimeout(hoverTimeout);
-          setHoverTimeout(null);
-        }
-      }}
     />
     </>
   );

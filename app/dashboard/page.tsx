@@ -48,6 +48,7 @@ function DashboardContent() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const initializedRef = useRef(false);
   const lastTimestampRef = useRef<string>('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Handle initialization from URL parameters
   useEffect(() => {
@@ -91,6 +92,20 @@ function DashboardContent() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedVideos.length]);
+
+  // Ensure suggestions are hidden on initial load
+  useEffect(() => {
+    if (topicParam) {
+      setShowSuggestions(false);
+      // Blur the input to ensure it's not focused
+      const timer = setTimeout(() => {
+        if (searchInputRef.current) {
+          searchInputRef.current.blur();
+        }
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [topicParam]);
 
   // Execute multi-query search based on user input
   const executeMultiSearch = async (userInput: string, isInitial: boolean = false) => {
@@ -152,6 +167,12 @@ function DashboardContent() {
       // Add new groups at the top
       setSearchResultGroups(prev => [...newGroups, ...prev]);
       setIsGeneratingQueries(false);
+      
+      // Blur search input and hide suggestions when results start loading
+      setShowSuggestions(false);
+      if (searchInputRef.current) {
+        searchInputRef.current.blur();
+      }
 
       // Step 3: Execute searches for all groups in parallel
       newGroups.forEach((group) => {
@@ -265,6 +286,13 @@ function DashboardContent() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Immediately blur input and hide suggestions
+    setShowSuggestions(false);
+    if (searchInputRef.current) {
+      searchInputRef.current.blur();
+    }
+    
     if (searchQuery.trim()) {
       setTopic(searchQuery);
       setIsInitialSearch(false); // Mark as follow-up search
@@ -409,12 +437,20 @@ function DashboardContent() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
               <Input
+                ref={searchInputRef}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  setShowSuggestions(true);
+                  // Only show suggestions when user is actively typing
+                  if (e.target.value.trim().length > 0) {
+                    setShowSuggestions(true);
+                  } else {
+                    setShowSuggestions(false);
+                  }
                 }}
-                onFocus={() => setShowSuggestions(true)}
+                onFocus={() => {
+                  // Do nothing - only typing (onChange) shows suggestions
+                }}
                 placeholder="What do you want to learn about?"
                 className="pl-10"
               />

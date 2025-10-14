@@ -29,6 +29,11 @@ export function SearchSuggestions({
         onVisibilityChange(false);
         return;
       }
+      
+      // Don't fetch if parent says we shouldn't be visible
+      if (!isVisible) {
+        return;
+      }
 
       try {
         const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}`);
@@ -51,7 +56,7 @@ export function SearchSuggestions({
     // Debounce: wait 300ms after user stops typing
     const timeoutId = setTimeout(fetchSuggestions, 300);
     return () => clearTimeout(timeoutId);
-  }, [query, onVisibilityChange]);
+  }, [query, isVisible, onVisibilityChange]);
 
   // Handle click outside to close suggestions
   useEffect(() => {
