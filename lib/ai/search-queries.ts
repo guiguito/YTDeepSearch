@@ -3,7 +3,7 @@ import { ai, getModel, MODEL_CONFIGS } from './config';
 export interface GeneratedSearchQuery {
   query: string;
   reason: string;
-  type: 'beginner' | 'intermediate' | 'advanced' | 'direct';
+  type: 'direct' | 'foundational' | 'practical' | 'advanced';
 }
 
 export interface SearchQueryResult {
@@ -17,29 +17,35 @@ export async function generateSearchQueries(
 ): Promise<SearchQueryResult> {
   const model = getModel(undefined, true); // Force Flash for query generation
 
-  const prompt = `You are an expert at understanding user learning intentions and generating effective YouTube search queries.
+  const prompt = `You are an expert at generating effective YouTube search queries for learning.
 
 User Input: "${userInput}"
 
-Task: Analyze the user's intent and generate appropriate YouTube search queries.
+Task: Generate 2-3 diverse search queries that help the user learn about this topic.
 
 Rules:
-1. If the input is ALREADY a specific search query (e.g., "React hooks tutorial", "Python pandas dataframe guide"), return it as-is with isDirect=true and only 1 query
-2. If the input is a BROAD learning goal (e.g., "learn React", "understand machine learning", "get better at photography"), generate EXACTLY 2 or 3 targeted queries
-3. For broad goals, create queries that progress from foundational to advanced
-4. Make queries specific enough to find quality educational content
-5. CRITICAL: NEVER generate more than 3 queries. If you generate more than 3, you have failed the task.
+1. **Query Diversity**: Generate queries that cover DIFFERENT ASPECTS, not a linear beginner→advanced progression
+2. **Breadth over Specificity**: Keep queries broad enough to find multiple good videos (avoid "full course 2024" type queries)
+3. **Direct Intent**: If the input is already a specific search (e.g., "React hooks tutorial"), include it as-is FIRST, then add 1-2 related queries
+4. **Practical Focus**: Prefer queries that find hands-on, practical content over pure theory
+5. **Avoid Redundancy**: Each query should explore a distinctly different angle
+6. **MAXIMUM 3 queries total** - quality over quantity
 
-IMPORTANT: Return ONLY a JSON object. No explanatory text.
+Query Types:
+- **direct**: User's exact search intent (use when input is already specific)
+- **foundational**: Core concepts and fundamentals
+- **practical**: Hands-on examples, projects, real-world usage
+- **advanced**: Deep dives, edge cases, optimization
 
-JSON structure:
+Return ONLY valid JSON (no markdown, no explanation):
+
 {
   "isDirect": boolean,
   "queries": [
     {
-      "query": "actual YouTube search query",
-      "reason": "Brief explanation of what this covers",
-      "type": "beginner" | "intermediate" | "advanced" | "direct"
+      "query": "search text for YouTube",
+      "reason": "what this query covers",
+      "type": "direct" | "foundational" | "practical" | "advanced"
     }
   ]
 }
@@ -55,34 +61,55 @@ Output:
       "query": "React hooks tutorial",
       "reason": "Direct search as requested",
       "type": "direct"
+    },
+    {
+      "query": "React hooks examples and use cases",
+      "reason": "Practical applications of hooks",
+      "type": "practical"
     }
   ]
 }
 
 Input: "learn React"
-Output (MAXIMUM 3 queries):
+Output:
 {
   "isDirect": false,
   "queries": [
     {
-      "query": "React beginner tutorial complete course",
-      "reason": "Foundational introduction to React fundamentals",
-      "type": "beginner"
+      "query": "React tutorial",
+      "reason": "Core React fundamentals and concepts",
+      "type": "foundational"
     },
     {
-      "query": "React hooks and state management explained",
-      "reason": "Core React concepts for building applications",
-      "type": "intermediate"
+      "query": "React project tutorial",
+      "reason": "Building real applications with React",
+      "type": "practical"
     },
     {
-      "query": "React best practices and advanced patterns",
-      "reason": "Production-ready techniques and optimization",
+      "query": "React state management",
+      "reason": "Managing complex application state",
       "type": "advanced"
     }
   ]
 }
 
-IMPORTANT: The "queries" array must contain ONLY 1-3 items. Never more than 3.`
+Input: "photography"
+Output:
+{
+  "isDirect": false,
+  "queries": [
+    {
+      "query": "photography basics tutorial",
+      "reason": "Camera settings and fundamental techniques",
+      "type": "foundational"
+    },
+    {
+      "query": "photography composition tips",
+      "reason": "Creating better photos with composition",
+      "type": "practical"
+    }
+  ]
+}`
 
   try {
     const response = await ai.generate({
@@ -126,10 +153,10 @@ IMPORTANT: The "queries" array must contain ONLY 1-3 items. Never more than 3.`
       throw new Error('Invalid response format');
     }
 
-    // Enforce maximum of 3 queries - if AI misbehaves, limit to 2 as punishment
+    // Enforce maximum of 3 queries
     if (parsed.queries.length > 3) {
-      console.warn(`AI generated ${parsed.queries.length} queries (too many!), limiting to 2`);
-      parsed.queries = parsed.queries.slice(0, 2);
+      console.warn(`AI generated ${parsed.queries.length} queries (max 3 allowed), limiting to 3`);
+      parsed.queries = parsed.queries.slice(0, 3);
     }
 
     return parsed;

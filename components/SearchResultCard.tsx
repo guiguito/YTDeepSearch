@@ -24,17 +24,17 @@ const typeConfig = {
     iconColor: 'text-blue-500',
     label: 'Direct Search',
   },
-  beginner: {
+  foundational: {
     color: 'bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800',
     icon: BookOpen,
     iconColor: 'text-green-500',
-    label: 'Beginner',
+    label: 'Foundational',
   },
-  intermediate: {
-    color: 'bg-yellow-50 dark:bg-yellow-950/20 border-yellow-200 dark:border-yellow-800',
+  practical: {
+    color: 'bg-orange-50 dark:bg-orange-950/20 border-orange-200 dark:border-orange-800',
     icon: Target,
-    iconColor: 'text-yellow-500',
-    label: 'Intermediate',
+    iconColor: 'text-orange-500',
+    label: 'Practical',
   },
   advanced: {
     color: 'bg-purple-50 dark:bg-purple-950/20 border-purple-200 dark:border-purple-800',

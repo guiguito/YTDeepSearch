@@ -148,7 +148,7 @@ export interface SearchResultGroup {
   id: string;
   query: string;
   reason: string;
-  type: 'beginner' | 'intermediate' | 'advanced' | 'direct';
+  type: 'direct' | 'foundational' | 'practical' | 'advanced';
   results: YouTubeVideo[];
   nextPageToken?: string;
   sortBy: 'relevance' | 'date' | 'views' | 'duration';
