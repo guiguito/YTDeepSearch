@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     const response = await fetch(url, {
       headers: {
         'Accept': 'application/json',
+        'Accept-Charset': 'utf-8',
       },
     });
 
@@ -32,7 +33,11 @@ export async function GET(request: NextRequest) {
       throw new Error(`YouTube API error: ${response.status}`);
     }
 
-    const text = await response.text();
+    // YouTube API returns ISO-8859-1 encoded data, not UTF-8
+    // We need to decode it properly to handle accented characters
+    const buffer = await response.arrayBuffer();
+    const decoder = new TextDecoder('iso-8859-1');
+    const text = decoder.decode(buffer);
     
     // The response is JSONP format, we need to extract the JSON
     // Format: window.google.ac.h(["query", [["suggestion1"],["suggestion2"],...]])
