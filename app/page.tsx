@@ -6,12 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Sparkles, Video } from 'lucide-react';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
+import { UserMenu, LoginButton, useAuth } from '@/components/auth';
 
 export default function Home() {
   const [topic, setTopic] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const router = useRouter();
+  const { user } = useAuth();
   
   // Clear any existing topic state when component mounts
   useEffect(() => {
@@ -29,8 +31,23 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
-      <main className="w-full max-w-2xl mx-auto space-y-8">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      {/* Auth Header */}
+      <div className="w-full border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <Video className="w-6 h-6 text-primary" />
+            <span className="font-semibold text-sm">YouTube Deep Search</span>
+          </div>
+          <div>
+            {user ? <UserMenu /> : <LoginButton />}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col items-center justify-center p-4">
+        <main className="w-full max-w-2xl mx-auto space-y-8">
         {/* Header */}
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-3 mb-6">
@@ -137,12 +154,13 @@ export default function Home() {
             ))}
           </div>
         </div>
-      </main>
+        </main>
 
-      {/* Footer */}
-      <footer className="mt-16 text-center text-sm text-muted-foreground">
-        <p>Powered by YouTube Data API & Google Gemini AI</p>
-      </footer>
+        {/* Footer */}
+        <footer className="mt-16 text-center text-sm text-muted-foreground">
+          <p>Powered by YouTube Data API & Google Gemini AI</p>
+        </footer>
+      </div>
     </div>
   );
 }

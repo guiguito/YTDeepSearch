@@ -1,0 +1,37 @@
+# Firebase App Hosting Configuration
+# https://firebase.google.com/docs/app-hosting/configure
+
+# Cloud Run settings
+runConfig:
+  minInstances: 0  # Scale to zero when not in use
+  maxInstances: 10
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+# Environment variables
+env:
+  # YouTube API Key (store as secret in Cloud Secret Manager)
+  - variable: YOUTUBE_API_KEY
+    secret: youtube-api-key
+    availability:
+      - RUNTIME
+
+  # Google AI API Key (store as secret in Cloud Secret Manager)
+  - variable: GOOGLE_AI_API_KEY
+    secret: google-ai-api-key
+    availability:
+      - RUNTIME
+
+  # Gemini Model Selection
+  - variable: GEMINI_MODEL
+    value: gemini-2.0-flash
+    availability:
+      - RUNTIME
+
+  # Node Environment
+  - variable: NODE_ENV
+    value: production
+    availability:
+      - BUILD
+      - RUNTIME

@@ -1,5 +1,5 @@
 import { Innertube } from 'youtubei.js';
-import { transcriptDb } from '@/lib/db';
+import { transcriptDb } from '@/lib/firebase/firestore';
 import { VideoTranscript, TranscriptSegment, YouTubeVideo } from '@/types';
 
 // Fetch transcript with caching
@@ -9,7 +9,7 @@ export async function getTranscript(
 ): Promise<VideoTranscript | null> {
   try {
     // Check cache first
-    const cached = transcriptDb.get(videoId);
+    const cached = await transcriptDb.get(videoId);
     if (cached) {
       console.log(`Transcript cache hit for video ${videoId}`);
       return {
@@ -80,7 +80,7 @@ export async function getTranscript(
     const fullTranscript = segments.map((s) => s.text).join(' ');
 
     // Cache the transcript
-    transcriptDb.upsert({
+    await transcriptDb.upsert({
       video_id: videoId,
       transcript: JSON.stringify(segments),
       title: video?.title || '',
@@ -132,9 +132,9 @@ export async function getMultipleTranscripts(
 }
 
 // Get cached transcripts only (no fetching)
-export function getCachedTranscripts(videoIds: string[]): Map<string, VideoTranscript> {
+export async function getCachedTranscripts(videoIds: string[]): Promise<Map<string, VideoTranscript>> {
   const transcripts = new Map<string, VideoTranscript>();
-  const cached = transcriptDb.getMany(videoIds);
+  const cached = await transcriptDb.getMany(videoIds);
 
   cached.forEach((item) => {
     transcripts.set(item.video_id, {
@@ -153,7 +153,7 @@ export function getCachedTranscripts(videoIds: string[]): Map<string, VideoTrans
 export async function hasTranscript(videoId: string): Promise<boolean> {
   try {
     // Check cache first
-    const cached = transcriptDb.get(videoId);
+    const cached = await transcriptDb.get(videoId);
     if (cached) return true;
 
     // Try to fetch using youtubei.js
