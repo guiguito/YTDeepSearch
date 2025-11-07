@@ -11,6 +11,7 @@ import { Send, MessageSquare, Loader2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useChatHistory } from '@/hooks/useChatHistory';
 
 interface Icebreaker {
   question: string;
@@ -30,12 +31,49 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   const [icebreakers, setIcebreakers] = useState<Icebreaker[]>([]);
   const [isLoadingIcebreakers, setIsLoadingIcebreakers] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  
+  // Chat history persistence
+  const {
+    currentConversation,
+    messages: savedMessages,
+    addMessage,
+    createConversation,
+  } = useChatHistory();
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
+
+  // Create conversation when component mounts with videos
+  useEffect(() => {
+    const initConversation = async () => {
+      if (!currentConversation && selectedVideos.length > 0 && topic) {
+        await createConversation({
+          title: `Chat about ${topic}`,
+          topic,
+          videoIds: selectedVideos.map(v => v.id),
+        });
+      }
+    };
+    initConversation();
+  }, [currentConversation, selectedVideos, topic, createConversation]);
+
+  // Load saved messages when conversation exists
+  useEffect(() => {
+    if (savedMessages.length > 0 && messages.length === 0) {
+      // Convert saved messages to chat messages
+      const convertedMessages: ChatMessageType[] = savedMessages.map(msg => ({
+        id: msg.id,
+        role: msg.role,
+        content: msg.content,
+        timestamp: new Date(msg.timestamp),
+        sources: msg.sources,
+      }));
+      setMessages(convertedMessages);
+    }
+  }, [savedMessages, messages.length]);
 
   // Load icebreakers when component mounts
   useEffect(() => {
@@ -83,6 +121,14 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     setMessages(prev => [...prev, userMessage]);
     setInputMessage('');
     setIsSending(true);
+    
+    // Save user message to Firestore
+    if (currentConversation) {
+      await addMessage(currentConversation, {
+        role: 'user',
+        content: text,
+      }).catch(err => console.error('Error saving user message:', err));
+    }
 
     // Create placeholder for streaming response
     const assistantMessageId = (Date.now() + 1).toString();
@@ -143,7 +189,13 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
               } else if (data.type === 'error') {
                 throw new Error(data.message);
               } else if (data.type === 'done') {
-                // Streaming complete
+                // Streaming complete - save assistant message to Firestore
+                if (currentConversation && accumulatedContent) {
+                  await addMessage(currentConversation, {
+                    role: 'assistant',
+                    content: accumulatedContent,
+                  }).catch(err => console.error('Error saving assistant message:', err));
+                }
                 break;
               }
             } catch (parseError) {

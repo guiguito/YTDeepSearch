@@ -15,12 +15,16 @@ import {
   Eye,
   Share2,
   Copy,
-  Check
+  Check,
+  Save,
+  Archive
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/contentTypes';
 import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
+import { useGeneratedContent } from '@/hooks/useGeneratedContent';
+import { toast } from 'sonner';
 
 interface GeneratedContent {
   contentTypeId: string;
@@ -54,6 +58,11 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
   
   // Sharing
   const [copied, setCopied] = useState(false);
+  
+  // Archive functionality
+  const { saveContent } = useGeneratedContent();
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedContentIds, setSavedContentIds] = useState<Set<number>>(new Set());
   
   // Load suggested content types
   useEffect(() => {
@@ -234,31 +243,105 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
       setIsEditMode(false);
     }
   };
+  
+  const saveToArchive = async () => {
+    if (!activeContent) return;
+    
+    setIsSaving(true);
+    try {
+      const contentType = CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId);
+      const content = isEditMode ? editedContent : activeContent.content;
+      
+      // Map content type ID to valid GeneratedContent type
+      const typeMapping: Record<string, 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom'> = {
+        blog: 'blog',
+        article: 'blog',
+        tutorial: 'blog',
+        'step-by-step': 'blog',
+        twitter: 'twitter',
+        linkedin: 'linkedin',
+        'linkedin-post': 'linkedin',
+        report: 'report',
+        'research-report': 'report',
+        'analysis': 'report',
+        outline: 'outline',
+        summary: 'outline',
+      };
+      
+      const mappedType = typeMapping[contentType?.id || 'article'] || 'custom';
+      
+      await saveContent({
+        type: mappedType,
+        title: `${contentType?.name || 'Content'}: ${topic}`,
+        content,
+        topic,
+        videoIds: selectedVideos.map(v => v.id),
+      });
+      
+      // Mark this content as saved
+      setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
+      
+      toast.success('Content saved to archive!', {
+        description: 'You can view it in the Archive page',
+        action: {
+          label: 'View Archive',
+          onClick: () => window.location.href = '/archive',
+        },
+      });
+    } catch (error) {
+      console.error('Error saving to archive:', error);
+      toast.error('Failed to save content', {
+        description: 'Please try again',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
       {/* Toolbar for active content */}
       {activeContent && (
-        <div className="flex items-center justify-end gap-2 pb-4 border-b">
-          {/* View/Edit Toggle */}
-          <Button 
-            onClick={toggleEditMode} 
-            variant={isEditMode ? 'default' : 'outline'} 
-            size="sm"
-            className="gap-2"
-          >
-            {isEditMode ? <><Eye className="w-4 h-4" /> Preview</> : <><Edit className="w-4 h-4" /> Edit</>}
-          </Button>
-          
-          {isEditMode && (
-            <Button onClick={saveEdits} size="sm" className="gap-2">
-              <Check className="w-4 h-4" />
-              Save
+        <div className="flex items-center justify-between gap-2 pb-4 border-b">
+          <div className="flex items-center gap-2">
+            {/* Save to Archive Button - prominent on left */}
+            <Button 
+              onClick={saveToArchive} 
+              disabled={isSaving || savedContentIds.has(activeContentIndex)}
+              variant={savedContentIds.has(activeContentIndex) ? 'outline' : 'default'}
+              size="sm"
+              className="gap-2"
+            >
+              {savedContentIds.has(activeContentIndex) ? (
+                <><Check className="w-4 h-4" /> Saved</>
+              ) : isSaving ? (
+                <><Archive className="w-4 h-4 animate-pulse" /> Saving...</>
+              ) : (
+                <><Archive className="w-4 h-4" /> Save to Archive</>
+              )}
             </Button>
-          )}
+          </div>
           
-          {/* Export Dropdown */}
-          <div className="flex gap-1">
+          <div className="flex items-center gap-2">
+            {/* View/Edit Toggle */}
+            <Button 
+              onClick={toggleEditMode} 
+              variant={isEditMode ? 'default' : 'outline'} 
+              size="sm"
+              className="gap-2"
+            >
+              {isEditMode ? <><Eye className="w-4 h-4" /> Preview</> : <><Edit className="w-4 h-4" /> Edit</>}
+            </Button>
+            
+            {isEditMode && (
+              <Button onClick={saveEdits} size="sm" className="gap-2">
+                <Check className="w-4 h-4" />
+                Save
+              </Button>
+            )}
+          
+            {/* Export Dropdown */}
+            <div className="flex gap-1">
             <Button onClick={downloadMarkdown} variant="outline" size="sm" className="gap-2">
               <Download className="w-4 h-4" />
               MD
@@ -307,6 +390,7 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
               >
                 📘 Facebook
               </button>
+            </div>
             </div>
           </div>
         </div>

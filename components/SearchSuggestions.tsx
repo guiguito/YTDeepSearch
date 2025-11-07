@@ -2,8 +2,9 @@
 // Mouse/touch-only suggestions - NO keyboard handling v2.0
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { useSearchHistory } from '@/hooks/useSearchHistory';
 
 interface SearchSuggestionsProps {
   query: string;
@@ -20,6 +21,7 @@ export function SearchSuggestions({
 }: SearchSuggestionsProps) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const suggestionsRef = useRef<HTMLDivElement>(null);
+  const { uniqueQueries } = useSearchHistory();
 
   // Fetch suggestions when query changes
   useEffect(() => {
@@ -78,8 +80,11 @@ export function SearchSuggestions({
   }, [onSelect, onVisibilityChange]);
 
 
-  // Don't show if not visible or no suggestions
-  if (!isVisible || suggestions.length === 0) {
+  // Show recent searches when query is empty or very short
+  const showRecentSearches = query.trim().length < 2 && uniqueQueries.length > 0;
+  
+  // Don't show if not visible or no suggestions/recent searches
+  if (!isVisible || (suggestions.length === 0 && !showRecentSearches)) {
     return null;
   }
 
@@ -89,22 +94,55 @@ export function SearchSuggestions({
       className="absolute top-full left-0 right-0 mt-2 z-50 shadow-lg max-h-96 overflow-y-auto py-0"
     >
       <div>
-        {suggestions.map((suggestion, index) => (
-          <button
-            key={index}
-            type="button"
-            tabIndex={-1}
-            onMouseDown={(e) => {
-              // Prevent the button from stealing focus from the input
-              e.preventDefault();
-              handleSelect(suggestion);
-            }}
-            className="w-full px-4 py-2.5 text-left transition-colors flex items-center gap-3 hover:bg-accent cursor-pointer"
-          >
-            <TrendingUp className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-            <span className="text-sm flex-1">{suggestion}</span>
-          </button>
-        ))}
+        {/* Recent Searches Section */}
+        {showRecentSearches && (
+          <>
+            <div className="px-4 py-2 text-xs font-medium text-muted-foreground border-b">
+              Recent Searches
+            </div>
+            {uniqueQueries.slice(0, 5).map((recentQuery, index) => (
+              <button
+                key={`recent-${index}`}
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(recentQuery);
+                }}
+                className="w-full px-4 py-2.5 text-left transition-colors flex items-center gap-3 hover:bg-accent cursor-pointer"
+              >
+                <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <span className="text-sm flex-1">{recentQuery}</span>
+              </button>
+            ))}
+          </>
+        )}
+        
+        {/* API Suggestions Section */}
+        {suggestions.length > 0 && (
+          <>
+            {showRecentSearches && (
+              <div className="px-4 py-2 text-xs font-medium text-muted-foreground border-b border-t mt-1">
+                Trending
+              </div>
+            )}
+            {suggestions.map((suggestion, index) => (
+              <button
+                key={`suggestion-${index}`}
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(suggestion);
+                }}
+                className="w-full px-4 py-2.5 text-left transition-colors flex items-center gap-3 hover:bg-accent cursor-pointer"
+              >
+                <TrendingUp className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <span className="text-sm flex-1">{suggestion}</span>
+              </button>
+            ))}
+          </>
+        )}
       </div>
     </Card>
   );

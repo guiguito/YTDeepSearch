@@ -249,3 +249,98 @@ export interface UpdateUserPreferencesData {
   recentProjectIds?: string[];
   favoriteTopics?: string[];
 }
+
+// Search History Types
+export interface SearchHistory {
+  id: string;
+  userId: string;
+  query: string;
+  timestamp: number;
+  resultCount?: number;
+  videoIdsFound?: string[];
+}
+
+export interface CreateSearchHistoryData {
+  query: string;
+  resultCount?: number;
+  videoIdsFound?: string[];
+}
+
+// Generated Content Types
+export interface GeneratedContent {
+  id: string;
+  userId: string;
+  projectId?: string;
+  type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
+  title: string;
+  content: string;
+  topic: string;
+  videoIds: string[];
+  customInstructions?: string;
+  tokenCount?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CreateGeneratedContentData {
+  projectId?: string;
+  type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
+  title: string;
+  content: string;
+  topic: string;
+  videoIds: string[];
+  customInstructions?: string;
+  tokenCount?: number;
+}
+
+export interface UpdateGeneratedContentData {
+  title?: string;
+  content?: string;
+  customInstructions?: string;
+}
+
+// Chat History Types
+export interface ChatConversation {
+  id: string;
+  userId: string;
+  projectId?: string;
+  title: string;
+  topic: string;
+  videoIds: string[];
+  messageCount: number;
+  createdAt: number;
+  updatedAt: number;
+  lastMessageAt: number;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  conversationId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+  sources?: {
+    videoId: string;
+    title: string;
+    timestamp?: string;
+    excerpt?: string;
+  }[];
+}
+
+export interface CreateChatConversationData {
+  projectId?: string;
+  title: string;
+  topic: string;
+  videoIds: string[];
+}
+
+export interface CreateChatMessageData {
+  role: 'user' | 'assistant';
+  content: string;
+  sources?: {
+    videoId: string;
+    title: string;
+    timestamp?: string;
+    excerpt?: string;
+  }[];
+}

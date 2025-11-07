@@ -31,6 +31,11 @@ export function Header({ title = "YouTube Deep Search" }: HeaderProps) {
                   Create
                 </Button>
               </Link>
+              <Link href="/archive">
+                <Button variant="ghost" size="sm">
+                  Archive
+                </Button>
+              </Link>
             </nav>
           </div>
         </div>

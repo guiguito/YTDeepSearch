@@ -13,7 +13,18 @@ import {
   DocumentData,
 } from 'firebase/firestore';
 import { getFirebaseFirestore } from './config';
-import { DbTranscript, Project, CreateProjectData, UpdateProjectData, UserPreferences, UpdateUserPreferencesData } from '@/types';
+import { 
+  DbTranscript, 
+  Project, 
+  CreateProjectData, 
+  UpdateProjectData, 
+  UserPreferences, 
+  UpdateUserPreferencesData,
+  SearchHistory,
+  GeneratedContent,
+  ChatConversation,
+  ChatMessageRecord,
+} from '@/types';
 
 // Lazy initialization to avoid issues with SSR
 const getDb = () => getFirebaseFirestore();

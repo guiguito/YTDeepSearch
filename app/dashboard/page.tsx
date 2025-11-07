@@ -4,6 +4,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useApp } from '@/lib/context/AppContext';
 import { useProjects } from '@/hooks/useProjects';
+import { useSearchHistory } from '@/hooks/useSearchHistory';
 import { toast } from 'sonner';
 import { Header } from '@/components/Header';
 import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGroup } from '@/types';
@@ -28,6 +29,7 @@ function DashboardContent() {
   const timestampParam = searchParams.get('t') || '';
   const projectIdParam = searchParams.get('projectId') || '';
   const { getProject, updateProject } = useProjects();
+  const { addSearch } = useSearchHistory();
   
   const { 
     selectedVideos, 
@@ -260,6 +262,13 @@ function DashboardContent() {
       }
 
       const result: YouTubeSearchResult = data.data;
+
+      // Save successful search to history (only for non-paginated searches)
+      if (!pageToken && result.videos.length > 0) {
+        addSearch(query, result.videos.length).catch(err => 
+          console.error('Error saving search history:', err)
+        );
+      }
 
       setSearchResultGroups(prev => prev.map(group => {
         if (group.id === groupId) {

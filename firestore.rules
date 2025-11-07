@@ -50,7 +50,27 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
       
-      // User chat history subcollection
+      // Search History subcollection
+      match /searchHistory/{searchId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // Generated Content subcollection
+      match /generatedContent/{contentId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // Chat Conversations subcollection
+      match /chatConversations/{conversationId} {
+        allow read, write: if isOwner(userId);
+        
+        // Chat Messages subcollection
+        match /messages/{messageId} {
+          allow read, write: if isOwner(userId);
+        }
+      }
+      
+      // Legacy chat history (keeping for backwards compatibility)
       match /chats/{chatId} {
         allow read, write: if isOwner(userId);
         

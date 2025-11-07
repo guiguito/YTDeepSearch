@@ -1,0 +1,195 @@
+'use client';
+
+import { useState } from 'react';
+import { GeneratedContent } from '@/types';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Eye,
+  Download,
+  Copy,
+  Trash2,
+  Check,
+  FileText,
+  Calendar,
+  Video,
+  Tag,
+} from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+import { exportToMarkdown, exportToPDF, exportToDocx } from '@/lib/utils/exportUtils';
+import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+
+interface ContentCardProps {
+  content: GeneratedContent;
+  onDelete: (id: string) => void;
+  onView: (content: GeneratedContent) => void;
+}
+
+export function ContentCard({ content, onDelete, onView }: ContentCardProps) {
+  const [copied, setCopied] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  
+  const contentType = CONTENT_TYPES.find(ct => ct.id === content.type);
+  const contentPreview = content.content.slice(0, 200) + (content.content.length > 200 ? '...' : '');
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(content.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirm('Are you sure you want to delete this content?')) return;
+    
+    setIsDeleting(true);
+    try {
+      await onDelete(content.id);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleExportMarkdown = async () => {
+    await exportToMarkdown(content.content, {
+      title: content.title,
+      filename: `${content.title}.md`,
+    });
+  };
+
+  const handleExportPDF = async () => {
+    await exportToPDF(content.content, {
+      title: content.title,
+      filename: `${content.title}.pdf`,
+    });
+  };
+
+  const handleExportDocx = async () => {
+    await exportToDocx(content.content, {
+      title: content.title,
+      filename: `${content.title}.docx`,
+    });
+  };
+
+  return (
+    <Card className="p-6 hover:shadow-lg transition-shadow">
+      {/* Header */}
+      <div className="flex items-start justify-between mb-4">
+        <div className="flex items-start gap-3 flex-1">
+          <div className="text-3xl">{contentType?.icon || '📄'}</div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-lg mb-1 truncate">{content.title}</h3>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <Badge variant="secondary" className="text-xs">
+                {contentType?.name || content.type}
+              </Badge>
+              <span className="flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                {formatDistanceToNow(new Date(content.createdAt), { addSuffix: true })}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Topic */}
+      {content.topic && (
+        <div className="flex items-center gap-2 mb-3 text-sm">
+          <Tag className="w-4 h-4 text-muted-foreground" />
+          <span className="text-muted-foreground">{content.topic}</span>
+        </div>
+      )}
+
+      {/* Video Count */}
+      {content.videoIds && content.videoIds.length > 0 && (
+        <div className="flex items-center gap-2 mb-3 text-sm">
+          <Video className="w-4 h-4 text-muted-foreground" />
+          <span className="text-muted-foreground">
+            Based on {content.videoIds.length} video{content.videoIds.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+      )}
+
+      {/* Content Preview */}
+      <div className="mb-4 p-3 bg-muted/50 rounded-md">
+        <p className="text-sm text-muted-foreground line-clamp-3">
+          {contentPreview}
+        </p>
+      </div>
+
+      {/* Custom Instructions (if any) */}
+      {content.customInstructions && (
+        <div className="mb-4 text-xs text-muted-foreground italic">
+          Custom instructions: {content.customInstructions.slice(0, 100)}...
+        </div>
+      )}
+
+      {/* Actions */}
+      <div className="flex items-center justify-between gap-2 pt-4 border-t">
+        <Button
+          onClick={() => onView(content)}
+          variant="default"
+          size="sm"
+          className="gap-2"
+        >
+          <Eye className="w-4 h-4" />
+          View
+        </Button>
+
+        <div className="flex items-center gap-1">
+          {/* Copy */}
+          <Button
+            onClick={handleCopy}
+            variant="ghost"
+            size="sm"
+            className="gap-2"
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          </Button>
+
+          {/* Export Menu */}
+          <div className="relative group">
+            <Button variant="ghost" size="sm" className="gap-2">
+              <Download className="w-4 h-4" />
+            </Button>
+            <div className="absolute right-0 bottom-full mb-2 w-32 bg-white dark:bg-slate-800 rounded-md shadow-lg border hidden group-hover:block z-50">
+              <button
+                onClick={handleExportMarkdown}
+                className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                Markdown
+              </button>
+              <button
+                onClick={handleExportPDF}
+                className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                PDF
+              </button>
+              <button
+                onClick={handleExportDocx}
+                className="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                DOCX
+              </button>
+            </div>
+          </div>
+
+          {/* Delete */}
+          <Button
+            onClick={handleDelete}
+            disabled={isDeleting}
+            variant="ghost"
+            size="sm"
+            className="gap-2 text-destructive hover:text-destructive"
+          >
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
