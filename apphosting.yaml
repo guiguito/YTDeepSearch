@@ -17,8 +17,6 @@ env:
     availability:
       - BUILD
       - RUNTIME
-
-  # Google AI API Key (store as secret in Cloud Secret Manager)
   - variable: GOOGLE_AI_API_KEY
     secret: google-ai-api-key
     availability:
