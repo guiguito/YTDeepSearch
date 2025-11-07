@@ -1,0 +1,166 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search, Sparkles, Video } from 'lucide-react';
+import { SearchSuggestions } from '@/components/SearchSuggestions';
+import { UserMenu, LoginButton, useAuth } from '@/components/auth';
+
+export default function HomeClient() {
+  const [topic, setTopic] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const router = useRouter();
+  const { user } = useAuth();
+  
+  // Clear any existing topic state when component mounts
+  useEffect(() => {
+    setTopic('');
+  }, []);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!topic.trim()) return;
+
+    setIsLoading(true);
+    // Navigate to dashboard with the search topic
+    // Add a timestamp to force a fresh start
+    router.push(`/dashboard?topic=${encodeURIComponent(topic.trim())}&t=${Date.now()}`);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      {/* Auth Header */}
+      <div className="w-full border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <Video className="w-6 h-6 text-primary" />
+            <span className="font-semibold text-sm">YouTube Deep Search</span>
+          </div>
+          <div>
+            {user ? <UserMenu /> : <LoginButton />}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col items-center justify-center p-4">
+        <main className="w-full max-w-2xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="text-center space-y-4">
+          <div className="flex items-center justify-center gap-3 mb-6">
+            <Video className="w-12 h-12 text-primary" />
+            <h1 className="text-5xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
+              YouTube Deep Search
+            </h1>
+          </div>
+          <p className="text-xl text-muted-foreground">
+            Learn smarter with AI-powered video curation
+          </p>
+          <div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-yellow-500" />
+              <span>Smart Video Selection</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Video className="w-4 h-4 text-blue-500" />
+              <span>AI-Powered Analysis</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Search Form */}
+        <form onSubmit={handleSearch} className="space-y-4">
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground z-10" />
+            <Input
+              type="text"
+              placeholder="What do you want to learn about from YouTube videos?"
+              value={topic}
+              onChange={(e) => {
+                setTopic(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
+              className="pl-12 pr-4 py-6 text-lg bg-white dark:bg-slate-800 border-2 focus:border-primary"
+              disabled={isLoading}
+            />
+            <SearchSuggestions
+              query={topic}
+              onSelect={(suggestion) => {
+                setTopic(suggestion);
+                setShowSuggestions(false);
+              }}
+              isVisible={showSuggestions}
+              onVisibilityChange={setShowSuggestions}
+            />
+          </div>
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full py-6 text-lg font-semibold"
+            disabled={!topic.trim() || isLoading}
+          >
+            {isLoading ? (
+              <>
+                <span className="animate-spin mr-2">⚡</span>
+                Searching...
+              </>
+            ) : (
+              <>
+                <Search className="w-5 h-5 mr-2" />
+                Start Learning
+              </>
+            )}
+          </Button>
+        </form>
+
+        {/* Features */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-12">
+          <div className="p-4 rounded-lg bg-white dark:bg-slate-800 border">
+            <h3 className="font-semibold mb-2">🎯 Smart Selection</h3>
+            <p className="text-sm text-muted-foreground">
+              AI analyzes and selects the best videos for your topic
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-white dark:bg-slate-800 border">
+            <h3 className="font-semibold mb-2">📝 Generate Reports</h3>
+            <p className="text-sm text-muted-foreground">
+              Create comprehensive summaries from multiple videos
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-white dark:bg-slate-800 border">
+            <h3 className="font-semibold mb-2">💬 Chat with Videos</h3>
+            <p className="text-sm text-muted-foreground">
+              Ask questions about the content and get instant answers
+            </p>
+          </div>
+        </div>
+
+        {/* Example Topics */}
+        <div className="text-center space-y-3">
+          <p className="text-sm text-muted-foreground">Try searching for:</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {['React Hooks', 'Machine Learning', 'Guitar Tutorial', 'Photography', 'TypeScript'].map((example) => (
+              <button
+                key={example}
+                onClick={() => setTopic(example)}
+                className="px-4 py-2 text-sm rounded-full bg-white dark:bg-slate-800 border hover:border-primary transition-colors"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        </div>
+        </main>
+
+        {/* Footer */}
+        <footer className="mt-16 text-center text-sm text-muted-foreground">
+          <p>Powered by YouTube Data API & Google Gemini AI</p>
+        </footer>
+      </div>
+    </div>
+  );
+}
