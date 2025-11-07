@@ -1,6 +1,9 @@
 # Firebase App Hosting Configuration
 # https://firebase.google.com/docs/app-hosting/configure
 
+# Region configuration
+region: europe-west4
+
 # Cloud Run settings
 runConfig:
   minInstances: 0 # Scale to zero when not in use
