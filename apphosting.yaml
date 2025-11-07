@@ -35,3 +35,10 @@ env:
     availability:
       - BUILD
       - RUNTIME
+
+  # Firebase App Hosting auto-configuration
+  - variable: NEXT_PUBLIC_FIREBASE_APP_HOSTING
+    value: "true"
+    availability:
+      - BUILD
+      - RUNTIME
