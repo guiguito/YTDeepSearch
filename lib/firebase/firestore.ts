@@ -206,7 +206,7 @@ export const transcriptDb = {
 // User data operations (for future use)
 export const userDb = {
   // Create or update user profile
-  setUserProfile: async (userId: string, data: Record<string, any>): Promise<void> => {
+  setUserProfile: async (userId: string, data: Record<string, unknown>): Promise<void> => {
     try {
       const db = getDb();
       const docRef = doc(db, USERS_COLLECTION, userId);

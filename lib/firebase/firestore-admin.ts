@@ -172,7 +172,7 @@ export const transcriptDb = {
 // User data operations (for future use)
 export const userDb = {
   // Create or update user profile
-  setUserProfile: async (userId: string, data: Record<string, any>): Promise<void> => {
+  setUserProfile: async (userId: string, data: Record<string, unknown>): Promise<void> => {
     try {
       await db.collection(USERS_COLLECTION).doc(userId).set({
         ...data,
@@ -185,7 +185,7 @@ export const userDb = {
   },
 
   // Get user profile
-  getUserProfile: async (userId: string): Promise<Record<string, any> | undefined> => {
+  getUserProfile: async (userId: string): Promise<Record<string, unknown> | undefined> => {
     try {
       const docSnap = await db.collection(USERS_COLLECTION).doc(userId).get();
       return docSnap.exists ? docSnap.data() : undefined;

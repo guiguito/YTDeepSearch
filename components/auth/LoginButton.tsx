@@ -13,9 +13,9 @@ export const LoginButton: React.FC = () => {
       setLoading(true);
       setError(null);
       await signInWithGoogle();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Sign-in error:', err);
-      setError(err.message || 'Failed to sign in');
+      setError(err instanceof Error ? err.message : 'Failed to sign in');
     } finally {
       setLoading(false);
     }
