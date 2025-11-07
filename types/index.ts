@@ -187,3 +187,65 @@ export interface DbTranscript {
   fetched_at: number;
   language: string;
 }
+
+// Project/Workspace Types
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  topic: string;
+  videoIds: string[];
+  createdAt: number; // timestamp
+  updatedAt: number; // timestamp
+  lastAccessedAt: number; // timestamp
+  tags: string[];
+  thumbnail?: string; // First video thumbnail
+  videoCount: number;
+  totalDuration: number; // Sum of all video durations in seconds
+  userId: string;
+}
+
+export interface CreateProjectData {
+  name: string;
+  description?: string;
+  topic: string;
+  videoIds: string[];
+  tags?: string[];
+  thumbnail?: string;
+  videoCount: number;
+  totalDuration: number;
+}
+
+export interface UpdateProjectData {
+  name?: string;
+  description?: string;
+  topic?: string;
+  videoIds?: string[];
+  tags?: string[];
+  thumbnail?: string;
+  videoCount?: number;
+  totalDuration?: number;
+}
+
+// User Preferences Types
+export interface UserPreferences {
+  userId: string;
+  theme: 'light' | 'dark' | 'system';
+  defaultContentType: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline';
+  maxVideos: number;
+  keyboardShortcutsEnabled: boolean;
+  autoSaveEnabled: boolean;
+  recentProjectIds: string[]; // Last 5 project IDs
+  favoriteTopics: string[];
+  updatedAt: number; // timestamp
+}
+
+export interface UpdateUserPreferencesData {
+  theme?: 'light' | 'dark' | 'system';
+  defaultContentType?: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline';
+  maxVideos?: number;
+  keyboardShortcutsEnabled?: boolean;
+  autoSaveEnabled?: boolean;
+  recentProjectIds?: string[];
+  favoriteTopics?: string[];
+}

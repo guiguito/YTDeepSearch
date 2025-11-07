@@ -3,6 +3,8 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useApp } from '@/lib/context/AppContext';
+import { useProjects } from '@/hooks/useProjects';
+import { toast } from 'sonner';
 import { Header } from '@/components/Header';
 import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
@@ -14,15 +16,18 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
-import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, Plus, ArrowUpDown, Calendar, Eye } from 'lucide-react';
+import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, Plus, Save } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
 import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
+import { SaveProjectDialog } from '@/components/projects/SaveProjectDialog';
 
 function DashboardContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const topicParam = searchParams.get('topic') || '';
   const timestampParam = searchParams.get('t') || '';
+  const projectIdParam = searchParams.get('projectId') || '';
+  const { getProject, updateProject } = useProjects();
   
   const { 
     selectedVideos, 
@@ -46,9 +51,59 @@ function DashboardContent() {
   const [isInitialSearch, setIsInitialSearch] = useState(true);
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isSaveProjectDialogOpen, setIsSaveProjectDialogOpen] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [currentProjectName, setCurrentProjectName] = useState<string>('');
   const initializedRef = useRef(false);
   const lastTimestampRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [isSavingProject, setIsSavingProject] = useState(false);
+
+  // Load project from URL if projectId is provided
+  useEffect(() => {
+    const loadProjectData = async () => {
+      if (projectIdParam && !initializedRef.current) {
+        initializedRef.current = true;
+        clearAll();
+        
+        try {
+          const project = await getProject(projectIdParam);
+          if (project) {
+            setCurrentProjectId(project.id);
+            setCurrentProjectName(project.name);
+            setTopic(project.topic);
+            setSearchQuery(project.topic);
+            
+            // Load videos from the project
+            // We'll need to fetch video details from YouTube API
+            const videoDetailsResponse = await fetch('/api/videos/details', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ videoIds: project.videoIds }),
+            });
+            
+            const videoDetailsData = await videoDetailsResponse.json();
+            if (videoDetailsData.success && videoDetailsData.data) {
+              videoDetailsData.data.forEach((video: YouTubeVideo) => {
+                addVideo(video, false);
+              });
+            }
+            
+            // Optionally load search results
+            loadRecommendations(project.topic);
+          } else {
+            setGlobalError('Project not found');
+          }
+        } catch (err) {
+          console.error('Error loading project:', err);
+          setGlobalError('Failed to load project');
+        }
+      }
+    };
+    
+    loadProjectData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectIdParam]);
 
   // Handle initialization from URL parameters
   useEffect(() => {
@@ -63,6 +118,9 @@ function DashboardContent() {
       setRecommendations([]);
       setGlobalError(undefined);
       setIsInitialSearch(true);
+      // Clear project ID since this is a new search
+      setCurrentProjectId(null);
+      setCurrentProjectName('');
       
       // Use setTimeout to ensure state is cleared before setting new values
       setTimeout(() => {
@@ -71,8 +129,8 @@ function DashboardContent() {
         executeMultiSearch(topicParam, true);
         loadRecommendations(topicParam);
       }, 0);
-    } else if (topicParam && !initializedRef.current && searchResultGroups.length === 0) {
-      // Fallback for direct navigation without timestamp
+    } else if (topicParam && !initializedRef.current && searchResultGroups.length === 0 && !projectIdParam) {
+      // Fallback for direct navigation without timestamp (only if not loading a project)
       initializedRef.current = true;
       clearAll();
       setTimeout(() => {
@@ -332,6 +390,49 @@ function DashboardContent() {
     ));
   };
 
+  // Auto-save project without showing dialog
+  const handleQuickSave = async () => {
+    if (!currentProjectId || !currentProjectName || selectedVideos.length === 0) {
+      return;
+    }
+
+    setIsSavingProject(true);
+    
+    try {
+      const videoIds = selectedVideos.map(v => v.id);
+      const totalDuration = selectedVideos.reduce((sum, v) => {
+        const parts = v.duration.split(':').map(Number);
+        let seconds = 0;
+        if (parts.length === 3) {
+          seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
+        } else if (parts.length === 2) {
+          seconds = parts[0] * 60 + parts[1];
+        } else {
+          seconds = parts[0];
+        }
+        return sum + seconds;
+      }, 0);
+
+      const success = await updateProject(currentProjectId, {
+        videoIds,
+        videoCount: selectedVideos.length,
+        totalDuration,
+        thumbnail: selectedVideos[0]?.thumbnail,
+      });
+
+      if (success) {
+        toast.success('Project updated successfully');
+      } else {
+        toast.error('Failed to update project');
+      }
+    } catch (error) {
+      console.error('Quick save error:', error);
+      toast.error('Failed to update project');
+    } finally {
+      setIsSavingProject(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
       <Header />
@@ -354,6 +455,32 @@ function DashboardContent() {
               Back
             </Button>
             <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  // If we have a current project, quick save without dialog
+                  if (currentProjectId && currentProjectName) {
+                    handleQuickSave();
+                  } else {
+                    // First time saving, show dialog
+                    setIsSaveProjectDialogOpen(true);
+                  }
+                }}
+                disabled={selectedVideos.length === 0 || isSavingProject}
+                className="gap-2"
+              >
+                {isSavingProject ? (
+                  <>
+                    <span className="animate-spin mr-2">⚡</span>
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    {currentProjectId ? 'Update Project' : 'Save Project'}
+                  </>
+                )}
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => router.push('/generate')}
@@ -553,6 +680,30 @@ function DashboardContent() {
         open={isAddVideoDialogOpen}
         onOpenChange={setIsAddVideoDialogOpen}
         onAddVideo={(video) => addVideo(video)}
+      />
+
+      {/* Save Project Dialog */}
+      <SaveProjectDialog
+        isOpen={isSaveProjectDialogOpen}
+        onClose={() => setIsSaveProjectDialogOpen(false)}
+        videos={selectedVideos}
+        topic={topic}
+        projectId={currentProjectId}
+        projectName={currentProjectName}
+        onSaved={(projectId, projectName) => {
+          console.log('=== Project Saved ===');
+          console.log('Project ID:', projectId);
+          console.log('Project Name:', projectName);
+          console.log('Previous currentProjectId:', currentProjectId);
+          console.log('Previous currentProjectName:', currentProjectName);
+          
+          // Update current project ID and name after save
+          setCurrentProjectId(projectId);
+          setCurrentProjectName(projectName);
+          
+          console.log('Updated state (will apply on next render)');
+          console.log('====================');
+        }}
       />
     </div>
   );

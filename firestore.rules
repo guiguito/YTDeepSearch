@@ -30,6 +30,16 @@ service cloud.firestore {
       // Users can only read/write their own data
       allow read, write: if isOwner(userId);
       
+      // User projects subcollection
+      match /projects/{projectId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // User preferences subcollection
+      match /preferences/{preferencesId} {
+        allow read, write: if isOwner(userId);
+      }
+      
       // User selections subcollection
       match /selections/{selectionId} {
         allow read, write: if isOwner(userId);
