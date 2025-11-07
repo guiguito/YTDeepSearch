@@ -1,16 +1,10 @@
-'use client';
-
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search, Sparkles, Video } from 'lucide-react';
-import { SearchSuggestions } from '@/components/SearchSuggestions';
-import { UserMenu, LoginButton, useAuth } from '@/components/auth';
+import HomeClient from './HomeClient';
 
 export default function Home() {
+  return <HomeClient />;
+}
   const [topic, setTopic] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
