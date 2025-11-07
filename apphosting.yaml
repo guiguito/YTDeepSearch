@@ -3,7 +3,7 @@
 
 # Cloud Run settings
 runConfig:
-  minInstances: 0  # Scale to zero when not in use
+  minInstances: 0 # Scale to zero when not in use
   maxInstances: 10
   concurrency: 80
   cpu: 1
@@ -15,12 +15,14 @@ env:
   - variable: YOUTUBE_API_KEY
     secret: youtube-api-key
     availability:
+      - BUILD
       - RUNTIME
 
   # Google AI API Key (store as secret in Cloud Secret Manager)
   - variable: GOOGLE_AI_API_KEY
     secret: google-ai-api-key
     availability:
+      - BUILD
       - RUNTIME
 
   # Gemini Model Selection
