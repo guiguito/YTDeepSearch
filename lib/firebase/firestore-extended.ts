@@ -38,7 +38,7 @@ export const searchHistoryDb = {
       const historyCollection = collection(db, USERS_COLLECTION, userId, 'searchHistory');
       
       // Filter out undefined values - Firestore doesn't accept them
-      const cleanData: Record<string, any> = {
+      const cleanData: Record<string, string | number | string[]> = {
         query: data.query,
         timestamp: Date.now(),
       };
