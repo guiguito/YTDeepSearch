@@ -40,6 +40,11 @@ interface AppContextType {
   isLoadingTranscripts: boolean;
   fetchTranscript: (videoId: string) => Promise<void>;
   fetchAllTranscripts: () => Promise<void>;
+  // Project tracking
+  currentProjectId: string | null;
+  setCurrentProjectId: (id: string | null) => void;
+  currentProjectName: string;
+  setCurrentProjectName: (name: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -50,6 +55,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedModel, setSelectedModel] = useState<ModelId>('gemini-2.5-flash');
   const [transcripts, setTranscripts] = useState<Record<string, VideoTranscript>>({});
   const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [currentProjectName, setCurrentProjectName] = useState<string>('');
 
   const addVideo = (video: YouTubeVideo, isAiSelected = false, reason?: string) => {
     setSelectedVideos((prev) => {
@@ -81,6 +88,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedVideos([]);
     setTopic('');
     setTranscripts({});
+    setCurrentProjectId(null);
+    setCurrentProjectName('');
   };
 
   // Calculate total tokens from all transcripts
@@ -156,6 +165,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isLoadingTranscripts,
         fetchTranscript,
         fetchAllTranscripts,
+        currentProjectId,
+        setCurrentProjectId,
+        currentProjectName,
+        setCurrentProjectName,
       }}
     >
       {children}

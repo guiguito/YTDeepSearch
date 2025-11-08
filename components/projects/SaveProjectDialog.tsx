@@ -37,18 +37,6 @@ export function SaveProjectDialog({
   
   const isUpdateMode = !!projectId;
   
-  // Debug: Log when dialog opens or props change
-  useEffect(() => {
-    if (isOpen) {
-      console.log('=== SaveProjectDialog Opened ===');
-      console.log('projectId:', projectId);
-      console.log('projectName:', projectName);
-      console.log('isUpdateMode:', isUpdateMode);
-      console.log('topic:', topic);
-      console.log('===============================');
-    }
-  }, [isOpen, projectId, projectName, isUpdateMode, topic]);
-  
   // Update name when projectName prop changes
   useEffect(() => {
     if (projectName) {

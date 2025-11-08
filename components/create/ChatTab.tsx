@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { ModelId } from '@/lib/context/AppContext';
+import { ModelId, useApp } from '@/lib/context/AppContext';
 import { ChatMessage as ChatMessageType, SelectedVideo } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,8 +37,11 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     currentConversation,
     messages: savedMessages,
     addMessage,
-    createConversation,
+    getOrCreateConversationByProjectId,
   } = useChatHistory();
+  
+  // Get current project ID from AppContext
+  const { currentProjectId } = useApp();
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -46,19 +49,29 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     }
   }, [messages]);
 
-  // Create conversation when component mounts with videos
+  // Create/load conversation when component mounts with videos and projectId
   useEffect(() => {
     const initConversation = async () => {
-      if (!currentConversation && selectedVideos.length > 0 && topic) {
-        await createConversation({
+      console.log('ChatTab initConversation check:', {
+        hasConversation: !!currentConversation,
+        videosLength: selectedVideos.length,
+        topic,
+        projectId: currentProjectId,
+      });
+      
+      if (!currentConversation && selectedVideos.length > 0 && topic && currentProjectId) {
+        console.log('Initializing conversation for project:', currentProjectId);
+        // Use project-based conversation - will restore existing or create new
+        const conversationId = await getOrCreateConversationByProjectId(currentProjectId, {
           title: `Chat about ${topic}`,
           topic,
           videoIds: selectedVideos.map(v => v.id),
         });
+        console.log('Conversation initialized:', conversationId);
       }
     };
     initConversation();
-  }, [currentConversation, selectedVideos, topic, createConversation]);
+  }, [currentConversation, selectedVideos.length, topic, currentProjectId, getOrCreateConversationByProjectId]);
 
   // Load saved messages when conversation exists
   useEffect(() => {

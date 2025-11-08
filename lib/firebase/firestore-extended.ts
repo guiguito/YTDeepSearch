@@ -330,6 +330,38 @@ export const chatHistoryDb = {
     }
   },
 
+  // Get conversation by projectId
+  getConversationByProjectId: async (
+    userId: string,
+    projectId: string
+  ): Promise<ChatConversation | undefined> => {
+    try {
+      const db = getDb();
+      const conversationsCollection = collection(db, USERS_COLLECTION, userId, 'chatConversations');
+      const q = query(
+        conversationsCollection,
+        where('projectId', '==', projectId),
+        limit(1)
+      );
+      
+      const querySnapshot = await getDocs(q);
+      
+      if (querySnapshot.empty) {
+        return undefined;
+      }
+      
+      const docSnap = querySnapshot.docs[0];
+      return {
+        id: docSnap.id,
+        userId,
+        ...docSnap.data(),
+      } as ChatConversation;
+    } catch (error) {
+      console.error('Error getting conversation by projectId:', error);
+      return undefined;
+    }
+  },
+
   // Add message to conversation
   addMessage: async (
     userId: string,

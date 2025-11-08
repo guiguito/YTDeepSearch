@@ -5,6 +5,7 @@ import { useEffect, useState, useRef, Suspense } from 'react';
 import { useApp } from '@/lib/context/AppContext';
 import { useProjects } from '@/hooks/useProjects';
 import { useSearchHistory } from '@/hooks/useSearchHistory';
+import { useAuth } from '@/lib/context/AuthContext';
 import { toast } from 'sonner';
 import { Header } from '@/components/Header';
 import { YouTubeVideo, YouTubeSearchResult, SearchRecommendation, SearchResultGroup } from '@/types';
@@ -28,8 +29,9 @@ function DashboardContent() {
   const topicParam = searchParams.get('topic') || '';
   const timestampParam = searchParams.get('t') || '';
   const projectIdParam = searchParams.get('projectId') || '';
-  const { getProject, updateProject } = useProjects();
+  const { getProject, updateProject, createProject } = useProjects();
   const { addSearch } = useSearchHistory();
+  const { user } = useAuth();
   
   const { 
     selectedVideos, 
@@ -41,7 +43,11 @@ function DashboardContent() {
     clearAll,
     totalTokens,
     isLoadingTranscripts,
-    fetchAllTranscripts
+    fetchAllTranscripts,
+    currentProjectId,
+    setCurrentProjectId,
+    currentProjectName,
+    setCurrentProjectName,
   } = useApp();
   
   const [searchQuery, setSearchQuery] = useState(topicParam);
@@ -54,12 +60,11 @@ function DashboardContent() {
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSaveProjectDialogOpen, setIsSaveProjectDialogOpen] = useState(false);
-  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
-  const [currentProjectName, setCurrentProjectName] = useState<string>('');
   const initializedRef = useRef(false);
   const lastTimestampRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [isSavingProject, setIsSavingProject] = useState(false);
+  const isCreatingProjectRef = useRef(false);
 
   // Load project from URL if projectId is provided
   useEffect(() => {
@@ -123,6 +128,7 @@ function DashboardContent() {
       // Clear project ID since this is a new search
       setCurrentProjectId(null);
       setCurrentProjectName('');
+      isCreatingProjectRef.current = false; // Reset for new search
       
       // Use setTimeout to ensure state is cleared before setting new values
       setTimeout(() => {
@@ -152,6 +158,68 @@ function DashboardContent() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedVideos.length]);
+
+  // Auto-save project when videos are selected (only if no current project)
+  useEffect(() => {
+    const autoSaveProject = async () => {
+      console.log('Auto-save check:', {
+        videosLength: selectedVideos.length,
+        currentProjectId,
+        topic,
+        isLoggedIn: !!user,
+      });
+      
+      if (selectedVideos.length > 0 && !currentProjectId && topic && user && !isCreatingProjectRef.current) {
+        // Videos selected and no project yet - auto-create project
+        console.log('Creating auto-save project...');
+        isCreatingProjectRef.current = true;
+        try {
+          const videoIds = selectedVideos.map(v => v.id);
+          const totalDuration = selectedVideos.reduce((sum, v) => {
+            const parts = v.duration.split(':').map(Number);
+            let seconds = 0;
+            if (parts.length === 3) {
+              seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
+            } else if (parts.length === 2) {
+              seconds = parts[0] * 60 + parts[1];
+            } else {
+              seconds = parts[0];
+            }
+            return sum + seconds;
+          }, 0);
+
+          const projectId = await createProject({
+            name: topic,
+            topic,
+            videoIds,
+            videoCount: selectedVideos.length,
+            totalDuration,
+            thumbnail: selectedVideos[0]?.thumbnail,
+          });
+
+          if (projectId) {
+            console.log('Project created successfully:', projectId);
+            setCurrentProjectId(projectId);
+            setCurrentProjectName(topic);
+            toast.success('Project created automatically');
+          } else {
+            console.error('Project creation returned null');
+            isCreatingProjectRef.current = false; // Reset on failure
+            if (!user) {
+              toast.error('Please log in to save projects');
+            }
+          }
+        } catch (error) {
+          console.error('Auto-save project error:', error);
+          isCreatingProjectRef.current = false; // Reset on error
+          toast.error('Failed to create project');
+        }
+      }
+    };
+    
+    autoSaveProject();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedVideos.length, currentProjectId, topic, user]);
 
   // Ensure suggestions are hidden on initial load
   useEffect(() => {
@@ -700,18 +768,9 @@ function DashboardContent() {
         projectId={currentProjectId}
         projectName={currentProjectName}
         onSaved={(projectId, projectName) => {
-          console.log('=== Project Saved ===');
-          console.log('Project ID:', projectId);
-          console.log('Project Name:', projectName);
-          console.log('Previous currentProjectId:', currentProjectId);
-          console.log('Previous currentProjectName:', currentProjectName);
-          
           // Update current project ID and name after save
           setCurrentProjectId(projectId);
           setCurrentProjectName(projectName);
-          
-          console.log('Updated state (will apply on next render)');
-          console.log('====================');
         }}
       />
     </div>

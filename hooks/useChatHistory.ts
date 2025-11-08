@@ -155,6 +155,52 @@ export function useChatHistory() {
     }
   }, [user?.uid, loadConversations]);
 
+  // Get or create conversation by projectId
+  const getOrCreateConversationByProjectId = useCallback(async (
+    projectId: string,
+    data: CreateChatConversationData
+  ): Promise<string | null> => {
+    console.log('getOrCreateConversationByProjectId called:', { projectId, userId: user?.uid });
+    
+    if (!user?.uid) {
+      console.log('User not logged in, cannot create conversation');
+      setError('You must be logged in');
+      return null;
+    }
+
+    try {
+      setError(null);
+      
+      // First, try to find existing conversation for this project
+      console.log('Looking for existing conversation...');
+      const existing = await chatHistoryDb.getConversationByProjectId(user.uid, projectId);
+      
+      if (existing) {
+        console.log('Found existing conversation:', existing.id);
+        // Load messages for existing conversation
+        await loadMessages(existing.id);
+        return existing.id;
+      }
+      
+      console.log('No existing conversation, creating new one...');
+      // If no existing conversation, create a new one with projectId
+      const conversationData: CreateChatConversationData = {
+        ...data,
+        projectId,
+      };
+      
+      const id = await chatHistoryDb.createConversation(user.uid, conversationData);
+      console.log('Created new conversation:', id);
+      setCurrentConversation(id);
+      await loadConversations();
+      return id;
+    } catch (err) {
+      console.error('Error getting or creating conversation:', err);
+      setError('Failed to load conversation');
+      return null;
+    }
+  }, [user?.uid, loadConversations, loadMessages]);
+
   // Load conversations on mount
   useEffect(() => {
     loadConversations();
@@ -167,6 +213,7 @@ export function useChatHistory() {
     loading,
     error,
     createConversation,
+    getOrCreateConversationByProjectId,
     loadMessages,
     addMessage,
     deleteConversation,
