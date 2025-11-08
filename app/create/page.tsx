@@ -18,7 +18,7 @@ type TabValue = 'chat' | 'generate' | 'insights';
 function CreatePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { selectedVideos, topic, selectedModel: globalModel, setSelectedModel } = useApp();
+  const { selectedVideos, topic, selectedModel: globalModel, setSelectedModel, currentProjectId } = useApp();
   const [localModel, setLocalModel] = useState<ModelId>(globalModel);
   
   // Get initial tab from URL query param or default to 'chat'
@@ -135,6 +135,7 @@ function CreatePageContent() {
               selectedVideos={selectedVideos}
               topic={topic}
               modelId={localModel}
+              projectId={currentProjectId}
             />
           </TabsContent>
 

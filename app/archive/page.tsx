@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { ContentCard } from '@/components/archive/ContentCard';
 import { useGeneratedContent } from '@/hooks/useGeneratedContent';
@@ -27,8 +27,10 @@ import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
 import { toast } from 'sonner';
 
-export default function ArchivePage() {
+function ArchivePageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const projectId = searchParams.get('projectId');
   const { contents, deleteContent, loading } = useGeneratedContent();
   
   // Search and filter state
@@ -48,6 +50,11 @@ export default function ArchivePage() {
   // Filter and sort content
   const filteredAndSortedContent = useMemo(() => {
     let filtered = contents;
+
+    // Project filter (if coming from a specific project)
+    if (projectId) {
+      filtered = filtered.filter(c => c.projectId === projectId);
+    }
 
     // Search filter
     if (searchQuery) {
@@ -80,7 +87,7 @@ export default function ArchivePage() {
     });
 
     return sorted;
-  }, [contents, searchQuery, selectedType, sortBy]);
+  }, [contents, searchQuery, selectedType, sortBy, projectId]);
 
   const handleDelete = async (id: string) => {
     try {
@@ -124,10 +131,14 @@ export default function ArchivePage() {
               <div>
                 <h1 className="text-2xl font-bold flex items-center gap-2">
                   <Archive className="w-6 h-6" />
-                  Content Archive
+                  {projectId ? 'Project Content' : 'Content Archive'}
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                  {stats.total} saved item{stats.total !== 1 ? 's' : ''} • {stats.thisWeek} this week
+                  {projectId ? (
+                    `${filteredAndSortedContent.length} item${filteredAndSortedContent.length !== 1 ? 's' : ''} for this project`
+                  ) : (
+                    `${stats.total} saved item${stats.total !== 1 ? 's' : ''} • ${stats.thisWeek} this week`
+                  )}
                 </p>
               </div>
             </div>
@@ -340,5 +351,20 @@ export default function ArchivePage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function ArchivePage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+        <div className="text-center space-y-4">
+          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" />
+          <p className="text-muted-foreground">Loading archive...</p>
+        </div>
+      </div>
+    }>
+      <ArchivePageContent />
+    </Suspense>
   );
 }

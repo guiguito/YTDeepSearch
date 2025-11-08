@@ -159,9 +159,17 @@ export default function HomeClient() {
         {/* Recent Projects - Only show for logged in users */}
         {user && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <FolderOpen className="w-5 h-5 text-primary" />
-              <h2 className="text-lg font-semibold">Recent Projects</h2>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FolderOpen className="w-5 h-5 text-primary" />
+                <h2 className="text-lg font-semibold">Recent Projects</h2>
+              </div>
+              <button
+                onClick={() => router.push('/projects')}
+                className="text-sm text-primary hover:underline font-medium"
+              >
+                Show All →
+              </button>
             </div>
             <RecentProjects maxProjects={3} />
           </div>

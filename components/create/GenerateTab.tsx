@@ -34,9 +34,10 @@ interface GenerateTabProps {
   selectedVideos: SelectedVideo[];
   topic: string;
   modelId: ModelId;
+  projectId?: string | null;
 }
 
-export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps) {
+export function GenerateTab({ selectedVideos, topic, modelId, projectId }: GenerateTabProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string>();
   
@@ -274,6 +275,7 @@ export function GenerateTab({ selectedVideos, topic, modelId }: GenerateTabProps
         content,
         topic,
         videoIds: selectedVideos.map(v => v.id),
+        projectId: projectId || undefined,
       });
       
       // Mark this content as saved
