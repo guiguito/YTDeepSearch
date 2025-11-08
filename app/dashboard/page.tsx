@@ -16,7 +16,6 @@ import { SearchSuggestions } from '@/components/SearchSuggestions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
 import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, Plus, Save } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
@@ -37,7 +36,6 @@ function DashboardContent() {
     selectedVideos, 
     addVideo, 
     removeVideo, 
-    isVideoSelected, 
     topic, 
     setTopic, 
     clearAll,
@@ -56,7 +54,6 @@ function DashboardContent() {
   const [isGeneratingQueries, setIsGeneratingQueries] = useState(false);
   const [isSmartSelecting, setIsSmartSelecting] = useState(false);
   const [globalError, setGlobalError] = useState<string>();
-  const [isInitialSearch, setIsInitialSearch] = useState(true);
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSaveProjectDialogOpen, setIsSaveProjectDialogOpen] = useState(false);
@@ -124,7 +121,6 @@ function DashboardContent() {
       setSearchResultGroups([]);
       setRecommendations([]);
       setGlobalError(undefined);
-      setIsInitialSearch(true);
       // Clear project ID since this is a new search
       setCurrentProjectId(null);
       setCurrentProjectName('');
@@ -430,7 +426,6 @@ function DashboardContent() {
     
     if (searchQuery.trim()) {
       setTopic(searchQuery);
-      setIsInitialSearch(false); // Mark as follow-up search
       executeMultiSearch(searchQuery, false); // false = not initial, do direct search
     }
   };
@@ -438,7 +433,6 @@ function DashboardContent() {
   const handleRecommendationClick = (query: string) => {
     setSearchQuery(query);
     setTopic(query);
-    setIsInitialSearch(false); // Mark as follow-up search
     executeMultiSearch(query, false); // false = not initial, do direct search
   };
 

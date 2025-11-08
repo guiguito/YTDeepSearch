@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ChevronDown, ChevronUp, Target, Search as SearchIcon, BookOpen, GraduationCap, Sparkles } from 'lucide-react';
-import { SearchResultGroup, YouTubeVideo } from '@/types';
+import { ChevronDown, ChevronUp, Target, Search as SearchIcon, BookOpen, GraduationCap } from 'lucide-react';
+import { SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
 import { useApp } from '@/lib/context/AppContext';
 

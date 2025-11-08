@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useProjects } from '@/hooks/useProjects';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -86,9 +87,11 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
         >
           <div className="flex items-start gap-3">
             {project.thumbnail && (
-              <img
+              <Image
                 src={project.thumbnail}
                 alt={project.name}
+                width={64}
+                height={48}
                 className="w-16 h-12 object-cover rounded flex-shrink-0"
               />
             )}

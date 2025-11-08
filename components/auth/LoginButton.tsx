@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { signInWithGoogle } from '@/lib/firebase/auth';
-import { useAuth } from '@/lib/context/AuthContext';
 
 export const LoginButton: React.FC = () => {
   const [loading, setLoading] = useState(false);

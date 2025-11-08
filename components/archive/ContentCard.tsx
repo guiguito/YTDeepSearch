@@ -11,7 +11,6 @@ import {
   Copy,
   Trash2,
   Check,
-  FileText,
   Calendar,
   Video,
   Tag,

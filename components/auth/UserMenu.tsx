@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useAuth } from '@/lib/context/AuthContext';
 import { signOut } from '@/lib/firebase/auth';
 
@@ -30,9 +31,11 @@ export const UserMenu: React.FC = () => {
         className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100"
       >
         {user.photoURL ? (
-          <img
+          <Image
             src={user.photoURL}
             alt={user.displayName || 'User'}
+            width={32}
+            height={32}
             className="w-8 h-8 rounded-full"
           />
         ) : (

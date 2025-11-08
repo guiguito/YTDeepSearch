@@ -10,13 +10,11 @@ import { Badge } from '@/components/ui/badge';
 import {
   Download, 
   Sparkles, 
-  FileText, 
   Edit, 
   Eye,
   Share2,
   Copy,
   Check,
-  Save,
   Archive
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';

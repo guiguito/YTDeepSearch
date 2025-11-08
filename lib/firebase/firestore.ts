@@ -20,10 +20,6 @@ import {
   UpdateProjectData, 
   UserPreferences, 
   UpdateUserPreferencesData,
-  SearchHistory,
-  GeneratedContent,
-  ChatConversation,
-  ChatMessageRecord,
 } from '@/types';
 
 // Lazy initialization to avoid issues with SSR

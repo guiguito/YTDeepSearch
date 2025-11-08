@@ -71,7 +71,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       }
     };
     initConversation();
-  }, [currentConversation, selectedVideos.length, topic, currentProjectId, getOrCreateConversationByProjectId]);
+  }, [currentConversation, selectedVideos, topic, currentProjectId, getOrCreateConversationByProjectId]);
 
   // Load saved messages when conversation exists
   useEffect(() => {
