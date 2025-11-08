@@ -75,18 +75,26 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
 
   // Load saved messages when conversation exists
   useEffect(() => {
-    if (savedMessages.length > 0 && messages.length === 0) {
-      // Convert saved messages to chat messages
-      const convertedMessages: ChatMessageType[] = savedMessages.map(msg => ({
-        id: msg.id,
-        role: msg.role,
-        content: msg.content,
-        timestamp: new Date(msg.timestamp),
-        sources: msg.sources,
-      }));
-      setMessages(convertedMessages);
+    if (savedMessages.length > 0) {
+      // Check if saved messages are different from current messages
+      const needsUpdate = messages.length !== savedMessages.length || 
+        savedMessages.some((saved, idx) => 
+          !messages[idx] || messages[idx].id !== saved.id || messages[idx].content !== saved.content
+        );
+      
+      if (needsUpdate) {
+        // Convert saved messages to chat messages
+        const convertedMessages: ChatMessageType[] = savedMessages.map(msg => ({
+          id: msg.id,
+          role: msg.role,
+          content: msg.content,
+          timestamp: new Date(msg.timestamp),
+          sources: msg.sources,
+        }));
+        setMessages(convertedMessages);
+      }
     }
-  }, [savedMessages, messages.length]);
+  }, [savedMessages]);
 
   // Load icebreakers when component mounts
   useEffect(() => {

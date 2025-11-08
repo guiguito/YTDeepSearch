@@ -20,8 +20,8 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
     if (onProjectSelect) {
       onProjectSelect(projectId);
     } else {
-      // Navigate to dashboard with project ID
-      router.push(`/dashboard?projectId=${projectId}&topic=${encodeURIComponent(topic)}`);
+      // Navigate to workspace with project ID
+      router.push(`/workspace?projectId=${projectId}&topic=${encodeURIComponent(topic)}&tab=selection`);
     }
   };
 

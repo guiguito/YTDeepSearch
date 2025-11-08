@@ -36,3 +36,40 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { query, pageToken } = body as {
+      query: string;
+      pageToken?: string;
+    };
+    const maxResults = 10;
+
+    if (!query) {
+      return NextResponse.json<ApiResponse>(
+        {
+          success: false,
+          error: { message: 'Search query is required', code: 'MISSING_QUERY' },
+        },
+        { status: 400 }
+      );
+    }
+
+    const result = await searchVideos(query, maxResults, pageToken);
+
+    return NextResponse.json<ApiResponse<YouTubeSearchResult>>({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error('Search API error:', error);
+    return NextResponse.json<ApiResponse>(
+      {
+        success: false,
+        error: { message: 'Failed to search videos', code: 'SEARCH_ERROR' },
+      },
+      { status: 500 }
+    );
+  }
+}

@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 export default function ChatPage() {
   const router = useRouter();
   
-  // Redirect to unified create page with chat tab selected
+  // Redirect to unified workspace with chat tab selected
   useEffect(() => {
-    router.replace('/create?tab=chat');
+    router.replace('/workspace?tab=chat');
   }, [router]);
   
   return null;

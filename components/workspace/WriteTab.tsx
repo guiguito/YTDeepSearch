@@ -1,0 +1,645 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { ModelId } from '@/lib/context/AppContext';
+import { SelectedVideo } from '@/types';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import {
+  Download, 
+  Sparkles, 
+  Edit, 
+  Eye,
+  Share2,
+  Copy,
+  Check,
+  Archive
+} from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/contentTypes';
+import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
+import { useGeneratedContent } from '@/hooks/useGeneratedContent';
+import { toast } from 'sonner';
+
+interface GeneratedContent {
+  contentTypeId: string;
+  content: string;
+  generatedAt: Date;
+}
+
+interface WriteTabProps {
+  selectedVideos: SelectedVideo[];
+  topic: string;
+  modelId: ModelId;
+  projectId?: string | null;
+}
+
+export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTabProps) {
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string>();
+  
+  // Content management
+  const [generatedContents, setGeneratedContents] = useState<GeneratedContent[]>([]);
+  const [activeContentIndex, setActiveContentIndex] = useState(0);
+  const [suggestedTypes, setSuggestedTypes] = useState<ContentType[]>([]);
+  
+  // Streaming state
+  const [streamingContent, setStreamingContent] = useState<string>('');
+  const [isStreaming, setIsStreaming] = useState(false);
+  const streamingContentRef = useRef<HTMLDivElement>(null);
+  
+  // View mode
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editedContent, setEditedContent] = useState('');
+  
+  // Sharing
+  const [copied, setCopied] = useState(false);
+  
+  // Archive functionality
+  const { saveContent } = useGeneratedContent();
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedContentIds, setSavedContentIds] = useState<Set<number>>(new Set());
+  
+  // Load suggested content types
+  useEffect(() => {
+    if (topic && selectedVideos.length > 0) {
+      const suggestions = suggestContentTypes(topic, selectedVideos.length);
+      setSuggestedTypes(suggestions);
+    }
+  }, [topic, selectedVideos.length]);
+
+  // Auto-scroll to bottom when streaming content updates
+  useEffect(() => {
+    if (isStreaming && streamingContentRef.current) {
+      streamingContentRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [streamingContent, isStreaming]);
+
+  const activeContent = generatedContents[activeContentIndex];
+  
+  const generateContent = async (contentType: ContentType) => {
+    if (selectedVideos.length === 0) return;
+
+    setIsGenerating(true);
+    setIsStreaming(true);
+    setStreamingContent('');
+    setError(undefined);
+
+    try {
+      const response = await fetch('/api/generate/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          videos: selectedVideos,
+          topic,
+          format: 'markdown',
+          contentType: contentType.id,
+          modelId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate content');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let accumulatedContent = '';
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n').filter(line => line.trim());
+
+          for (const line of lines) {
+            try {
+              const data = JSON.parse(line);
+              
+              if (data.type === 'chunk') {
+                accumulatedContent += data.content;
+                setStreamingContent(accumulatedContent);
+              } else if (data.type === 'error') {
+                throw new Error(data.message);
+              } else if (data.type === 'done') {
+                // Streaming complete
+                const newContent: GeneratedContent = {
+                  contentTypeId: contentType.id,
+                  content: accumulatedContent,
+                  generatedAt: new Date(),
+                };
+                
+                setGeneratedContents(prev => [...prev, newContent]);
+                setActiveContentIndex(generatedContents.length);
+                setEditedContent(accumulatedContent);
+                setStreamingContent('');
+              }
+            } catch (parseError) {
+              console.error('Error parsing stream chunk:', parseError);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      console.error('Generation error:', err);
+      console.error('Error details:', { err, modelId, selectedVideos: selectedVideos.length });
+    } finally {
+      setIsGenerating(false);
+      setIsStreaming(false);
+    }
+  };
+
+  const downloadMarkdown = async () => {
+    if (!activeContent) return;
+    const content = isEditMode ? editedContent : activeContent.content;
+    const contentType = CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId);
+    const filename = `${topic || contentType?.name || 'content'}.md`;
+    
+    await exportToMarkdown(content, {
+      title: topic || contentType?.name,
+      filename,
+    });
+  };
+  
+  const downloadPDF = async () => {
+    if (!activeContent) return;
+    const content = isEditMode ? editedContent : activeContent.content;
+    const contentType = CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId);
+    const filename = `${topic || contentType?.name || 'content'}.pdf`;
+    
+    await exportToPDF(content, {
+      title: topic || contentType?.name,
+      filename,
+    });
+  };
+  
+  const downloadDOCX = async () => {
+    if (!activeContent) return;
+    const content = isEditMode ? editedContent : activeContent.content;
+    const contentType = CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId);
+    const filename = `${topic || contentType?.name || 'content'}.docx`;
+    
+    await exportToDocx(content, {
+      title: topic || contentType?.name,
+      filename,
+    });
+  };
+  
+  const copyToClipboard = async () => {
+    if (!activeContent) return;
+    const content = isEditMode ? editedContent : activeContent.content;
+    
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+  
+  const shareToTwitter = () => {
+    if (!activeContent) return;
+    const text = `Check out this content about ${topic}`;
+    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank');
+  };
+  
+  const shareToLinkedIn = () => {
+    if (!activeContent) return;
+    const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`;
+    window.open(url, '_blank');
+  };
+  
+  const shareToFacebook = () => {
+    if (!activeContent) return;
+    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`;
+    window.open(url, '_blank');
+  };
+  
+  const toggleEditMode = () => {
+    if (!isEditMode && activeContent) {
+      setEditedContent(activeContent.content);
+    }
+    setIsEditMode(!isEditMode);
+  };
+  
+  const saveEdits = () => {
+    if (activeContent) {
+      const updated = [...generatedContents];
+      updated[activeContentIndex] = {
+        ...activeContent,
+        content: editedContent,
+      };
+      setGeneratedContents(updated);
+      setIsEditMode(false);
+    }
+  };
+  
+  const saveToArchive = async () => {
+    if (!activeContent) return;
+    
+    setIsSaving(true);
+    try {
+      const contentType = CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId);
+      const content = isEditMode ? editedContent : activeContent.content;
+      
+      // Map content type ID to valid GeneratedContent type
+      const typeMapping: Record<string, 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom'> = {
+        blog: 'blog',
+        article: 'blog',
+        tutorial: 'blog',
+        'step-by-step': 'blog',
+        twitter: 'twitter',
+        linkedin: 'linkedin',
+        'linkedin-post': 'linkedin',
+        report: 'report',
+        'research-report': 'report',
+        'analysis': 'report',
+        outline: 'outline',
+        summary: 'outline',
+      };
+      
+      const mappedType = typeMapping[contentType?.id || 'article'] || 'custom';
+      
+      await saveContent({
+        type: mappedType,
+        title: `${contentType?.name || 'Content'}: ${topic}`,
+        content,
+        topic,
+        videoIds: selectedVideos.map(v => v.id),
+        projectId: projectId || undefined,
+      });
+      
+      // Mark this content as saved
+      setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
+      
+      toast.success('Content saved to archive!', {
+        description: 'You can view it in the Archive page',
+        action: {
+          label: 'View Archive',
+          onClick: () => window.location.href = '/archive',
+        },
+      });
+    } catch (error) {
+      console.error('Error saving to archive:', error);
+      toast.error('Failed to save content', {
+        description: 'Please try again',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Toolbar for active content */}
+      {activeContent && (
+        <div className="flex items-center justify-between gap-2 pb-4 border-b">
+          <div className="flex items-center gap-2">
+            {/* Save to Archive Button - prominent on left */}
+            <Button 
+              onClick={saveToArchive} 
+              disabled={isSaving || savedContentIds.has(activeContentIndex)}
+              variant={savedContentIds.has(activeContentIndex) ? 'outline' : 'default'}
+              size="sm"
+              className="gap-2"
+            >
+              {savedContentIds.has(activeContentIndex) ? (
+                <><Check className="w-4 h-4" /> Saved</>
+              ) : isSaving ? (
+                <><Archive className="w-4 h-4 animate-pulse" /> Saving...</>
+              ) : (
+                <><Archive className="w-4 h-4" /> Save to Archive</>
+              )}
+            </Button>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            {/* View/Edit Toggle */}
+            <Button 
+              onClick={toggleEditMode} 
+              variant={isEditMode ? 'default' : 'outline'} 
+              size="sm"
+              className="gap-2"
+            >
+              {isEditMode ? <><Eye className="w-4 h-4" /> Preview</> : <><Edit className="w-4 h-4" /> Edit</>}
+            </Button>
+            
+            {isEditMode && (
+              <Button onClick={saveEdits} size="sm" className="gap-2">
+                <Check className="w-4 h-4" />
+                Save
+              </Button>
+            )}
+          
+            {/* Export Dropdown */}
+            <div className="flex gap-1">
+            <Button onClick={downloadMarkdown} variant="outline" size="sm" className="gap-2">
+              <Download className="w-4 h-4" />
+              MD
+            </Button>
+            <Button onClick={downloadPDF} variant="outline" size="sm">
+              PDF
+            </Button>
+            <Button onClick={downloadDOCX} variant="outline" size="sm">
+              DOCX
+            </Button>
+          </div>
+          
+          {/* Copy Button */}
+          <Button 
+            onClick={copyToClipboard} 
+            variant="outline" 
+            size="sm"
+            className="gap-2"
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? 'Copied!' : 'Copy'}
+          </Button>
+          
+          {/* Share Dropdown */}
+          <div className="relative group">
+            <Button variant="outline" size="sm" className="gap-2">
+              <Share2 className="w-4 h-4" />
+              Share
+            </Button>
+            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-md shadow-lg border hidden group-hover:block z-50">
+              <button 
+                onClick={shareToTwitter}
+                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                𝕏 Twitter
+              </button>
+              <button 
+                onClick={shareToLinkedIn}
+                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                💼 LinkedIn
+              </button>
+              <button 
+                onClick={shareToFacebook}
+                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
+              >
+                📘 Facebook
+              </button>
+            </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Content Type Selector */}
+      {generatedContents.length === 0 && !isGenerating && (
+        <Card className="p-6">
+          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-yellow-500" />
+            What would you like to create?
+          </h2>
+          
+          {/* Suggested Types */}
+          <div className="mb-6">
+            <h3 className="text-sm font-medium text-muted-foreground mb-3">Suggested for your content:</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {suggestedTypes.map((type) => (
+                <button
+                  key={type.id}
+                  onClick={() => generateContent(type)}
+                  className="text-left p-4 border-2 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="text-2xl">{type.icon}</span>
+                    <div className="flex-1">
+                      <h4 className="font-semibold mb-1">{type.name}</h4>
+                      <p className="text-sm text-muted-foreground">{type.description}</p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* All Types by Category */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-medium text-muted-foreground">Or choose from all options:</h3>
+            
+            {/* Social Media */}
+            <div>
+              <h4 className="text-sm font-medium mb-2">Social Media Posts</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {CONTENT_TYPES.filter(ct => ct.category === 'social').map((type) => (
+                  <Button
+                    key={type.id}
+                    onClick={() => generateContent(type)}
+                    variant="outline"
+                    className="justify-start h-auto py-3"
+                  >
+                    <span className="text-xl mr-2">{type.icon}</span>
+                    <span className="text-sm">{type.name}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+            
+            {/* Articles */}
+            <div>
+              <h4 className="text-sm font-medium mb-2">Articles & Tutorials</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {CONTENT_TYPES.filter(ct => ct.category === 'article').map((type) => (
+                  <Button
+                    key={type.id}
+                    onClick={() => generateContent(type)}
+                    variant="outline"
+                    className="justify-start h-auto py-3"
+                  >
+                    <span className="text-xl mr-2">{type.icon}</span>
+                    <span className="text-sm">{type.name}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+            
+            {/* Reports */}
+            <div>
+              <h4 className="text-sm font-medium mb-2">Reports & Analysis</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {CONTENT_TYPES.filter(ct => ct.category === 'academic' || ct.category === 'report').map((type) => (
+                  <Button
+                    key={type.id}
+                    onClick={() => generateContent(type)}
+                    variant="outline"
+                    className="justify-start h-auto py-3"
+                  >
+                    <span className="text-xl mr-2">{type.icon}</span>
+                    <span className="text-sm">{type.name}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {isGenerating && (
+        <Card className="p-8">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-6 h-6 text-primary animate-pulse" />
+                <span className="text-lg font-medium">Generating {isStreaming ? 'Live' : ''}...</span>
+              </div>
+              <Badge variant="secondary" className="animate-pulse">
+                {isStreaming ? '🔴 Streaming' : 'Processing'}
+              </Badge>
+            </div>
+            
+            {/* Show streaming content if available */}
+            {streamingContent ? (
+              <div ref={streamingContentRef} className="markdown-content prose prose-slate max-w-none
+                prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-slate-100
+                prose-h1:text-3xl prose-h1:mb-4 prose-h1:mt-6
+                prose-h2:text-2xl prose-h2:mb-3 prose-h2:mt-5 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 dark:prose-h2:border-slate-700
+                prose-h3:text-xl prose-h3:mb-2 prose-h3:mt-4
+                prose-p:text-slate-700 dark:prose-p:text-slate-300 prose-p:leading-relaxed prose-p:my-3
+                prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+                prose-strong:text-slate-900 dark:prose-strong:text-slate-100 prose-strong:font-semibold
+                prose-ul:my-4 prose-ul:list-disc prose-ul:pl-6
+                prose-ol:my-4 prose-ol:list-decimal prose-ol:pl-6
+                prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
+                prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
+                prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
+                prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
+                prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+                prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
+                prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
+                prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500
+                min-h-[400px]">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingContent}</ReactMarkdown>
+                {isStreaming && (
+                  <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse" />
+                )}
+              </div>
+            ) : (
+              <>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <Skeleton className="h-32 w-full mt-6" />
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {error && (
+        <Card className="p-6 bg-destructive/10 border-destructive/20">
+          <div className="space-y-3">
+            <h3 className="font-semibold text-destructive flex items-center gap-2">
+              <span className="text-xl">⚠️</span>
+              Generation Failed
+            </h3>
+            <p className="text-destructive">{error}</p>
+            <details className="text-sm text-muted-foreground">
+              <summary className="cursor-pointer hover:underline">Troubleshooting tips</summary>
+              <ul className="list-disc list-inside mt-2 space-y-1">
+                <li>Check that your GOOGLE_AI_API_KEY is set in .env.local</li>
+                <li>Verify you have selected videos and entered a topic</li>
+                <li>Try using a different model (switch in header)</li>
+                <li>Check the browser console for detailed error messages</li>
+              </ul>
+            </details>
+            <Button onClick={() => setError(undefined)} variant="outline" className="mt-4">
+              Dismiss
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Content Switcher */}
+      {generatedContents.length > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center gap-2 overflow-x-auto">
+            <span className="text-sm font-medium text-muted-foreground shrink-0">Generated Content:</span>
+            {generatedContents.map((content, index) => {
+              const contentType = CONTENT_TYPES.find(ct => ct.id === content.contentTypeId);
+              return (
+                <Button
+                  key={index}
+                  onClick={() => setActiveContentIndex(index)}
+                  variant={index === activeContentIndex ? 'default' : 'outline'}
+                  size="sm"
+                  className="shrink-0"
+                >
+                  <span className="mr-2">{contentType?.icon}</span>
+                  {contentType?.name}
+                </Button>
+              );
+            })}
+            <Button
+              onClick={() => setGeneratedContents([])}
+              variant="ghost"
+              size="sm"
+              className="ml-auto shrink-0"
+            >
+              Generate Another
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Content Display */}
+      {activeContent && !isGenerating && (
+        <Card className="p-8">
+          {isEditMode ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-sm font-medium text-muted-foreground">Edit Mode</h3>
+                <div className="flex gap-2">
+                  <Button onClick={() => setIsEditMode(false)} variant="outline" size="sm">
+                    Cancel
+                  </Button>
+                  <Button onClick={saveEdits} size="sm">
+                    Save Changes
+                  </Button>
+                </div>
+              </div>
+              <textarea
+                value={editedContent}
+                onChange={(e) => setEditedContent(e.target.value)}
+                className="w-full min-h-[500px] p-4 border rounded-lg font-mono text-sm bg-white dark:bg-slate-900"
+                placeholder="Enter markdown content..."
+              />
+            </div>
+          ) : (
+            <div className="markdown-content prose prose-slate max-w-none
+              prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-slate-100
+              prose-h1:text-3xl prose-h1:mb-4 prose-h1:mt-6
+              prose-h2:text-2xl prose-h2:mb-3 prose-h2:mt-5 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 dark:prose-h2:border-slate-700
+              prose-h3:text-xl prose-h3:mb-2 prose-h3:mt-4
+              prose-p:text-slate-700 dark:prose-p:text-slate-300 prose-p:leading-relaxed prose-p:my-3
+              prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+              prose-strong:text-slate-900 dark:prose-strong:text-slate-100 prose-strong:font-semibold
+              prose-ul:my-4 prose-ul:list-disc prose-ul:pl-6
+              prose-ol:my-4 prose-ol:list-decimal prose-ol:pl-6
+              prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
+              prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
+              prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
+              prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
+              prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+              prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
+              prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
+              prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeContent.content}</ReactMarkdown>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}

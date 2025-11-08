@@ -26,9 +26,9 @@ export default function HomeClient() {
     if (!topic.trim()) return;
 
     setIsLoading(true);
-    // Navigate to dashboard with the search topic
+    // Navigate to workspace with the search topic
     // Add a timestamp to force a fresh start
-    router.push(`/dashboard?topic=${encodeURIComponent(topic.trim())}&t=${Date.now()}`);
+    router.push(`/workspace?topic=${encodeURIComponent(topic.trim())}&t=${Date.now()}&tab=selection`);
   };
 
   return (

@@ -69,12 +69,12 @@ export const UserMenuWithNav: React.FC = () => {
             {/* Navigation Links */}
             <div className="p-2">
               <Link
-                href="/dashboard"
+                href="/workspace"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
               >
                 <LayoutDashboard className="w-4 h-4" />
-                Dashboard
+                Workspace
               </Link>
               
               <Link

@@ -78,7 +78,7 @@ export default function ProjectsPage() {
   };
 
   const handleProjectClick = (projectId: string, topic: string) => {
-    router.push(`/dashboard?projectId=${projectId}&topic=${encodeURIComponent(topic)}`);
+    router.push(`/workspace?projectId=${projectId}&topic=${encodeURIComponent(topic)}&tab=selection`);
   };
 
   const formatDate = (timestamp: number) => {

@@ -149,7 +149,7 @@ function ArchivePageContent() {
               </p>
             </div>
             
-            <Button onClick={() => router.push('/create?tab=generate')} className="gap-2">
+            <Button onClick={() => router.push('/workspace?tab=write')} className="gap-2">
               <Sparkles className="w-4 h-4" />
               Generate New
             </Button>
@@ -270,12 +270,12 @@ function ArchivePageContent() {
           <Card className="p-12 text-center">
             {contents.length === 0 ? (
               <>
-                <Archive className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
                 <h2 className="text-2xl font-bold mb-2">Your Archive is Empty</h2>
                 <p className="text-muted-foreground mb-6">
                   Start generating content and save it here for later access
                 </p>
-                <Button onClick={() => router.push('/create?tab=generate')} className="gap-2">
+                <Button onClick={() => router.push('/workspace?tab=write')} className="gap-2">
                   <Sparkles className="w-4 h-4" />
                   Generate Your First Content
                 </Button>
