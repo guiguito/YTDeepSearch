@@ -17,10 +17,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Search, Sparkles, ArrowLeft, FileText, MessageSquare, Trash2, Plus, Save } from 'lucide-react';
+import { Search, Sparkles, FileText, MessageSquare, Trash2, Plus, Save, MoreVertical } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
 import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
 import { SaveProjectDialog } from '@/components/projects/SaveProjectDialog';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 function DashboardContent() {
   const searchParams = useSearchParams();
@@ -509,66 +516,76 @@ function DashboardContent() {
       <Header />
       {/* Action Bar */}
       <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          {/* Breadcrumbs */}
+          <div className="mb-3">
+            <Breadcrumbs
+              items={[
+                { label: 'Home', href: '/' },
+                { label: currentProjectName || topic || 'Dashboard' },
+              ]}
+            />
+          </div>
+          
+          {/* Project Info and Actions */}
           <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                // Clear all state when going back to main page
-                clearAll();
-                setSearchQuery('');
-                setSearchResultGroups([]);
-                router.push('/');
-              }}
-              className="gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </Button>
-            <div className="flex gap-2">
+            <div>
+              {topic && (
+                <>
+                  <h2 className="text-lg font-semibold">{topic}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
+                  </p>
+                </>
+              )}
+            </div>
+            
+            <div className="flex items-center gap-2">
+              {/* Primary Action: Start Working */}
               <Button
-                variant="outline"
-                onClick={() => {
-                  // If we have a current project, quick save without dialog
-                  if (currentProjectId && currentProjectName) {
-                    handleQuickSave();
-                  } else {
-                    // First time saving, show dialog
-                    setIsSaveProjectDialogOpen(true);
-                  }
-                }}
-                disabled={selectedVideos.length === 0 || isSavingProject}
-                className="gap-2"
-              >
-                {isSavingProject ? (
-                  <>
-                    <span className="animate-spin mr-2">⚡</span>
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    {currentProjectId ? 'Update Project' : 'Save Project'}
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => router.push('/generate')}
-                disabled={selectedVideos.length === 0}
-                className="gap-2"
-              >
-                <FileText className="w-4 h-4" />
-                Generate Report ({selectedVideos.length})
-              </Button>
-              <Button
-                onClick={() => router.push('/chat')}
+                onClick={() => router.push('/create?tab=chat')}
                 disabled={selectedVideos.length === 0}
                 className="gap-2"
               >
                 <MessageSquare className="w-4 h-4" />
-                Chat with Videos ({selectedVideos.length})
+                Start Working
+                {selectedVideos.length > 0 && (
+                  <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-medium">
+                    {selectedVideos.length}
+                  </span>
+                )}
               </Button>
+              
+              {/* Secondary Actions Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" disabled={selectedVideos.length === 0}>
+                    <MoreVertical className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => router.push('/create?tab=generate')}
+                    disabled={selectedVideos.length === 0}
+                  >
+                    <FileText className="w-4 h-4 mr-2" />
+                    Generate Content
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      if (currentProjectId && currentProjectName) {
+                        handleQuickSave();
+                      } else {
+                        setIsSaveProjectDialogOpen(true);
+                      }
+                    }}
+                    disabled={selectedVideos.length === 0 || isSavingProject}
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    {isSavingProject ? 'Saving...' : (currentProjectId ? 'Update Project' : 'Save Project')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>

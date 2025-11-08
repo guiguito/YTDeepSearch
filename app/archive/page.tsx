@@ -12,20 +12,19 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  Archive,
+  FileText,
   Search,
   Filter,
-  ArrowLeft,
   Sparkles,
   SortAsc,
   SortDesc,
   Calendar,
-  FileText,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
 import { toast } from 'sonner';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 
 function ArchivePageContent() {
   const router = useRouter();
@@ -121,26 +120,33 @@ function ArchivePageContent() {
 
       {/* Top Bar */}
       <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          {/* Breadcrumbs */}
+          <div className="mb-3">
+            <Breadcrumbs
+              items={[
+                { label: 'Home', href: '/' },
+                projectId
+                  ? { label: 'Projects', href: '/projects' }
+                  : { label: 'Content Created' },
+                projectId ? { label: 'Content' } : undefined,
+              ].filter(Boolean) as { label: string; href?: string }[]}
+            />
+          </div>
+          
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" onClick={() => router.push('/dashboard')} className="gap-2">
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
-              <div>
-                <h1 className="text-2xl font-bold flex items-center gap-2">
-                  <Archive className="w-6 h-6" />
-                  {projectId ? 'Project Content' : 'Content Archive'}
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {projectId ? (
-                    `${filteredAndSortedContent.length} item${filteredAndSortedContent.length !== 1 ? 's' : ''} for this project`
-                  ) : (
-                    `${stats.total} saved item${stats.total !== 1 ? 's' : ''} • ${stats.thisWeek} this week`
-                  )}
-                </p>
-              </div>
+            <div>
+              <h1 className="text-2xl font-bold flex items-center gap-2">
+                <FileText className="w-6 h-6" />
+                {projectId ? 'Project Content' : 'Content Created'}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {projectId ? (
+                  `${filteredAndSortedContent.length} item${filteredAndSortedContent.length !== 1 ? 's' : ''} for this project`
+                ) : (
+                  `${stats.total} saved item${stats.total !== 1 ? 's' : ''} • ${stats.thisWeek} this week`
+                )}
+              </p>
             </div>
             
             <Button onClick={() => router.push('/create?tab=generate')} className="gap-2">

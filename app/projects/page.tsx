@@ -11,7 +11,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   FolderOpen,
   Search,
-  ArrowLeft,
   Sparkles,
   SortAsc,
   SortDesc,
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'sonner';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -114,23 +114,22 @@ export default function ProjectsPage() {
 
       {/* Top Bar */}
       <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+        <div className="max-w-7xl mx-auto px-4 py-3">
+          {/* Breadcrumbs */}
+          <div className="mb-3">
+            <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Projects' }]} />
+          </div>
+          
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" onClick={() => router.push('/')} className="gap-2">
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
-              <div>
-                <h1 className="text-2xl font-bold flex items-center gap-2">
-                  <FolderOpen className="w-6 h-6" />
-                  All Projects
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {stats.total} project{stats.total !== 1 ? 's' : ''} • {stats.thisWeek} this
-                  week • {stats.totalVideos} total videos
-                </p>
-              </div>
+            <div>
+              <h1 className="text-2xl font-bold flex items-center gap-2">
+                <FolderOpen className="w-6 h-6" />
+                All Projects
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {stats.total} project{stats.total !== 1 ? 's' : ''} • {stats.thisWeek} this
+                week • {stats.totalVideos} total videos
+              </p>
             </div>
 
             <Button onClick={() => router.push('/')} className="gap-2">

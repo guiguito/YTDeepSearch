@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { signOut } from '@/lib/firebase/auth';
+import { FolderOpen, Archive } from 'lucide-react';
 
 export const UserMenu: React.FC = () => {
   const { user } = useAuth();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -62,6 +65,27 @@ export const UserMenu: React.FC = () => {
               <p className="text-xs text-gray-500 truncate">{user.email}</p>
             </div>
             <div className="p-2">
+              <button
+                onClick={() => {
+                  router.push('/projects');
+                  setIsOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
+              >
+                <FolderOpen className="w-4 h-4" />
+                Projects
+              </button>
+              <button
+                onClick={() => {
+                  router.push('/archive');
+                  setIsOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
+              >
+                <Archive className="w-4 h-4" />
+                Archive
+              </button>
+              <div className="border-t border-gray-200 my-2"></div>
               <button
                 onClick={handleSignOut}
                 disabled={loading}

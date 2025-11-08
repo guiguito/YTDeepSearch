@@ -8,10 +8,11 @@ import { ModelSelector } from '@/components/ModelSelector';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, MessageSquare, Sparkles, BarChart } from 'lucide-react';
+import { MessageSquare, Sparkles, BarChart } from 'lucide-react';
 import { ChatTab } from '@/components/create/ChatTab';
 import { GenerateTab } from '@/components/create/GenerateTab';
 import { InsightsTab } from '@/components/create/InsightsTab';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 
 type TabValue = 'chat' | 'generate' | 'insights';
 
@@ -44,10 +45,6 @@ function CreatePageContent() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-8">
         <div className="max-w-4xl mx-auto">
-          <Button variant="ghost" onClick={() => router.push('/dashboard')} className="gap-2 mb-6">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Dashboard
-          </Button>
           <Card className="p-8">
             <div className="text-center space-y-4">
               <Sparkles className="w-16 h-16 mx-auto text-muted-foreground" />
@@ -69,23 +66,28 @@ function CreatePageContent() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
       <Header />
       
-      {/* Top Bar with Model Selector */}
+      {/* Top Bar with Breadcrumbs and Actions */}
       <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
-        <div className="max-w-6xl mx-auto px-4 py-4">
+        <div className="max-w-6xl mx-auto px-4 py-3">
+          {/* Breadcrumbs */}
+          <div className="mb-3">
+            <Breadcrumbs
+              items={[
+                { label: 'Dashboard', href: '/dashboard' },
+                { label: topic || 'Create' },
+              ]}
+            />
+          </div>
+          
+          {/* Project Info and Actions */}
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" onClick={() => router.push('/dashboard')} className="gap-2">
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
-              <div>
-                <h2 className="text-lg font-semibold">{topic}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
-                </p>
-              </div>
+            <div>
+              <h2 className="text-lg font-semibold">{topic}</h2>
+              <p className="text-sm text-muted-foreground">
+                {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
+              </p>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <div className="text-right">
                 <div className="text-xs text-muted-foreground mb-1">AI Model</div>
                 <ModelSelector 
