@@ -37,8 +37,10 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   const {
     currentConversation,
     messages: savedMessages,
+    conversations,
     addMessage,
     getOrCreateConversationByProjectId,
+    updateConversationIcebreakers,
   } = useChatHistory();
   
   // Get current project ID from AppContext
@@ -77,7 +79,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     initConversation();
   }, [currentConversation, selectedVideos, topic, currentProjectId, getOrCreateConversationByProjectId]);
 
-  // Load saved messages when conversation exists
+  // Load saved messages and icebreakers when conversation exists
   useEffect(() => {
     if (savedMessages.length > 0) {
       // Check if saved messages are different from current messages
@@ -98,11 +100,20 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
         setMessages(convertedMessages);
       }
     }
-  }, [savedMessages]);
+    
+    // Load icebreakers from conversation if they exist
+    if (currentConversation) {
+      const conversation = conversations.find(c => c.id === currentConversation);
+      if (conversation?.icebreakers && conversation.icebreakers.length > 0) {
+        console.log('Loading persisted icebreakers:', conversation.icebreakers);
+        setIcebreakers(conversation.icebreakers);
+      }
+    }
+  }, [savedMessages, currentConversation, conversations, messages]);
 
-  // Load icebreakers when component mounts
+  // Load icebreakers when component mounts (only if not already loaded from conversation)
   useEffect(() => {
-    if (selectedVideos.length > 0 && topic && messages.length === 0) {
+    if (selectedVideos.length > 0 && topic && messages.length === 0 && icebreakers.length === 0) {
       loadIcebreakers();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +129,14 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       });
       const data = await response.json();
       if (data.success) {
+        console.log('Generated new icebreakers:', data.data);
         setIcebreakers(data.data);
+        
+        // Save icebreakers to conversation if we have one
+        if (currentConversation) {
+          console.log('Saving icebreakers to conversation:', currentConversation);
+          await updateConversationIcebreakers(currentConversation, data.data);
+        }
       }
     } catch (error) {
       console.error('Error loading icebreakers:', error);

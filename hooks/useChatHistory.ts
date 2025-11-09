@@ -155,6 +155,31 @@ export function useChatHistory() {
     }
   }, [user?.uid, loadConversations]);
 
+  // Update conversation icebreakers
+  const updateConversationIcebreakers = useCallback(async (
+    conversationId: string,
+    icebreakers: Array<{ question: string; category: string }>
+  ): Promise<boolean> => {
+    if (!user?.uid) return false;
+
+    try {
+      const success = await chatHistoryDb.updateConversationIcebreakers(
+        user.uid,
+        conversationId,
+        icebreakers
+      );
+      
+      if (success) {
+        await loadConversations();
+      }
+      
+      return success;
+    } catch (err) {
+      console.error('Error updating icebreakers:', err);
+      return false;
+    }
+  }, [user?.uid, loadConversations]);
+
   // Get or create conversation by projectId
   const getOrCreateConversationByProjectId = useCallback(async (
     projectId: string,
@@ -218,6 +243,7 @@ export function useChatHistory() {
     addMessage,
     deleteConversation,
     updateConversationTitle,
+    updateConversationIcebreakers,
     refreshConversations: loadConversations,
   };
 }

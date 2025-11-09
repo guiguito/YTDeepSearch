@@ -321,6 +321,10 @@ export interface ChatConversation {
   title: string;
   topic: string;
   videoIds: string[];
+  icebreakers?: Array<{
+    question: string;
+    category: string;
+  }>;
   messageCount: number;
   createdAt: number;
   updatedAt: number;
@@ -346,6 +350,10 @@ export interface CreateChatConversationData {
   title: string;
   topic: string;
   videoIds: string[];
+  icebreakers?: Array<{
+    question: string;
+    category: string;
+  }>;
 }
 
 export interface CreateChatMessageData {

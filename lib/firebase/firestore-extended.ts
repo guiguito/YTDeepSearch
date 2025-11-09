@@ -486,4 +486,26 @@ export const chatHistoryDb = {
       return false;
     }
   },
+
+  // Update conversation icebreakers
+  updateConversationIcebreakers: async (
+    userId: string,
+    conversationId: string,
+    icebreakers: Array<{ question: string; category: string }>
+  ): Promise<boolean> => {
+    try {
+      const db = getDb();
+      const conversationRef = doc(db, USERS_COLLECTION, userId, 'chatConversations', conversationId);
+      
+      await updateDoc(conversationRef, {
+        icebreakers,
+        updatedAt: Date.now(),
+      });
+      
+      return true;
+    } catch (error) {
+      console.error('Error updating conversation icebreakers:', error);
+      return false;
+    }
+  },
 };
