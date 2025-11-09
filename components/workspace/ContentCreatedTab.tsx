@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useGeneratedContent } from '@/hooks/useGeneratedContent';
 import { GeneratedContent } from '@/types';
 import { ContentCard } from '@/components/archive/ContentCard';
@@ -25,6 +26,7 @@ interface ContentCreatedTabProps {
 }
 
 export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
+  const router = useRouter();
   const { contents, deleteContent, loading } = useGeneratedContent();
   
   // Search and filter state
@@ -98,6 +100,11 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
 
   const handleView = (content: GeneratedContent) => {
     setViewingContent(content);
+  };
+  
+  const handleEdit = (content: GeneratedContent) => {
+    // Navigate to Write tab with content ID to open it for editing
+    router.push(`/workspace?tab=write&editContentId=${content.id}`);
   };
 
   if (loading) {
@@ -232,6 +239,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
               content={content}
               onView={handleView}
               onDelete={handleDelete}
+              onEdit={handleEdit}
             />
           ))}
         </div>

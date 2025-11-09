@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ModelId } from '@/lib/context/AppContext';
 import { SelectedVideo } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,9 @@ interface WriteTabProps {
 }
 
 export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTabProps) {
+  const searchParams = useSearchParams();
+  const editContentId = searchParams.get('editContentId');
+  
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string>();
   
@@ -74,9 +78,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   
   // Save to Content Created functionality
-  const { saveContent } = useGeneratedContent();
+  const { saveContent, getContent, updateContent } = useGeneratedContent();
   const [isSaving, setIsSaving] = useState(false);
   const [savedContentIds, setSavedContentIds] = useState<Set<number>>(new Set());
+  const [loadedContentId, setLoadedContentId] = useState<string | null>(null);
   
   // User preferences for personalization
   const { preferences } = useUserPreferences();
@@ -84,6 +89,80 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // Content type dialog state
   const [selectedContentType, setSelectedContentType] = useState<ContentType | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
+  // Track if we've already loaded this content to prevent duplicate toast
+  const loadedContentIdRef = useRef<string | null>(null);
+  const hasShownToastRef = useRef<boolean>(false);
+  
+  // Load content for editing if editContentId is present
+  useEffect(() => {
+    const loadContentForEdit = async () => {
+      // Skip if already loaded this content
+      if (!editContentId || editContentId === loadedContentIdRef.current) {
+        return;
+      }
+      
+      // Reset toast flag when loading new content
+      hasShownToastRef.current = false;
+      
+      try {
+        const content = await getContent(editContentId);
+        if (content) {
+          // Map GeneratedContent type to ContentType ID
+          // e.g., 'twitter' -> 'twitter-thread', 'linkedin' -> 'linkedin-post'
+          const typeMapping: Record<string, string> = {
+            'twitter': 'twitter-thread',
+            'linkedin': 'linkedin-post',
+            'blog': 'blog-post',
+            'report': 'comprehensive-report',
+            'outline': 'executive-summary',
+            'custom': 'blog-post', // Default fallback
+          };
+          
+          const contentTypeId = typeMapping[content.type] || 'blog-post';
+          
+          console.log('Loading content:', {
+            savedType: content.type,
+            mappedTypeId: contentTypeId,
+            foundInTypes: CONTENT_TYPES.find(ct => ct.id === contentTypeId)
+          });
+          
+          // Convert to local GeneratedContent format
+          const localContent: GeneratedContent = {
+            contentTypeId,
+            content: content.content,
+            generatedAt: new Date(content.createdAt),
+            versions: content.versions || [{
+              version: 1,
+              content: content.content,
+              createdAt: content.createdAt,
+            }],
+            currentVersion: content.currentVersion || 1,
+          };
+          
+          setGeneratedContents([localContent]);
+          setActiveContentIndex(0);
+          setEditedContent(content.content);
+          setIsEditMode(true);
+          setLoadedContentId(editContentId); // Track which content is loaded
+          
+          // Mark as loaded
+          loadedContentIdRef.current = editContentId;
+          
+          // Only show toast once
+          if (!hasShownToastRef.current) {
+            toast.info('Content loaded for editing');
+            hasShownToastRef.current = true;
+          }
+        }
+      } catch (error) {
+        console.error('Error loading content for edit:', error);
+        toast.error('Failed to load content');
+      }
+    };
+    
+    loadContentForEdit();
+  }, [editContentId, getContent]);
   
   // Load suggested content types
   useEffect(() => {
@@ -99,9 +178,42 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       streamingContentRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [streamingContent, isStreaming]);
+  
+  // Reset state when component unmounts
+  useEffect(() => {
+    return () => {
+      // Cleanup on unmount
+      loadedContentIdRef.current = null;
+      hasShownToastRef.current = false;
+    };
+  }, []);
+  
+  // Clear edit mode and loaded state when editContentId is removed from URL
+  useEffect(() => {
+    // If we had loaded content but now editContentId is gone, clear everything
+    if (!editContentId && loadedContentId) {
+      console.log('Clearing edit state - editContentId removed');
+      setIsEditMode(false);
+      setLoadedContentId(null);
+      setGeneratedContents([]);
+      setActiveContentIndex(0);
+      loadedContentIdRef.current = null;
+    }
+  }, [editContentId, loadedContentId]);
 
   const activeContent = generatedContents[activeContentIndex];
   const activeContentType = activeContent ? CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId) : null;
+  
+  // Debug content type resolution
+  useEffect(() => {
+    if (activeContent) {
+      console.log('Active content debug:', {
+        contentTypeId: activeContent.contentTypeId,
+        foundType: activeContentType,
+        allTypeIds: CONTENT_TYPES.map(ct => ct.id)
+      });
+    }
+  }, [activeContent, activeContentType]);
   
   const handleContentTypeClick = (contentType: ContentType) => {
     setSelectedContentType(contentType);
@@ -277,7 +389,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     setIsEditMode(!isEditMode);
   };
   
-  const saveEdits = () => {
+  const saveEdits = async () => {
     if (activeContent) {
       const updated = [...generatedContents];
       const currentVersions = activeContent.versions || [];
@@ -290,15 +402,30 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
         createdAt: Date.now(),
       };
       
-      updated[activeContentIndex] = {
+      const updatedContent = {
         ...activeContent,
         content: editedContent,
         versions: [...currentVersions, newVersion],
         currentVersion: nextVersion,
       };
+      
+      updated[activeContentIndex] = updatedContent;
       setGeneratedContents(updated);
       setIsEditMode(false);
       setSelectedVersion(null);
+      
+      // If this is loaded content, update it in the database
+      if (loadedContentId) {
+        try {
+          await updateContent(loadedContentId, {
+            content: editedContent,
+          });
+          toast.success('Changes saved to database');
+        } catch (error) {
+          console.error('Error updating content in database:', error);
+          toast.error('Failed to save changes');
+        }
+      }
     }
   };
   
@@ -348,18 +475,16 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       
       // Map content type ID to valid GeneratedContent type
       const typeMapping: Record<string, 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom'> = {
-        blog: 'blog',
-        article: 'blog',
-        tutorial: 'blog',
-        'step-by-step': 'blog',
-        twitter: 'twitter',
-        linkedin: 'linkedin',
+        'blog-post': 'blog',
+        'news-article': 'blog',
+        'tutorial': 'blog',
+        'twitter-thread': 'twitter',
         'linkedin-post': 'linkedin',
-        report: 'report',
-        'research-report': 'report',
-        'analysis': 'report',
-        outline: 'outline',
-        summary: 'outline',
+        'instagram-caption': 'custom',
+        'comprehensive-report': 'report',
+        'comparison-analysis': 'report',
+        'research-summary': 'report',
+        'executive-summary': 'outline',
       };
       
       const mappedType = typeMapping[contentType?.id || 'article'] || 'custom';

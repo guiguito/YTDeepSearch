@@ -14,6 +14,7 @@ import {
   Calendar,
   Video,
   Tag,
+  Edit,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { exportToMarkdown, exportToPDF, exportToDocx } from '@/lib/utils/exportUtils';
@@ -23,9 +24,10 @@ interface ContentCardProps {
   content: GeneratedContent;
   onDelete: (id: string) => void;
   onView: (content: GeneratedContent) => void;
+  onEdit?: (content: GeneratedContent) => void;
 }
 
-export function ContentCard({ content, onDelete, onView }: ContentCardProps) {
+export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardProps) {
   const [copied, setCopied] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   
@@ -81,7 +83,7 @@ export function ContentCard({ content, onDelete, onView }: ContentCardProps) {
         <div className="flex items-start gap-3 flex-1">
           <div className="text-3xl">{contentType?.icon || '📄'}</div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-lg mb-1 truncate">{content.title}</h3>
+            <h3 className="font-semibold text-lg mb-1 line-clamp-2 break-words">{content.title}</h3>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {contentType?.name || content.type}
@@ -129,15 +131,29 @@ export function ContentCard({ content, onDelete, onView }: ContentCardProps) {
 
       {/* Actions */}
       <div className="flex items-center justify-between gap-2 pt-4 border-t">
-        <Button
-          onClick={() => onView(content)}
-          variant="default"
-          size="sm"
-          className="gap-2"
-        >
-          <Eye className="w-4 h-4" />
-          View
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => onView(content)}
+            variant="default"
+            size="sm"
+            className="gap-2"
+          >
+            <Eye className="w-4 h-4" />
+            View
+          </Button>
+          
+          {onEdit && (
+            <Button
+              onClick={() => onEdit(content)}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+            >
+              <Edit className="w-4 h-4" />
+              Edit
+            </Button>
+          )}
+        </div>
 
         <div className="flex items-center gap-1">
           {/* Copy */}

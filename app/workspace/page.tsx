@@ -36,6 +36,14 @@ function WorkspaceContent() {
   const initialTab = (searchParams.get('tab') as TabValue) || 'selection';
   const [activeTab, setActiveTab] = useState<TabValue>(initialTab);
 
+  // Sync activeTab with URL changes (for when navigating from Edit button)
+  useEffect(() => {
+    const tabFromUrl = (searchParams.get('tab') as TabValue) || 'selection';
+    if (tabFromUrl !== activeTab) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [searchParams, activeTab]);
+
   // Sync localModel with globalModel
   useEffect(() => {
     setLocalModel(globalModel);
@@ -160,8 +168,9 @@ function WorkspaceContent() {
           </TabsContent>
 
           <TabsContent value="write" className="flex-1 mt-0">
-            {selectedVideos.length > 0 ? (
+            {(selectedVideos.length > 0 || searchParams.get('editContentId')) ? (
               <WriteTab 
+                key={searchParams.get('editContentId') || 'write'}
                 selectedVideos={selectedVideos}
                 topic={topic}
                 modelId={localModel}

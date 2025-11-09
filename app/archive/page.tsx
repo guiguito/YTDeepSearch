@@ -104,6 +104,16 @@ function ArchivePageContent() {
   const handleView = (content: GeneratedContent) => {
     setViewingContent(content);
   };
+  
+  const handleEdit = (content: GeneratedContent) => {
+    // Navigate to workspace with the project and content ID for editing
+    if (content.projectId) {
+      router.push(`/workspace?tab=write&editContentId=${content.id}`);
+    } else {
+      // If no project, just go to write tab
+      router.push(`/workspace?tab=write&editContentId=${content.id}`);
+    }
+  };
 
   // Get stats
   const stats = {
@@ -312,6 +322,7 @@ function ArchivePageContent() {
                   content={content}
                   onDelete={handleDelete}
                   onView={handleView}
+                  onEdit={handleEdit}
                 />
               ))}
             </div>
