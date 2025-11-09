@@ -163,6 +163,11 @@ export function useChatHistory() {
     if (!user?.uid) return false;
 
     try {
+      // Update local state immediately for instant UI feedback
+      setConversations(prev => 
+        prev.map(c => c.id === conversationId ? { ...c, icebreakers } : c)
+      );
+      
       const success = await chatHistoryDb.updateConversationIcebreakers(
         user.uid,
         conversationId,
@@ -170,12 +175,19 @@ export function useChatHistory() {
       );
       
       if (success) {
+        console.log('Icebreakers saved successfully to Firestore');
+        // Refresh in background to ensure sync
+        loadConversations();
+      } else {
+        // Revert on failure
         await loadConversations();
       }
       
       return success;
     } catch (err) {
       console.error('Error updating icebreakers:', err);
+      // Revert on error
+      await loadConversations();
       return false;
     }
   }, [user?.uid, loadConversations]);
@@ -201,9 +213,21 @@ export function useChatHistory() {
       const existing = await chatHistoryDb.getConversationByProjectId(user.uid, projectId);
       
       if (existing) {
-        console.log('Found existing conversation:', existing.id);
-        // Load messages for existing conversation
+        console.log('Found existing conversation:', existing.id, 'with icebreakers:', existing.icebreakers);
+        // Set current conversation and load its messages
+        setCurrentConversation(existing.id);
+        // Update conversations array immediately if this conversation isn't already in it
+        setConversations(prev => {
+          const exists = prev.some(c => c.id === existing.id);
+          if (!exists) {
+            return [existing, ...prev];
+          }
+          // Update existing entry with latest data (including icebreakers)
+          return prev.map(c => c.id === existing.id ? existing : c);
+        });
         await loadMessages(existing.id);
+        // Refresh full list in background
+        loadConversations();
         return existing.id;
       }
       

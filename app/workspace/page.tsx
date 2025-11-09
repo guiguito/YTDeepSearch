@@ -143,6 +143,7 @@ function WorkspaceContent() {
             {selectedVideos.length > 0 ? (
               <div className="h-[calc(100vh-320px)]">
                 <ChatTab 
+                  key={currentProjectId || 'chat'}
                   selectedVideos={selectedVideos}
                   topic={topic}
                   modelId={localModel}

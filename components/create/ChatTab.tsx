@@ -32,6 +32,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   const [icebreakers, setIcebreakers] = useState<Icebreaker[]>([]);
   const [isLoadingIcebreakers, setIsLoadingIcebreakers] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const hasLoadedIcebreakers = useRef(false);
   
   // Chat history persistence
   const {
@@ -79,7 +80,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     initConversation();
   }, [currentConversation, selectedVideos, topic, currentProjectId, getOrCreateConversationByProjectId]);
 
-  // Load saved messages and icebreakers when conversation exists
+  // Load saved messages when they change
   useEffect(() => {
     if (savedMessages.length > 0) {
       // Check if saved messages are different from current messages
@@ -100,24 +101,54 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
         setMessages(convertedMessages);
       }
     }
-    
-    // Load icebreakers from conversation if they exist
-    if (currentConversation) {
-      const conversation = conversations.find(c => c.id === currentConversation);
-      if (conversation?.icebreakers && conversation.icebreakers.length > 0) {
-        console.log('Loading persisted icebreakers:', conversation.icebreakers);
-        setIcebreakers(conversation.icebreakers);
-      }
-    }
-  }, [savedMessages, currentConversation, conversations, messages]);
-
-  // Load icebreakers when component mounts (only if not already loaded from conversation)
-  useEffect(() => {
-    if (selectedVideos.length > 0 && topic && messages.length === 0 && icebreakers.length === 0) {
-      loadIcebreakers();
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedVideos.length, topic]);
+  }, [savedMessages]);
+
+  // Unified effect to load or generate icebreakers
+  useEffect(() => {
+    // Skip if already loaded
+    if (hasLoadedIcebreakers.current) {
+      return;
+    }
+
+    // Need conversation, videos, and topic to proceed
+    if (!currentConversation || !selectedVideos.length || !topic) {
+      return;
+    }
+
+    // Only show icebreakers when there are no messages
+    if (messages.length > 0) {
+      return;
+    }
+
+    // Check if conversation has icebreakers
+    const conversation = conversations.find(c => c.id === currentConversation);
+    
+    console.log('Icebreaker check:', {
+      conversationId: currentConversation,
+      hasConversation: !!conversation,
+      hasIcebreakers: !!conversation?.icebreakers,
+      icebreakerCount: conversation?.icebreakers?.length || 0,
+      conversationsLoaded: conversations.length,
+    });
+
+    if (conversation?.icebreakers && conversation.icebreakers.length > 0) {
+      // Load persisted icebreakers
+      console.log('✓ Loading persisted icebreakers:', conversation.icebreakers);
+      setIcebreakers(conversation.icebreakers);
+      hasLoadedIcebreakers.current = true;
+    } else if (conversations.length > 0) {
+      // Conversations are loaded but this one has no icebreakers - generate them
+      const timer = setTimeout(() => {
+        if (!hasLoadedIcebreakers.current) {
+          console.log('✗ No icebreakers found, generating new ones');
+          loadIcebreakers();
+        }
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+    // If conversations.length === 0, wait for next render when they're loaded
+  }, [currentConversation, conversations, selectedVideos.length, topic, messages.length]);
 
   const loadIcebreakers = async () => {
     setIsLoadingIcebreakers(true);
@@ -131,6 +162,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       if (data.success) {
         console.log('Generated new icebreakers:', data.data);
         setIcebreakers(data.data);
+        hasLoadedIcebreakers.current = true;
         
         // Save icebreakers to conversation if we have one
         if (currentConversation) {
