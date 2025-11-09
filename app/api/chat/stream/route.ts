@@ -10,7 +10,14 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json() as ChatRequest & { modelId?: ModelId };
-    const { message, context, history, modelId } = body;
+    const { message, context, history, modelId, personalization } = body;
+    
+    // Log received personalization data
+    console.log('\n=== CHAT STREAM API RECEIVED ===');
+    console.log('Personalization:', personalization);
+    console.log('Has identity:', !!personalization?.identity);
+    console.log('Has writingStyle:', !!personalization?.writingStyle);
+    console.log('=== END CHAT STREAM API ===\n');
 
     if (!message) {
       return new Response(
@@ -45,8 +52,26 @@ export async function POST(request: NextRequest) {
       .slice(-5) // Last 5 messages for context
       .map(msg => `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`)
       .join('\n');
+    
+    // Build personalization context if provided
+    let personalizationContext = '';
+    if (personalization?.identity || personalization?.writingStyle) {
+      personalizationContext = '\n\nPersonalization Context:';
+      if (personalization.identity) {
+        personalizationContext += `\nAbout the User: ${personalization.identity}`;
+      }
+      if (personalization.writingStyle) {
+        personalizationContext += `\nPreferred Communication Style: ${personalization.writingStyle}`;
+      }
+      personalizationContext += '\n\nIMPORTANT: You MUST adapt your responses to match this context and style. This is a critical requirement.';
+      
+      console.log('=== CHAT STREAM PERSONALIZATION INJECTED ===');
+      console.log('Personalization Context:', personalizationContext);
+    } else {
+      console.log('=== CHAT STREAM NO PERSONALIZATION ===');
+    }
 
-    const prompt = `You are a helpful AI assistant with access to YouTube video transcripts on the topic: "${context.topic}".
+    const prompt = `You are a helpful AI assistant with access to YouTube video transcripts on the topic: "${context.topic}".${personalizationContext}
 
 Available Videos:
 ${videosWithTranscripts

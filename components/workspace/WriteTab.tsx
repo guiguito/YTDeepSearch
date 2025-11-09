@@ -23,6 +23,7 @@ import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/conten
 import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
 import { useGeneratedContent } from '@/hooks/useGeneratedContent';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
+import { ContentTypeDialog } from './ContentTypeDialog';
 import { toast } from 'sonner';
 
 interface GeneratedContent {
@@ -67,6 +68,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // User preferences for personalization
   const { preferences } = useUserPreferences();
   
+  // Content type dialog state
+  const [selectedContentType, setSelectedContentType] = useState<ContentType | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
   // Load suggested content types
   useEffect(() => {
     if (topic && selectedVideos.length > 0) {
@@ -84,7 +89,12 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
 
   const activeContent = generatedContents[activeContentIndex];
   
-  const generateContent = async (contentType: ContentType) => {
+  const handleContentTypeClick = (contentType: ContentType) => {
+    setSelectedContentType(contentType);
+    setIsDialogOpen(true);
+  };
+  
+  const generateContent = async (contentType: ContentType, customInstructions?: string) => {
     if (selectedVideos.length === 0) return;
 
     setIsGenerating(true);
@@ -102,6 +112,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           format: 'markdown',
           contentType: contentType.id,
           modelId,
+          customInstructions,
           personalization: preferences?.identity || preferences?.writingStyle ? {
             identity: preferences.identity,
             writingStyle: preferences.writingStyle,
@@ -419,7 +430,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               {suggestedTypes.map((type) => (
                 <button
                   key={type.id}
-                  onClick={() => generateContent(type)}
+                  onClick={() => handleContentTypeClick(type)}
                   className="text-left p-4 border-2 rounded-lg hover:border-primary hover:bg-primary/5 transition-all"
                 >
                   <div className="flex items-start gap-3">
@@ -445,7 +456,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 {CONTENT_TYPES.filter(ct => ct.category === 'social').map((type) => (
                   <Button
                     key={type.id}
-                    onClick={() => generateContent(type)}
+                    onClick={() => handleContentTypeClick(type)}
                     variant="outline"
                     className="justify-start h-auto py-3"
                   >
@@ -463,7 +474,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 {CONTENT_TYPES.filter(ct => ct.category === 'article').map((type) => (
                   <Button
                     key={type.id}
-                    onClick={() => generateContent(type)}
+                    onClick={() => handleContentTypeClick(type)}
                     variant="outline"
                     className="justify-start h-auto py-3"
                   >
@@ -481,7 +492,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 {CONTENT_TYPES.filter(ct => ct.category === 'academic' || ct.category === 'report').map((type) => (
                   <Button
                     key={type.id}
-                    onClick={() => generateContent(type)}
+                    onClick={() => handleContentTypeClick(type)}
                     variant="outline"
                     className="justify-start h-auto py-3"
                   >
@@ -648,6 +659,18 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           )}
         </Card>
       )}
+      
+      {/* Content Type Dialog */}
+      <ContentTypeDialog
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        contentType={selectedContentType}
+        onGenerate={(customInstructions) => {
+          if (selectedContentType) {
+            generateContent(selectedContentType, customInstructions);
+          }
+        }}
+      />
     </div>
   );
 }

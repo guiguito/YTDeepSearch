@@ -63,6 +63,13 @@ export async function generateContent(
       personalizationContext += `\nPreferred Writing Style: ${personalization.writingStyle}`;
     }
     personalizationContext += '\nPlease adapt the content to match this context and style.';
+    
+    console.log('=== PERSONALIZATION DETECTED ===');
+    console.log('Identity:', personalization.identity);
+    console.log('Writing Style:', personalization.writingStyle);
+  } else {
+    console.log('=== NO PERSONALIZATION ===');
+    console.log('Personalization object:', personalization);
   }
   
   const prompt = `You are an expert at synthesizing information from multiple video sources to create comprehensive educational content.
@@ -109,6 +116,13 @@ At the end, also provide a JSON object with this structure:
 }
 
 Separate the markdown content and JSON with a line containing only "---JSON---"`;
+
+  // Log the complete prompt for debugging
+  console.log('\n=== CONTENT GENERATION PROMPT ===');
+  console.log('Topic:', request.topic);
+  console.log('Personalization Context:', personalizationContext || 'None');
+  console.log('Full Prompt (first 500 chars):', prompt.substring(0, 500));
+  console.log('=== END PROMPT ===\n');
 
   try {
     const response = await ai.generate({

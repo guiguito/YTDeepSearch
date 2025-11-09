@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as ContentGenerationRequest & { contentType?: string; modelId?: ModelId };
-    const { videos, topic, contentType: contentTypeId, modelId } = body;
+    const body = await request.json() as ContentGenerationRequest & { contentType?: string; modelId?: ModelId; customInstructions?: string };
+    const { videos, topic, contentType: contentTypeId, modelId, personalization, customInstructions } = body;
 
     if (!videos || !Array.isArray(videos) || videos.length === 0) {
       return new Response(
@@ -50,7 +50,13 @@ export async function POST(request: NextRequest) {
     // Create content type-specific prompt
     let taskDescription = '';
     
-    if (contentType) {
+    // If custom instructions provided, prioritize them
+    if (customInstructions) {
+      taskDescription = contentType
+        ? `Create a ${contentType.name.toLowerCase()} about "${topic}". Focus on the following: ${customInstructions}`
+        : `Create content about "${topic}". Focus on the following: ${customInstructions}`;
+    } else if (contentType) {
+      // Use default content type descriptions
       switch (contentType.category) {
         case 'social':
           taskDescription = `Create a ${contentType.name.toLowerCase()} about "${topic}". ${contentType.description}. Make it engaging, concise, and optimized for ${contentType.name.split('/')[0]} platform.`;
@@ -69,9 +75,22 @@ export async function POST(request: NextRequest) {
       taskDescription = `Create a comprehensive report on "${topic}" based on the video content above.`;
     }
     
+    // Build personalization context if provided
+    let personalizationContext = '';
+    if (personalization?.identity || personalization?.writingStyle) {
+      personalizationContext = '\n\nPersonalization Context:';
+      if (personalization.identity) {
+        personalizationContext += `\nAbout the Author: ${personalization.identity}`;
+      }
+      if (personalization.writingStyle) {
+        personalizationContext += `\nPreferred Writing Style: ${personalization.writingStyle}`;
+      }
+      personalizationContext += '\n\nIMPORTANT: You MUST adapt the entire content to match this context and style. This is a critical requirement.';
+    }
+    
     const prompt = `You are an expert at synthesizing information from multiple video sources to create comprehensive educational content.
 
-Topic: "${topic}"
+Topic: "${topic}"${personalizationContext}
 
 Video Sources:
 ${videosWithTranscripts
@@ -98,6 +117,32 @@ Your content should include:
 ` : ''}
 
 Format the output as well-structured markdown with clear headings and sections.`;
+
+    // Log the complete prompt with shortened transcripts for debugging
+    console.log('\n' + '='.repeat(80));
+    console.log('FINAL PROMPT SENT TO AI');
+    console.log('='.repeat(80));
+    console.log('\nModel:', modelId || 'default');
+    console.log('Content Type:', contentType?.name || 'Generic');
+    console.log('Has Custom Instructions:', !!customInstructions);
+    console.log('Has Personalization:', !!personalizationContext);
+    console.log('\n' + '-'.repeat(80));
+    console.log('PROMPT STRUCTURE:');
+    console.log('-'.repeat(80));
+    
+    // Create a shortened version for logging (first 500 chars of each transcript)
+    const shortenedPrompt = prompt.replace(
+      /Transcript:\n([\s\S]*?)(?=\n---\n|\n\nTask:)/g,
+      (match, transcript) => {
+        const shortened = transcript.substring(0, 500);
+        return `Transcript:\n${shortened}... [TRUNCATED FOR DISPLAY - FULL TRANSCRIPT SENT TO AI]`;
+      }
+    );
+    
+    console.log(shortenedPrompt);
+    console.log('\n' + '='.repeat(80));
+    console.log('END OF PROMPT');
+    console.log('='.repeat(80) + '\n');
 
     const model = getModel(modelId);
 

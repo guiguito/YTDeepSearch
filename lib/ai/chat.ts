@@ -40,6 +40,13 @@ export async function chatWithVideos(
       personalizationContext += `\nPreferred Communication Style: ${personalization.writingStyle}`;
     }
     personalizationContext += '\nPlease adapt your responses to match this context and style.';
+    
+    console.log('=== CHAT PERSONALIZATION DETECTED ===');
+    console.log('Identity:', personalization.identity);
+    console.log('Writing Style:', personalization.writingStyle);
+  } else {
+    console.log('=== NO CHAT PERSONALIZATION ===');
+    console.log('Personalization object:', personalization);
   }
   
   const prompt = `You are an AI assistant helping users understand and learn from YouTube videos on the topic: "${request.context.topic}".${personalizationContext}
@@ -77,8 +84,16 @@ Format your response naturally, but at the end add a special section with citati
       "title": "title",
       "excerpt": "relevant quote or excerpt from that video"
     }
-  ]
+  }
 }`;
+
+  // Log the complete prompt for debugging
+  console.log('\n=== CHAT PROMPT ===');
+  console.log('Topic:', request.context.topic);
+  console.log('Message:', request.message);
+  console.log('Personalization Context:', personalizationContext || 'None');
+  console.log('Full Prompt (first 500 chars):', prompt.substring(0, 500));
+  console.log('=== END CHAT PROMPT ===\n');
 
   try {
     const response = await ai.generate({

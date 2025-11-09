@@ -92,7 +92,22 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
     setStreamingContent('');
     setError(undefined);
 
+    // Log preferences before sending
+    console.log('\n=== GENERATE TAB - SENDING REQUEST ===');
+    console.log('Preferences object:', preferences);
+    console.log('Identity:', preferences?.identity);
+    console.log('Writing Style:', preferences?.writingStyle);
+    console.log('Will include personalization:', !!(preferences?.identity || preferences?.writingStyle));
+    console.log('=== END GENERATE TAB ===\n');
+
     try {
+      const personalizationData = preferences?.identity || preferences?.writingStyle ? {
+        identity: preferences.identity,
+        writingStyle: preferences.writingStyle,
+      } : undefined;
+      
+      console.log('Personalization data being sent:', personalizationData);
+      
       const response = await fetch('/api/generate/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -102,10 +117,7 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
           format: 'markdown',
           contentType: contentType.id,
           modelId,
-          personalization: preferences?.identity || preferences?.writingStyle ? {
-            identity: preferences.identity,
-            writingStyle: preferences.writingStyle,
-          } : undefined,
+          personalization: personalizationData,
         }),
       });
 
