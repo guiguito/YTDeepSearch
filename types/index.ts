@@ -280,6 +280,15 @@ export interface CreateSearchHistoryData {
   videoIdsFound?: string[];
 }
 
+// Content Version Types
+export interface ContentVersion {
+  version: number;
+  content: string;
+  createdAt: number;
+  editedBy?: string; // user who made the edit
+  changeDescription?: string; // optional description of what changed
+}
+
 // Generated Content Types
 export interface GeneratedContent {
   id: string;
@@ -294,6 +303,8 @@ export interface GeneratedContent {
   tokenCount?: number;
   createdAt: number;
   updatedAt: number;
+  versions?: ContentVersion[]; // version history
+  currentVersion?: number; // track current version number
 }
 
 export interface CreateGeneratedContentData {

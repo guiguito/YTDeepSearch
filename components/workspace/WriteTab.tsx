@@ -15,7 +15,10 @@ import {
   Share2,
   Copy,
   Check,
-  FileText
+  FileText,
+  RefreshCw,
+  History,
+  RotateCcw
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -30,6 +33,12 @@ interface GeneratedContent {
   contentTypeId: string;
   content: string;
   generatedAt: Date;
+  versions?: Array<{
+    version: number;
+    content: string;
+    createdAt: number;
+  }>;
+  currentVersion?: number;
 }
 
 interface WriteTabProps {
@@ -60,6 +69,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // Sharing
   const [copied, setCopied] = useState(false);
   
+  // Version history
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
+  
   // Save to Content Created functionality
   const { saveContent } = useGeneratedContent();
   const [isSaving, setIsSaving] = useState(false);
@@ -88,6 +101,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   }, [streamingContent, isStreaming]);
 
   const activeContent = generatedContents[activeContentIndex];
+  const activeContentType = activeContent ? CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId) : null;
   
   const handleContentTypeClick = (contentType: ContentType) => {
     setSelectedContentType(contentType);
@@ -151,10 +165,23 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                   contentTypeId: contentType.id,
                   content: accumulatedContent,
                   generatedAt: new Date(),
+                  versions: [{
+                    version: 1,
+                    content: accumulatedContent,
+                    createdAt: Date.now(),
+                  }],
+                  currentVersion: 1,
                 };
                 
                 setGeneratedContents(prev => [...prev, newContent]);
-                setActiveContentIndex(generatedContents.length);
+                const newIndex = generatedContents.length;
+                setActiveContentIndex(newIndex);
+                // Reset saved state for new content
+                setSavedContentIds(prev => {
+                  const newSet = new Set(prev);
+                  newSet.delete(newIndex);
+                  return newSet;
+                });
                 setEditedContent(accumulatedContent);
                 setStreamingContent('');
               }
@@ -253,13 +280,62 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   const saveEdits = () => {
     if (activeContent) {
       const updated = [...generatedContents];
+      const currentVersions = activeContent.versions || [];
+      const nextVersion = (activeContent.currentVersion || 1) + 1;
+      
+      // Add new version to history
+      const newVersion = {
+        version: nextVersion,
+        content: editedContent,
+        createdAt: Date.now(),
+      };
+      
       updated[activeContentIndex] = {
         ...activeContent,
         content: editedContent,
+        versions: [...currentVersions, newVersion],
+        currentVersion: nextVersion,
       };
       setGeneratedContents(updated);
       setIsEditMode(false);
+      setSelectedVersion(null);
     }
+  };
+  
+  const restoreVersion = (version: number) => {
+    if (!activeContent || !activeContent.versions) return;
+    
+    const versionToRestore = activeContent.versions.find(v => v.version === version);
+    if (!versionToRestore) return;
+    
+    setEditedContent(versionToRestore.content);
+    setSelectedVersion(version);
+    setIsEditMode(true);
+    setShowVersionHistory(false);
+  };
+  
+  const formatVersionDate = (timestamp: number): string => {
+    const date = new Date(timestamp);
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+  
+  const generateNewVariant = async () => {
+    if (!activeContentType) return;
+    // Generate a new version/variant of the same content type
+    handleContentTypeClick(activeContentType);
+  };
+  
+  const resetToNewContent = () => {
+    setGeneratedContents([]);
+    setActiveContentIndex(0);
+    setSavedContentIds(new Set());
+    setIsEditMode(false);
+    setShowVersionHistory(false);
   };
   
   const saveToContentCreated = async () => {
@@ -295,7 +371,12 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
         topic,
         videoIds: selectedVideos.map(v => v.id),
         projectId: projectId || undefined,
-      });
+        // Pass version history if available
+        ...(activeContent.versions && {
+          versions: activeContent.versions,
+          currentVersion: activeContent.currentVersion,
+        }),
+      } as any);
       
       // Mark this content as saved
       setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
@@ -323,7 +404,33 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       {activeContent && (
         <div className="flex items-center justify-between gap-2 pb-4 border-b">
           <div className="flex items-center gap-2">
-            {/* Save Button - prominent on left */}
+            {/* Generate Another Content Button - top left */}
+            <Button 
+              onClick={resetToNewContent}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              Generate Another Content
+            </Button>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            {/* Version History Button */}
+            {activeContent.versions && activeContent.versions.length > 1 && (
+              <Button 
+                onClick={() => setShowVersionHistory(!showVersionHistory)} 
+                variant="outline" 
+                size="sm"
+                className="gap-2"
+              >
+                <History className="w-4 h-4" />
+                History ({activeContent.versions.length})
+              </Button>
+            )}
+            
+            {/* Save Button */}
             <Button 
               onClick={saveToContentCreated} 
               disabled={isSaving || savedContentIds.has(activeContentIndex)}
@@ -339,9 +446,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 <><FileText className="w-4 h-4" /> Save</>
               )}
             </Button>
-          </div>
-          
-          <div className="flex items-center gap-2">
+            
             {/* View/Edit Toggle */}
             <Button 
               onClick={toggleEditMode} 
@@ -355,7 +460,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
             {isEditMode && (
               <Button onClick={saveEdits} size="sm" className="gap-2">
                 <Check className="w-4 h-4" />
-                Save
+                Save Changes
               </Button>
             )}
           
@@ -580,6 +685,84 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
         </Card>
       )}
 
+      {/* Version History Panel */}
+      {activeContent && showVersionHistory && activeContent.versions && (
+        <Card className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <History className="w-5 h-5" />
+              Version History
+            </h3>
+            <Button 
+              onClick={() => setShowVersionHistory(false)} 
+              variant="ghost" 
+              size="sm"
+            >
+              Close
+            </Button>
+          </div>
+          
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {[...activeContent.versions].reverse().map((version) => (
+              <div 
+                key={version.version}
+                className={`p-4 border rounded-lg hover:border-primary transition-colors ${
+                  version.version === activeContent.currentVersion 
+                    ? 'border-primary bg-primary/5' 
+                    : ''
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={version.version === activeContent.currentVersion ? 'default' : 'outline'}>
+                      Version {version.version}
+                    </Badge>
+                    {version.version === activeContent.currentVersion && (
+                      <span className="text-xs text-muted-foreground">(Current)</span>
+                    )}
+                  </div>
+                  <span className="text-sm text-muted-foreground">
+                    {formatVersionDate(version.createdAt)}
+                  </span>
+                </div>
+                
+                <div className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                  {version.content.substring(0, 150)}...
+                </div>
+                
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={() => {
+                      setEditedContent(version.content);
+                      setIsEditMode(false);
+                      setShowVersionHistory(false);
+                    }}
+                    variant="outline" 
+                    size="sm"
+                    className="gap-2"
+                  >
+                    <Eye className="w-3 h-3" />
+                    Preview
+                  </Button>
+                  
+                  {version.version !== activeContent.currentVersion && (
+                    <Button 
+                      onClick={() => restoreVersion(version.version)}
+                      variant="outline" 
+                      size="sm"
+                      className="gap-2"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Restore
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Content Switcher */}
       {generatedContents.length > 0 && (
         <Card className="p-4">
@@ -601,12 +784,14 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               );
             })}
             <Button
-              onClick={() => setGeneratedContents([])}
-              variant="ghost"
+              onClick={generateNewVariant}
+              variant="outline"
               size="sm"
-              className="ml-auto shrink-0"
+              className="ml-auto shrink-0 gap-2"
+              disabled={isGenerating}
             >
-              Generate Another
+              <RefreshCw className="w-4 h-4" />
+              Generate a New Variant
             </Button>
           </div>
         </Card>

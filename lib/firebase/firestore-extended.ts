@@ -125,10 +125,19 @@ export const generatedContentDb = {
       const contentCollection = collection(db, USERS_COLLECTION, userId, 'generatedContent');
       
       const now = Date.now();
+      // Initialize with first version
+      const initialVersion = {
+        version: 1,
+        content: data.content,
+        createdAt: now,
+      };
+      
       const docRef = await addDoc(contentCollection, {
         ...data,
         createdAt: now,
         updatedAt: now,
+        versions: [initialVersion],
+        currentVersion: 1,
       });
       
       return docRef.id;
@@ -227,10 +236,35 @@ export const generatedContentDb = {
       const db = getDb();
       const docRef = doc(db, USERS_COLLECTION, userId, 'generatedContent', contentId);
       
-      await updateDoc(docRef, {
+      // Get current document to retrieve versions
+      const docSnap = await getDoc(docRef);
+      if (!docSnap.exists()) {
+        return false;
+      }
+      
+      const currentData = docSnap.data();
+      const currentVersions = currentData.versions || [];
+      const nextVersion = (currentData.currentVersion || 1) + 1;
+      const now = Date.now();
+      
+      // If content is being updated, create a new version
+      const updateData: any = {
         ...data,
-        updatedAt: Date.now(),
-      });
+        updatedAt: now,
+      };
+      
+      if (data.content) {
+        const newVersion = {
+          version: nextVersion,
+          content: data.content,
+          createdAt: now,
+        };
+        
+        updateData.versions = [...currentVersions, newVersion];
+        updateData.currentVersion = nextVersion;
+      }
+      
+      await updateDoc(docRef, updateData);
       
       return true;
     } catch (error) {
