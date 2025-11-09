@@ -5,13 +5,15 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { signOut } from '@/lib/firebase/auth';
-import { FolderOpen, FileText } from 'lucide-react';
+import { FolderOpen, FileText, Settings } from 'lucide-react';
+import { PreferencesModal } from '@/components/PreferencesModal';
 
 export const UserMenu: React.FC = () => {
   const { user } = useAuth();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -87,6 +89,17 @@ export const UserMenu: React.FC = () => {
               </button>
               <div className="border-t border-gray-200 my-2"></div>
               <button
+                onClick={() => {
+                  setIsOpen(false);
+                  setPreferencesOpen(true);
+                }}
+                className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
+              >
+                <Settings className="w-4 h-4" />
+                Preferences
+              </button>
+              <div className="border-t border-gray-200 my-2"></div>
+              <button
                 onClick={handleSignOut}
                 disabled={loading}
                 className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-md disabled:opacity-50"
@@ -97,6 +110,12 @@ export const UserMenu: React.FC = () => {
           </div>
         </>
       )}
+      
+      {/* Preferences Modal */}
+      <PreferencesModal 
+        open={preferencesOpen} 
+        onOpenChange={setPreferencesOpen} 
+      />
     </div>
   );
 };

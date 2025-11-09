@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useChatHistory } from '@/hooks/useChatHistory';
+import { useUserPreferences } from '@/hooks/useUserPreferences';
 
 interface Icebreaker {
   question: string;
@@ -42,6 +43,9 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   
   // Get current project ID from AppContext
   const { currentProjectId } = useApp();
+  
+  // User preferences for personalization
+  const { preferences } = useUserPreferences();
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -174,6 +178,10 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
           },
           history: messages.slice(-5),
           modelId,
+          personalization: preferences?.identity || preferences?.writingStyle ? {
+            identity: preferences.identity,
+            writingStyle: preferences.writingStyle,
+          } : undefined,
         }),
       });
 

@@ -22,6 +22,7 @@ import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/contentTypes';
 import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
 import { useGeneratedContent } from '@/hooks/useGeneratedContent';
+import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { toast } from 'sonner';
 
 interface GeneratedContent {
@@ -63,6 +64,9 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
   const [isSaving, setIsSaving] = useState(false);
   const [savedContentIds, setSavedContentIds] = useState<Set<number>>(new Set());
   
+  // User preferences for personalization
+  const { preferences } = useUserPreferences();
+  
   // Load suggested content types
   useEffect(() => {
     if (topic && selectedVideos.length > 0) {
@@ -98,6 +102,10 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
           format: 'markdown',
           contentType: contentType.id,
           modelId,
+          personalization: preferences?.identity || preferences?.writingStyle ? {
+            identity: preferences.identity,
+            writingStyle: preferences.writingStyle,
+          } : undefined,
         }),
       });
 

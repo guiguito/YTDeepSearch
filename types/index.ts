@@ -85,6 +85,10 @@ export interface ContentGenerationRequest {
   videos: SelectedVideo[];
   topic: string;
   format?: 'markdown' | 'html';
+  personalization?: {
+    identity?: string;
+    writingStyle?: string;
+  };
 }
 
 export interface ContentGenerationResponse {
@@ -121,6 +125,10 @@ export interface ChatRequest {
   message: string;
   context: ChatContext;
   history: ChatMessage[];
+  personalization?: {
+    identity?: string;
+    writingStyle?: string;
+  };
 }
 
 export interface ChatResponse {
@@ -237,6 +245,8 @@ export interface UserPreferences {
   autoSaveEnabled: boolean;
   recentProjectIds: string[]; // Last 5 project IDs
   favoriteTopics: string[];
+  identity?: string; // Who am I? - user's self-description
+  writingStyle?: string; // User's preferred writing style
   updatedAt: number; // timestamp
 }
 
@@ -248,6 +258,8 @@ export interface UpdateUserPreferencesData {
   autoSaveEnabled?: boolean;
   recentProjectIds?: string[];
   favoriteTopics?: string[];
+  identity?: string;
+  writingStyle?: string;
 }
 
 // Search History Types

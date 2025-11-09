@@ -7,6 +7,7 @@ export async function chatWithVideos(
   transcripts: Map<string, VideoTranscript>
 ): Promise<ChatResponse> {
   const model = getModel();
+  const { personalization } = request;
 
   // Prepare video context with transcripts
   const videoContext = request.context.videos.map((video) => {
@@ -28,7 +29,20 @@ export async function chatWithVideos(
     .map((msg) => `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`)
     .join('\n');
 
-  const prompt = `You are an AI assistant helping users understand and learn from YouTube videos on the topic: "${request.context.topic}".
+  // Build personalization context if provided
+  let personalizationContext = '';
+  if (personalization?.identity || personalization?.writingStyle) {
+    personalizationContext = '\n\nPersonalization Context:';
+    if (personalization.identity) {
+      personalizationContext += `\nAbout the User: ${personalization.identity}`;
+    }
+    if (personalization.writingStyle) {
+      personalizationContext += `\nPreferred Communication Style: ${personalization.writingStyle}`;
+    }
+    personalizationContext += '\nPlease adapt your responses to match this context and style.';
+  }
+  
+  const prompt = `You are an AI assistant helping users understand and learn from YouTube videos on the topic: "${request.context.topic}".${personalizationContext}
 
 Available Video Content:
 ${videoContext

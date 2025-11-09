@@ -11,6 +11,7 @@ export async function generateContent(
   modelId?: ModelId
 ): Promise<ContentGenerationResponse> {
   const model = getModel(modelId);
+  const { personalization } = request;
 
   // Prepare video information with transcripts
   const videosWithTranscripts = request.videos.map((video) => {
@@ -51,9 +52,22 @@ export async function generateContent(
     taskDescription = `Create a comprehensive report on "${request.topic}" based on the video content above.`;
   }
   
+  // Build personalization context if provided
+  let personalizationContext = '';
+  if (personalization?.identity || personalization?.writingStyle) {
+    personalizationContext = '\n\nPersonalization Context:';
+    if (personalization.identity) {
+      personalizationContext += `\nAbout the Author: ${personalization.identity}`;
+    }
+    if (personalization.writingStyle) {
+      personalizationContext += `\nPreferred Writing Style: ${personalization.writingStyle}`;
+    }
+    personalizationContext += '\nPlease adapt the content to match this context and style.';
+  }
+  
   const prompt = `You are an expert at synthesizing information from multiple video sources to create comprehensive educational content.
 
-Topic: "${request.topic}"
+Topic: "${request.topic}"${personalizationContext}
 
 Video Sources:
 ${videosWithTranscripts

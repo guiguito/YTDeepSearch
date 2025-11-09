@@ -5,12 +5,14 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useAuth } from '@/lib/context/AuthContext';
 import { signOut } from '@/lib/firebase/auth';
-import { LayoutDashboard, FolderOpen, FileText, LogOut, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, FileText, LogOut, ChevronDown, Settings } from 'lucide-react';
+import { PreferencesModal } from '@/components/PreferencesModal';
 
 export const UserMenuWithNav: React.FC = () => {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -98,6 +100,19 @@ export const UserMenuWithNav: React.FC = () => {
               <div className="my-2 border-t border-gray-200 dark:border-slate-800" />
               
               <button
+                onClick={() => {
+                  setIsOpen(false);
+                  setPreferencesOpen(true);
+                }}
+                className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
+              >
+                <Settings className="w-4 h-4" />
+                Preferences
+              </button>
+              
+              <div className="my-2 border-t border-gray-200 dark:border-slate-800" />
+              
+              <button
                 onClick={handleSignOut}
                 disabled={loading}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded-md disabled:opacity-50 transition-colors"
@@ -109,6 +124,12 @@ export const UserMenuWithNav: React.FC = () => {
           </div>
         </>
       )}
+      
+      {/* Preferences Modal */}
+      <PreferencesModal 
+        open={preferencesOpen} 
+        onOpenChange={setPreferencesOpen} 
+      />
     </div>
   );
 };

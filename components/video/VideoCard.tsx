@@ -5,7 +5,7 @@ import { YouTubeVideo } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, ExternalLink, Clock, Eye, X, Calendar, Play } from 'lucide-react';
+import { Plus, ExternalLink, Clock, Eye, X, Calendar, Play, AlertCircle } from 'lucide-react';
 import Image from 'next/image';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
 import { VideoPreview } from './VideoPreview';
@@ -17,6 +17,7 @@ interface VideoCardProps {
   onRemove?: () => void;
   showAIBadge?: boolean;
   aiReason?: string;
+  hasTranscript?: boolean;
 }
 
 export function VideoCard({
@@ -26,6 +27,7 @@ export function VideoCard({
   onRemove,
   showAIBadge = false,
   aiReason,
+  hasTranscript = true,
 }: VideoCardProps) {
   const [showPreview, setShowPreview] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null!);
@@ -44,7 +46,9 @@ export function VideoCard({
     <>
       <Card 
         ref={cardRef}
-        className="overflow-hidden hover:shadow-md transition-shadow"
+        className={`overflow-hidden hover:shadow-md transition-shadow ${
+          !hasTranscript && isSelected ? 'opacity-60 bg-muted' : ''
+        }`}
       >
       <div className="relative aspect-video w-full bg-muted group">
         <Image
@@ -100,6 +104,13 @@ export function VideoCard({
           <p className="text-[10px] text-muted-foreground italic line-clamp-2">
             {aiReason}
           </p>
+        )}
+
+        {!hasTranscript && isSelected && (
+          <div className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded">
+            <AlertCircle className="w-3 h-3" />
+            <span className="font-medium">Transcript not available</span>
+          </div>
         )}
 
         <div className="flex gap-1.5">

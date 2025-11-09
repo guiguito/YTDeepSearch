@@ -39,6 +39,7 @@ export function SelectionTab() {
     totalTokens,
     isLoadingTranscripts,
     fetchAllTranscripts,
+    hasTranscript,
     currentProjectId,
     setCurrentProjectId,
     setCurrentProjectName,
@@ -453,6 +454,7 @@ export function SelectionTab() {
                 onRemove={() => removeVideo(video.id)}
                 showAIBadge={video.isAiSelected}
                 aiReason={video.selectionReason}
+                hasTranscript={hasTranscript(video.id)}
               />
             ))}
           </div>

@@ -36,10 +36,12 @@ interface AppContextType {
   setSelectedModel: (model: ModelId) => void;
   // Transcript and token tracking
   transcripts: Record<string, VideoTranscript>;
+  transcriptErrors: Set<string>; // Track videos with no transcript
   totalTokens: number;
   isLoadingTranscripts: boolean;
   fetchTranscript: (videoId: string) => Promise<void>;
   fetchAllTranscripts: () => Promise<void>;
+  hasTranscript: (videoId: string) => boolean;
   // Project tracking
   currentProjectId: string | null;
   setCurrentProjectId: (id: string | null) => void;
@@ -54,6 +56,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [topic, setTopic] = useState('');
   const [selectedModel, setSelectedModel] = useState<ModelId>('gemini-2.5-flash');
   const [transcripts, setTranscripts] = useState<Record<string, VideoTranscript>>({});
+  const [transcriptErrors, setTranscriptErrors] = useState<Set<string>>(new Set());
   const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(false);
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [currentProjectName, setCurrentProjectName] = useState<string>('');
@@ -88,6 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedVideos([]);
     setTopic('');
     setTranscripts({});
+    setTranscriptErrors(new Set());
     setCurrentProjectId(null);
     setCurrentProjectName('');
   };
@@ -135,6 +139,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const data = await response.json();
       if (data.success) {
         setTranscripts(data.data);
+        
+        // Track videos without transcripts
+        const fetchedIds = new Set(Object.keys(data.data));
+        const errors = new Set<string>();
+        selectedVideos.forEach(video => {
+          if (!fetchedIds.has(video.id)) {
+            errors.add(video.id);
+          }
+        });
+        setTranscriptErrors(errors);
       }
     } catch (error) {
       console.error('Error fetching transcripts:', error);
@@ -145,6 +159,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const isVideoSelected = (videoId: string) => {
     return selectedVideos.some((v) => v.id === videoId);
+  };
+
+  const hasTranscript = (videoId: string) => {
+    return !!transcripts[videoId] && !transcriptErrors.has(videoId);
   };
 
   return (
@@ -161,10 +179,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         selectedModel,
         setSelectedModel,
         transcripts,
+        transcriptErrors,
         totalTokens,
         isLoadingTranscripts,
         fetchTranscript,
         fetchAllTranscripts,
+        hasTranscript,
         currentProjectId,
         setCurrentProjectId,
         currentProjectName,
