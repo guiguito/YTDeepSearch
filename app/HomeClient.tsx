@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Sparkles, Video, FolderOpen } from 'lucide-react';
+import { Search, Sparkles, Video, FolderOpen, FileText } from 'lucide-react';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
 import { UserMenu, LoginButton, useAuth } from '@/components/auth';
 import { RecentProjects } from '@/components/projects/RecentProjects';
+import { RecentContent } from '@/components/content/RecentContent';
 
 export default function HomeClient() {
   const [topic, setTopic] = useState('');
@@ -158,20 +159,39 @@ export default function HomeClient() {
 
         {/* Recent Projects - Only show for logged in users */}
         {user && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FolderOpen className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold">Recent Projects</h2>
+          <div className="space-y-8">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="w-5 h-5 text-primary" />
+                  <h2 className="text-lg font-semibold">Recent Projects</h2>
+                </div>
+                <button
+                  onClick={() => router.push('/projects')}
+                  className="text-sm text-primary hover:underline font-medium"
+                >
+                  Show All →
+                </button>
               </div>
-              <button
-                onClick={() => router.push('/projects')}
-                className="text-sm text-primary hover:underline font-medium"
-              >
-                Show All →
-              </button>
+              <RecentProjects maxProjects={3} />
             </div>
-            <RecentProjects maxProjects={3} />
+            
+            {/* Recent Content Created */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <h2 className="text-lg font-semibold">Recent Content Created</h2>
+                </div>
+                <button
+                  onClick={() => router.push('/archive')}
+                  className="text-sm text-primary hover:underline font-medium"
+                >
+                  Show All →
+                </button>
+              </div>
+              <RecentContent maxContent={3} />
+            </div>
           </div>
         )}
         </main>

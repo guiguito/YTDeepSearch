@@ -306,35 +306,23 @@ export default function ProjectsPage() {
                     )}
 
                     {/* Actions */}
-                    <div className="flex flex-col gap-2 pt-3 border-t">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          onClick={() => handleProjectClick(project.id, project.topic)}
-                          variant="default"
-                          size="sm"
-                          className="flex-1 gap-2"
-                        >
-                          Open Project
-                        </Button>
-
-                        <Button
-                          onClick={() => handleDelete(project.id, project.name)}
-                          variant="ghost"
-                          size="sm"
-                          className="gap-2 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                      
+                    <div className="flex items-center gap-2 pt-3 border-t">
                       <Button
-                        onClick={() => router.push(`/archive?projectId=${project.id}`)}
-                        variant="outline"
+                        onClick={() => handleProjectClick(project.id, project.topic)}
+                        variant="default"
                         size="sm"
-                        className="w-full gap-2"
+                        className="flex-1 gap-2"
                       >
-                        <FileText className="w-4 h-4" />
-                        View Generated Content
+                        Open Project
+                      </Button>
+
+                      <Button
+                        onClick={() => handleDelete(project.id, project.name)}
+                        variant="ghost"
+                        size="sm"
+                        className="gap-2 text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
                   </div>

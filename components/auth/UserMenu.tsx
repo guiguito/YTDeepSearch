@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
 import { signOut } from '@/lib/firebase/auth';
-import { FolderOpen, Archive } from 'lucide-react';
+import { FolderOpen, FileText } from 'lucide-react';
 
 export const UserMenu: React.FC = () => {
   const { user } = useAuth();
@@ -82,8 +82,8 @@ export const UserMenu: React.FC = () => {
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
               >
-                <Archive className="w-4 h-4" />
-                Archive
+                <FileText className="w-4 h-4" />
+                Content Created
               </button>
               <div className="border-t border-gray-200 my-2"></div>
               <button

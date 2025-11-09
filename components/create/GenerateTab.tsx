@@ -15,7 +15,7 @@ import {
   Share2,
   Copy,
   Check,
-  Archive
+  FileText
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -58,7 +58,7 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
   // Sharing
   const [copied, setCopied] = useState(false);
   
-  // Archive functionality
+  // Save to Content Created functionality
   const { saveContent } = useGeneratedContent();
   const [isSaving, setIsSaving] = useState(false);
   const [savedContentIds, setSavedContentIds] = useState<Set<number>>(new Set());
@@ -243,7 +243,7 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
     }
   };
   
-  const saveToArchive = async () => {
+  const saveToContentCreated = async () => {
     if (!activeContent) return;
     
     setIsSaving(true);
@@ -281,10 +281,10 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
       // Mark this content as saved
       setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
       
-      toast.success('Content saved to archive!', {
-        description: 'You can view it in the Archive page',
+      toast.success('Content saved!', {
+        description: 'You can view it in the Content Created page',
         action: {
-          label: 'View Archive',
+          label: 'View Content',
           onClick: () => window.location.href = '/archive',
         },
       });
@@ -304,9 +304,9 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
       {activeContent && (
         <div className="flex items-center justify-between gap-2 pb-4 border-b">
           <div className="flex items-center gap-2">
-            {/* Save to Archive Button - prominent on left */}
+            {/* Save Button - prominent on left */}
             <Button 
-              onClick={saveToArchive} 
+              onClick={saveToContentCreated} 
               disabled={isSaving || savedContentIds.has(activeContentIndex)}
               variant={savedContentIds.has(activeContentIndex) ? 'outline' : 'default'}
               size="sm"
@@ -315,9 +315,9 @@ export function GenerateTab({ selectedVideos, topic, modelId, projectId }: Gener
               {savedContentIds.has(activeContentIndex) ? (
                 <><Check className="w-4 h-4" /> Saved</>
               ) : isSaving ? (
-                <><Archive className="w-4 h-4 animate-pulse" /> Saving...</>
+                <><FileText className="w-4 h-4 animate-pulse" /> Saving...</>
               ) : (
-                <><Archive className="w-4 h-4" /> Save to Archive</>
+                <><FileText className="w-4 h-4" /> Save</>
               )}
             </Button>
           </div>
