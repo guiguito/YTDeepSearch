@@ -11,6 +11,7 @@ import {
   addDoc,
   updateDoc,
   increment,
+  type DocumentData,
 } from 'firebase/firestore';
 import { getFirebaseFirestore } from './config';
 import {
@@ -19,6 +20,7 @@ import {
   GeneratedContent,
   CreateGeneratedContentData,
   UpdateGeneratedContentData,
+  ContentVersion,
   ChatConversation,
   ChatMessageRecord,
   CreateChatConversationData,
@@ -242,29 +244,29 @@ export const generatedContentDb = {
         return false;
       }
       
-      const currentData = docSnap.data();
+      const currentData = docSnap.data() as GeneratedContent;
       const currentVersions = currentData.versions || [];
       const nextVersion = (currentData.currentVersion || 1) + 1;
       const now = Date.now();
-      
+
       // If content is being updated, create a new version
-      const updateData: any = {
+      const updateData: Record<string, unknown> = {
         ...data,
         updatedAt: now,
       };
-      
+
       if (data.content) {
-        const newVersion = {
+        const newVersion: ContentVersion = {
           version: nextVersion,
           content: data.content,
           createdAt: now,
         };
-        
+
         updateData.versions = [...currentVersions, newVersion];
         updateData.currentVersion = nextVersion;
       }
-      
-      await updateDoc(docRef, updateData);
+
+      await updateDoc(docRef, updateData as DocumentData);
       
       return true;
     } catch (error) {

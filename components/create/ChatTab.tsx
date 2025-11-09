@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ModelId, useApp } from '@/lib/context/AppContext';
 import { ChatMessage as ChatMessageType, SelectedVideo } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -104,6 +104,33 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedMessages]);
 
+  const loadIcebreakers = useCallback(async () => {
+    setIsLoadingIcebreakers(true);
+    try {
+      const response = await fetch('/api/icebreakers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, videos: selectedVideos }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        console.log('Generated new icebreakers:', data.data);
+        setIcebreakers(data.data);
+        hasLoadedIcebreakers.current = true;
+        
+        // Save icebreakers to conversation if we have one
+        if (currentConversation) {
+          console.log('Saving icebreakers to conversation:', currentConversation);
+          await updateConversationIcebreakers(currentConversation, data.data);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading icebreakers:', error);
+    } finally {
+      setIsLoadingIcebreakers(false);
+    }
+  }, [currentConversation, selectedVideos, topic, updateConversationIcebreakers]);
+
   // Unified effect to load or generate icebreakers
   useEffect(() => {
     // Skip if already loaded
@@ -148,34 +175,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       return () => clearTimeout(timer);
     }
     // If conversations.length === 0, wait for next render when they're loaded
-  }, [currentConversation, conversations, selectedVideos.length, topic, messages.length]);
-
-  const loadIcebreakers = async () => {
-    setIsLoadingIcebreakers(true);
-    try {
-      const response = await fetch('/api/icebreakers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, videos: selectedVideos }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        console.log('Generated new icebreakers:', data.data);
-        setIcebreakers(data.data);
-        hasLoadedIcebreakers.current = true;
-        
-        // Save icebreakers to conversation if we have one
-        if (currentConversation) {
-          console.log('Saving icebreakers to conversation:', currentConversation);
-          await updateConversationIcebreakers(currentConversation, data.data);
-        }
-      }
-    } catch (error) {
-      console.error('Error loading icebreakers:', error);
-    } finally {
-      setIsLoadingIcebreakers(false);
-    }
-  };
+  }, [currentConversation, conversations, loadIcebreakers, selectedVideos.length, topic, messages.length]);
 
   const handleIcebreakerClick = (question: string) => {
     setInputMessage(question);

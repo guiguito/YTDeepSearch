@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ModelId } from '@/lib/context/AppContext';
-import { SelectedVideo } from '@/types';
+import { SelectedVideo, CreateGeneratedContentData, ContentVersion } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -75,7 +75,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   
   // Version history
   const [showVersionHistory, setShowVersionHistory] = useState(false);
-  const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   
   // Save to Content Created functionality
   const { saveContent, getContent, updateContent } = useGeneratedContent();
@@ -412,7 +411,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       updated[activeContentIndex] = updatedContent;
       setGeneratedContents(updated);
       setIsEditMode(false);
-      setSelectedVersion(null);
       
       // If this is loaded content, update it in the database
       if (loadedContentId) {
@@ -436,7 +434,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     if (!versionToRestore) return;
     
     setEditedContent(versionToRestore.content);
-    setSelectedVersion(version);
     setIsEditMode(true);
     setShowVersionHistory(false);
   };
@@ -488,20 +485,25 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       };
       
       const mappedType = typeMapping[contentType?.id || 'article'] || 'custom';
-      
-      await saveContent({
+
+      const payload: CreateGeneratedContentData & {
+        versions?: ContentVersion[];
+        currentVersion?: number;
+      } = {
         type: mappedType,
         title: `${contentType?.name || 'Content'}: ${topic}`,
         content,
         topic,
         videoIds: selectedVideos.map(v => v.id),
         projectId: projectId || undefined,
-        // Pass version history if available
-        ...(activeContent.versions && {
-          versions: activeContent.versions,
-          currentVersion: activeContent.currentVersion,
-        }),
-      } as any);
+      };
+
+      if (activeContent.versions) {
+        payload.versions = activeContent.versions;
+        payload.currentVersion = activeContent.currentVersion;
+      }
+
+      await saveContent(payload);
       
       // Mark this content as saved
       setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
