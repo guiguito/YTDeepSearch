@@ -31,6 +31,8 @@ export interface ChannelStats {
 export interface SelectedVideo extends YouTubeVideo {
   isAiSelected: boolean;
   selectionReason?: string;
+  relevanceScore?: number;
+  qualityScore?: number;
   addedAt: Date;
 }
 

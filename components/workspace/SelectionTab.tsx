@@ -350,7 +350,7 @@ export function SelectionTab() {
         data.data.selectedVideos.forEach((video: YouTubeVideo) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const analysis = data.data.analyses.find((a: any) => a.videoId === video.id);
-          addVideo(video, true, analysis?.reasoning);
+          addVideo(video, true, analysis?.reasoning, analysis?.relevanceScore, analysis?.qualityScore);
         });
       }
     } catch (err) {
@@ -454,6 +454,8 @@ export function SelectionTab() {
                 onRemove={() => removeVideo(video.id)}
                 showAIBadge={video.isAiSelected}
                 aiReason={video.selectionReason}
+                relevanceScore={video.relevanceScore}
+                qualityScore={video.qualityScore}
                 hasTranscript={hasTranscript(video.id)}
               />
             ))}

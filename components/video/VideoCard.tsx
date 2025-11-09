@@ -5,7 +5,7 @@ import { YouTubeVideo } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, ExternalLink, Clock, Eye, X, Calendar, Play, AlertCircle } from 'lucide-react';
+import { Plus, ExternalLink, Clock, Eye, X, Calendar, Play, AlertCircle, Sparkles, TrendingUp, Target } from 'lucide-react';
 import Image from 'next/image';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
 import { VideoPreview } from './VideoPreview';
@@ -17,6 +17,8 @@ interface VideoCardProps {
   onRemove?: () => void;
   showAIBadge?: boolean;
   aiReason?: string;
+  relevanceScore?: number;
+  qualityScore?: number;
   hasTranscript?: boolean;
 }
 
@@ -27,6 +29,8 @@ export function VideoCard({
   onRemove,
   showAIBadge = false,
   aiReason,
+  relevanceScore,
+  qualityScore,
   hasTranscript = true,
 }: VideoCardProps) {
   const [showPreview, setShowPreview] = useState(false);
@@ -101,9 +105,35 @@ export function VideoCard({
         </div>
 
         {aiReason && (
-          <p className="text-[10px] text-muted-foreground italic line-clamp-2">
-            {aiReason}
-          </p>
+          <div className="space-y-1.5">
+            {/* Score Indicators */}
+            {(relevanceScore !== undefined || qualityScore !== undefined) && (
+              <div className="flex items-center gap-2 text-[10px]">
+                {relevanceScore !== undefined && (
+                  <div className="flex items-center gap-1" title="Topic Relevance Score">
+                    <Target className="w-3 h-3 text-blue-500" />
+                    <span className="font-medium text-blue-600 dark:text-blue-400">{relevanceScore}</span>
+                  </div>
+                )}
+                {qualityScore !== undefined && (
+                  <div className="flex items-center gap-1" title="Content Quality Score">
+                    <TrendingUp className="w-3 h-3 text-green-500" />
+                    <span className="font-medium text-green-600 dark:text-green-400">{qualityScore}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            
+            {/* AI Reasoning */}
+            <div className="bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-950/30 dark:to-amber-950/30 border border-yellow-200 dark:border-yellow-800 rounded-md p-2">
+              <div className="flex items-start gap-1.5">
+                <Sparkles className="w-3 h-3 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                <p className="text-[11px] text-yellow-900 dark:text-yellow-100 leading-relaxed">
+                  {aiReason}
+                </p>
+              </div>
+            </div>
+          </div>
         )}
 
         {!hasTranscript && isSelected && (

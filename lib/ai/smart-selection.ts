@@ -44,22 +44,40 @@ ${videoInfoJSON}
 
 Task: Analyze these videos and select the top ${maxSelection} most valuable videos for learning about "${topic}".
 
-Consider these factors:
-1. Relevance to the topic (title and description)
-2. Video popularity (view count relative to channel size)
-3. Channel authority (subscriber count indicates expertise)
-4. Content quality indicators (comprehensive vs superficial based on title/description)
-5. Diversity of perspectives (don't select all from same channel)
+Evaluation Criteria:
+
+1. **Topic Relevance (0-100)**:
+   - Title directly addresses the topic: +30-50 points
+   - Description provides detailed coverage: +20-30 points
+   - Keyword alignment with search intent: +20 points
+
+2. **Content Quality (0-100)**:
+   - Channel authority (subscribers > 100K): +25 points
+   - Strong engagement ratio (views/subscriber ratio > 0.05): +20 points
+   - Comprehensive content indicators in title/description: +20 points
+   - Appropriate video length for topic depth: +15 points
+   - Recent upload (recency matters for tech/evolving topics): +10 points
+   - Professional presentation indicators: +10 points
+
+3. **Selection Strategy**:
+   - Prioritize diversity: Max 2 videos from the same channel
+   - Balance beginner and advanced content when possible
+   - Prefer videos with clear learning outcomes
+   - Consider complementary perspectives
 
 For each video, provide:
-- relevanceScore (0-100): How relevant is it to the topic
-- qualityScore (0-100): Overall quality indicators
-- reasoning: Concise explanation (1-2 sentences max) of your assessment
-- isRecommended: Whether to include in the smart selection
+- **videoId**: The video's ID
+- **relevanceScore** (0-100): How directly it addresses the topic
+- **qualityScore** (0-100): Overall production and content quality
+- **reasoning**: Clear, user-friendly explanation in 1-2 sentences. Focus on VALUE to the learner (e.g., "Comprehensive tutorial covering X, Y, and Z" or "Well-explained basics from authoritative channel")
+- **isRecommended**: true for top selections only
 
-IMPORTANT: Keep reasoning brief and to the point. Return ONLY a JSON array. Do not include any explanatory text before or after the JSON.
+IMPORTANT:
+- Keep reasoning concise but INFORMATIVE for users
+- Only recommend videos scoring 70+ in BOTH relevance AND quality
+- Be highly selective - only recommend videos that provide exceptional learning value
 
-JSON structure:
+Return a valid JSON array with this exact structure:
 [
   {
     "videoId": "string",
@@ -70,7 +88,7 @@ JSON structure:
   }
 ]
 
-Be selective and prioritize quality over quantity. Only recommend videos that are truly valuable for learning about the topic.`;
+Do not include any markdown, code blocks, or explanatory text - ONLY the JSON array.`;
 
   console.log('Full prompt length:', prompt.length, 'chars');
   console.log('Approximate total input tokens:', Math.ceil(prompt.length / 4));
@@ -83,21 +101,21 @@ Be selective and prioritize quality over quantity. Only recommend videos that ar
       model,
       prompt,
       config: MODEL_CONFIGS.smartSelection,
-      output: {
-        format: 'json',
-      },
+      // Remove strict JSON format requirement - let AI respond more freely
     });
 
     console.log('AI Smart Selection Response:', {
       hasText: !!response.text,
       textLength: response.text?.length || 0,
-      textPreview: response.text?.substring(0, 200)
+      textPreview: response.text?.substring(0, 200),
+      fullResponse: response.text // Log full response for debugging
     });
 
     // Check if response text is empty or invalid
     if (!response.text || response.text.trim() === '') {
-      console.warn('Empty response from AI for smart selection');
-      throw new Error('Empty AI response');
+      console.error('Empty response from AI for smart selection');
+      console.error('Full AI response object:', JSON.stringify(response, null, 2));
+      throw new Error('Empty AI response - check API key and quota');
     }
 
     // Extract JSON from response (AI might wrap it in text)

@@ -24,7 +24,7 @@ export type ModelId = keyof typeof AVAILABLE_MODELS;
 
 interface AppContextType {
   selectedVideos: SelectedVideo[];
-  addVideo: (video: YouTubeVideo, isAiSelected?: boolean, reason?: string) => void;
+  addVideo: (video: YouTubeVideo, isAiSelected?: boolean, reason?: string, relevanceScore?: number, qualityScore?: number) => void;
   removeVideo: (videoId: string) => void;
   clearVideos: () => void;
   clearAll: () => void;
@@ -61,7 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [currentProjectName, setCurrentProjectName] = useState<string>('');
 
-  const addVideo = (video: YouTubeVideo, isAiSelected = false, reason?: string) => {
+  const addVideo = (video: YouTubeVideo, isAiSelected = false, reason?: string, relevanceScore?: number, qualityScore?: number) => {
     setSelectedVideos((prev) => {
       // Check if already selected
       if (prev.some((v) => v.id === video.id)) {
@@ -72,6 +72,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...video,
         isAiSelected,
         selectionReason: reason,
+        relevanceScore,
+        qualityScore,
         addedAt: new Date(),
       };
       
