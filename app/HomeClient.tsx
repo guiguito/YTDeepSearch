@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Sparkles, Video, FolderOpen, FileText } from 'lucide-react';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
-import { UserMenu, LoginButton, useAuth } from '@/components/auth';
+import { UserMenu, LoginButton, useAuth, AuthModal } from '@/components/auth';
 import { RecentProjects } from '@/components/projects/RecentProjects';
 import { RecentContent } from '@/components/content/RecentContent';
 
@@ -14,6 +14,7 @@ export default function HomeClient() {
   const [topic, setTopic] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   
@@ -26,6 +27,16 @@ export default function HomeClient() {
     e.preventDefault();
     if (!topic.trim()) return;
 
+    // Check if user is logged in
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
+
+    performSearch();
+  };
+
+  const performSearch = () => {
     setIsLoading(true);
     // Navigate to workspace with the search topic
     // Add a timestamp to force a fresh start
@@ -201,6 +212,13 @@ export default function HomeClient() {
           <p>Powered by YouTube Data API & Google Gemini AI</p>
         </footer>
       </div>
+
+      {/* Authentication Modal */}
+      <AuthModal 
+        isOpen={showAuthModal} 
+        onClose={() => setShowAuthModal(false)}
+        onAuthSuccess={performSearch}
+      />
     </div>
   );
 }
