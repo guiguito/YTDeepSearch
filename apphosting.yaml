@@ -10,7 +10,7 @@ runConfig:
   maxInstances: 10
   concurrency: 80
   cpu: 1
-  memoryMiB: 512
+  memoryMiB: 1024
 
 # Environment variables
 env:
@@ -38,6 +38,12 @@ env:
     availability:
       - BUILD
       - RUNTIME
+
+  # Increase Node heap during build to avoid OOM
+  - variable: NODE_OPTIONS
+    value: "--max-old-space-size=4096"
+    availability:
+      - BUILD
 
   # Firebase App Hosting auto-configuration
   - variable: NEXT_PUBLIC_FIREBASE_APP_HOSTING
