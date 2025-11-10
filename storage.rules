@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    
+    function isValidSize() {
+      // Max 10MB for images
+      return request.resource.size < 10 * 1024 * 1024;
+    }
+    
+    // User content illustrations
+    match /users/{userId}/content/{contentId}/illustrations/{illustrationId} {
+      // Users can read their own illustrations (and they will be public via download URLs)
+      allow read: if isOwner(userId);
+      
+      // Users can upload illustrations for their own content
+      allow create: if isOwner(userId) && isImage() && isValidSize();
+      
+      // Users can delete their own illustrations
+      allow delete: if isOwner(userId);
+    }
+    
+    // Deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

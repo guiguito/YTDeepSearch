@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { GeneratedContent } from '@/types';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { exportToMarkdown, exportToPDF, exportToDocx } from '@/lib/utils/exportUtils';
 import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+import Image from 'next/image';
 
 interface ContentCardProps {
   content: GeneratedContent;
@@ -33,6 +34,15 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   
   const contentType = CONTENT_TYPES.find(ct => ct.id === content.type);
   const contentPreview = content.content.slice(0, 200) + (content.content.length > 200 ? '...' : '');
+  const defaultIllustration = useMemo(() => {
+    if (!content.illustrations || content.illustrations.length === 0) return undefined;
+    if (content.defaultIllustrationId) {
+      return (
+        content.illustrations.find(ill => ill.id === content.defaultIllustrationId) || content.illustrations[0]
+      );
+    }
+    return content.illustrations[0];
+  }, [content.defaultIllustrationId, content.illustrations]);
 
   const handleCopy = async () => {
     try {
@@ -78,6 +88,20 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
 
   return (
     <Card className="p-6 hover:shadow-lg transition-shadow">
+      {/* Default Illustration */}
+      {defaultIllustration && (
+        <div className="relative w-full aspect-video mb-4 rounded-lg overflow-hidden border">
+          <Image
+            src={defaultIllustration.url}
+            alt="Default illustration"
+            fill
+            className="object-cover"
+            sizes="(min-width: 1024px) 320px, 100vw"
+            priority={false}
+          />
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-start gap-3 flex-1">

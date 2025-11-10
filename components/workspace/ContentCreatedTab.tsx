@@ -20,6 +20,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
 import { toast } from 'sonner';
+import Image from 'next/image';
+import { useAuth } from '@/lib/context/AuthContext';
 
 interface ContentCreatedTabProps {
   projectId: string;
@@ -27,6 +29,7 @@ interface ContentCreatedTabProps {
 
 export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const { contents, deleteContent, loading } = useGeneratedContent();
   
   // Search and filter state
@@ -253,16 +256,38 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
       )}
 
       {/* View Content Dialog */}
-      {viewingContent && (
+      {viewingContent && user && (
         <Dialog open={!!viewingContent} onOpenChange={() => setViewingContent(null)}>
           <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{viewingContent.title}</DialogTitle>
             </DialogHeader>
-            <div className="prose dark:prose-invert max-w-none">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {viewingContent.content}
-              </ReactMarkdown>
+            
+            <div className="space-y-6">
+              {/* Default Illustration */}
+              {viewingContent.defaultIllustrationId && viewingContent.illustrations && viewingContent.illustrations.length > 0 && user && (
+                (() => {
+                  const defaultIllustration = viewingContent.illustrations.find(ill => ill.id === viewingContent.defaultIllustrationId) || viewingContent.illustrations[0];
+                  return defaultIllustration ? (
+                    <div className="relative w-full aspect-video rounded-lg overflow-hidden border">
+                      <Image
+                        src={defaultIllustration.url}
+                        alt="Default illustration"
+                        fill
+                        className="object-cover"
+                        priority
+                      />
+                    </div>
+                  ) : null;
+                })()
+              )}
+
+              {/* Content */}
+              <div className="prose dark:prose-invert max-w-none">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {viewingContent.content}
+                </ReactMarkdown>
+              </div>
             </div>
           </DialogContent>
         </Dialog>

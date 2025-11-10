@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { ModelId } from '@/lib/context/AppContext';
-import { SelectedVideo, CreateGeneratedContentData, ContentVersion } from '@/types';
+import { SelectedVideo, CreateGeneratedContentData, ContentVersion, Illustration } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,7 +19,8 @@ import {
   FileText,
   RefreshCw,
   History,
-  RotateCcw
+  RotateCcw,
+  ImagePlus
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -29,6 +30,9 @@ import { useGeneratedContent } from '@/hooks/useGeneratedContent';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { ContentTypeDialog } from './ContentTypeDialog';
 import { toast } from 'sonner';
+import { IllustrationModal } from '@/components/content/IllustrationModal';
+import { IllustrationGallery } from '@/components/content/IllustrationGallery';
+import { useAuth } from '@/lib/context/AuthContext';
 
 interface GeneratedContent {
   contentTypeId: string;
@@ -40,6 +44,8 @@ interface GeneratedContent {
     createdAt: number;
   }>;
   currentVersion?: number;
+  illustrations?: Illustration[];
+  defaultIllustrationId?: string;
 }
 
 interface WriteTabProps {
@@ -91,6 +97,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // Content type dialog state
   const [selectedContentType, setSelectedContentType] = useState<ContentType | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
+  // Illustration modal state
+  const [showIllustrationModal, setShowIllustrationModal] = useState(false);
+  const { user } = useAuth();
   
   // Track if we've already loaded this content to prevent duplicate toast
   const loadedContentIdRef = useRef<string | null>(null);
@@ -155,6 +165,8 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               createdAt: content.createdAt,
             }],
             currentVersion: content.currentVersion || 1,
+            illustrations: content.illustrations || [],
+            defaultIllustrationId: content.defaultIllustrationId,
           };
           
           setGeneratedContents([localContent]);
@@ -218,6 +230,29 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
 
   const activeContent = generatedContents[activeContentIndex];
   const activeContentType = activeContent ? CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId) : null;
+
+  const refreshIllustrations = useCallback(async () => {
+    if (!loadedContentId) return;
+
+    try {
+      const latest = await getContent(loadedContentId);
+      if (!latest) return;
+
+      setGeneratedContents(prev => {
+        if (!prev[activeContentIndex]) return prev;
+        const updated = [...prev];
+        updated[activeContentIndex] = {
+          ...updated[activeContentIndex],
+          illustrations: latest.illustrations || [],
+          defaultIllustrationId: latest.defaultIllustrationId,
+        };
+        return updated;
+      });
+    } catch (error) {
+      console.error('Error refreshing illustrations:', error);
+      toast.error('Failed to refresh illustrations');
+    }
+  }, [activeContentIndex, getContent, loadedContentId]);
   
   // Debug content type resolution
   useEffect(() => {
@@ -520,7 +555,22 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
         payload.currentVersion = activeContent.currentVersion;
       }
 
-      await saveContent(payload);
+      const savedId = await saveContent(payload);
+      
+      // Store the content ID for illustration creation
+      if (savedId) {
+        setLoadedContentId(savedId);
+        setGeneratedContents(prev => {
+          if (!prev[activeContentIndex]) return prev;
+          const updated = [...prev];
+          updated[activeContentIndex] = {
+            ...prev[activeContentIndex],
+            illustrations: [],
+            defaultIllustrationId: undefined,
+          };
+          return updated;
+        });
+      }
       
       // Mark this content as saved
       setSavedContentIds(prev => new Set(prev).add(activeContentIndex));
@@ -599,6 +649,27 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               className="gap-2"
             >
               {isEditMode ? <><Eye className="w-4 h-4" /> Preview</> : <><Edit className="w-4 h-4" /> Edit</>}
+            </Button>
+            
+            {/* Create Illustration Button */}
+            <Button 
+              onClick={() => {
+                if (!savedContentIds.has(activeContentIndex) && !loadedContentId) {
+                  toast.warning('Please save the content first before creating illustrations');
+                  return;
+                }
+                if (!loadedContentId) {
+                  toast.error('Content ID not available. Please save and reload the content.');
+                  return;
+                }
+                setShowIllustrationModal(true);
+              }}
+              variant="outline" 
+              size="sm"
+              className="gap-2"
+            >
+              <ImagePlus className="w-4 h-4" />
+              Create Illustration
             </Button>
             
             {isEditMode && (
@@ -968,25 +1039,37 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               />
             </div>
           ) : (
-            <div className="markdown-content prose prose-slate max-w-none
-              prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-slate-100
-              prose-h1:text-3xl prose-h1:mb-4 prose-h1:mt-6
-              prose-h2:text-2xl prose-h2:mb-3 prose-h2:mt-5 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 dark:prose-h2:border-slate-700
-              prose-h3:text-xl prose-h3:mb-2 prose-h3:mt-4
-              prose-p:text-slate-700 dark:prose-p:text-slate-300 prose-p:leading-relaxed prose-p:my-3
-              prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
-              prose-strong:text-slate-900 dark:prose-strong:text-slate-100 prose-strong:font-semibold
-              prose-ul:my-4 prose-ul:list-disc prose-ul:pl-6
-              prose-ol:my-4 prose-ol:list-decimal prose-ol:pl-6
-              prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
-              prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
-              prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
-              prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
-              prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
-              prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
-              prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
-              prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeContent.content}</ReactMarkdown>
+            <div className="space-y-6">
+              {user && loadedContentId && (
+                <IllustrationGallery
+                  illustrations={activeContent.illustrations || []}
+                  defaultIllustrationId={activeContent.defaultIllustrationId}
+                  contentId={loadedContentId}
+                  userId={user.uid}
+                  onUpdate={refreshIllustrations}
+                />
+              )}
+
+              <div className="markdown-content prose prose-slate max-w-none
+                prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-slate-100
+                prose-h1:text-3xl prose-h1:mb-4 prose-h1:mt-6
+                prose-h2:text-2xl prose-h2:mb-3 prose-h2:mt-5 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 dark:prose-h2:border-slate-700
+                prose-h3:text-xl prose-h3:mb-2 prose-h3:mt-4
+                prose-p:text-slate-700 dark:prose-p:text-slate-300 prose-p:leading-relaxed prose-p:my-3
+                prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+                prose-strong:text-slate-900 dark:prose-strong:text-slate-100 prose-strong:font-semibold
+                prose-ul:my-4 prose-ul:list-disc prose-ul:pl-6
+                prose-ol:my-4 prose-ol:list-decimal prose-ol:pl-6
+                prose-li:my-1 prose-li:text-slate-700 dark:prose-li:text-slate-300
+                prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:my-4
+                prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:text-sm
+                prose-pre:bg-slate-100 dark:prose-pre:bg-slate-800 prose-pre:p-4 prose-pre:rounded-lg prose-pre:overflow-x-auto
+                prose-table:border-collapse prose-table:w-full prose-table:my-6 prose-table:border prose-table:border-slate-300 dark:prose-table:border-slate-600
+                prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
+                prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
+                prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeContent.content}</ReactMarkdown>
+              </div>
             </div>
           )}
         </Card>
@@ -1003,6 +1086,18 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           }
         }}
       />
+      
+      {/* Illustration Modal */}
+      {user && loadedContentId && activeContent && (
+        <IllustrationModal
+          isOpen={showIllustrationModal}
+          onClose={() => setShowIllustrationModal(false)}
+          contentId={loadedContentId}
+          userId={user.uid}
+          content={isEditMode ? editedContent : activeContent.content}
+          onChange={refreshIllustrations}
+        />
+      )}
     </div>
   );
 }

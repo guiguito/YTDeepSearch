@@ -1,9 +1,11 @@
 import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
+import { getStorage, Storage } from 'firebase-admin/storage';
 
 // Initialize Firebase Admin SDK for server-side operations
 let adminApp: App;
 let adminFirestore: Firestore;
+let adminStorage: Storage;
 
 export const getAdminApp = (): App => {
   if (!adminApp) {
@@ -17,11 +19,13 @@ export const getAdminApp = (): App => {
       if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
         adminApp = initializeApp({
           credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY)),
+          storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
         });
       } else {
         // Auto-configure for App Hosting or use default project
         adminApp = initializeApp({
           projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+          storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
         });
       }
     }
@@ -34,4 +38,11 @@ export const getAdminFirestore = (): Firestore => {
     adminFirestore = getFirestore(getAdminApp());
   }
   return adminFirestore;
+};
+
+export const getAdminStorage = (): Storage => {
+  if (!adminStorage) {
+    adminStorage = getStorage(getAdminApp());
+  }
+  return adminStorage;
 };

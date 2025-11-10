@@ -289,6 +289,15 @@ export interface ContentVersion {
   changeDescription?: string; // optional description of what changed
 }
 
+// Illustration Types
+export interface Illustration {
+  id: string;
+  url: string;
+  prompt: string;
+  createdAt: number;
+  storagePath: string;
+}
+
 // Generated Content Types
 export interface GeneratedContent {
   id: string;
@@ -305,6 +314,8 @@ export interface GeneratedContent {
   updatedAt: number;
   versions?: ContentVersion[]; // version history
   currentVersion?: number; // track current version number
+  illustrations?: Illustration[]; // array of illustrations
+  defaultIllustrationId?: string; // ID of default illustration
 }
 
 export interface CreateGeneratedContentData {
