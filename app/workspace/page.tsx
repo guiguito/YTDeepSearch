@@ -170,7 +170,6 @@ function WorkspaceContent() {
           <TabsContent value="write" className="flex-1 mt-0">
             {(selectedVideos.length > 0 || searchParams.get('editContentId')) ? (
               <WriteTab 
-                key={searchParams.get('editContentId') || 'write'}
                 selectedVideos={selectedVideos}
                 topic={topic}
                 modelId={localModel}

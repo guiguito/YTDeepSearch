@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { ModelId } from '@/lib/context/AppContext';
 import { SelectedVideo, CreateGeneratedContentData, ContentVersion } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -51,7 +51,10 @@ interface WriteTabProps {
 
 export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTabProps) {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const editContentId = searchParams.get('editContentId');
+  const activeTab = searchParams.get('tab');
   
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string>();
@@ -92,11 +95,26 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // Track if we've already loaded this content to prevent duplicate toast
   const loadedContentIdRef = useRef<string | null>(null);
   const hasShownToastRef = useRef<boolean>(false);
+
+  const removeEditContentIdFromUrl = useCallback(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (!params.has('editContentId')) {
+      return;
+    }
+
+    params.delete('editContentId');
+    if (!params.get('tab')) {
+      params.set('tab', 'write');
+    }
+
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
   
   // Load content for editing if editContentId is present
   useEffect(() => {
     const loadContentForEdit = async () => {
-      // Skip if already loaded this content
+      // Skip if no editContentId or already loaded this content
       if (!editContentId || editContentId === loadedContentIdRef.current) {
         return;
       }
@@ -144,15 +162,18 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           setEditedContent(content.content);
           setIsEditMode(true);
           setLoadedContentId(editContentId); // Track which content is loaded
-          
+
           // Mark as loaded
           loadedContentIdRef.current = editContentId;
-          
+
           // Only show toast once
           if (!hasShownToastRef.current) {
             toast.info('Content loaded for editing');
             hasShownToastRef.current = true;
           }
+
+          // Once loaded, remove editContentId from URL to avoid re-triggering edit mode
+          removeEditContentIdFromUrl();
         }
       } catch (error) {
         console.error('Error loading content for edit:', error);
@@ -161,8 +182,16 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     };
     
     loadContentForEdit();
-  }, [editContentId, getContent]);
-  
+  }, [editContentId, getContent, removeEditContentIdFromUrl]);
+
+  // If user navigates away from Write tab, exit edit mode for current content
+  useEffect(() => {
+    if (activeTab !== 'write' && isEditMode) {
+      setIsEditMode(false);
+      removeEditContentIdFromUrl();
+    }
+  }, [activeTab, isEditMode, removeEditContentIdFromUrl]);
+
   // Load suggested content types
   useEffect(() => {
     if (topic && selectedVideos.length > 0) {
@@ -186,19 +215,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       hasShownToastRef.current = false;
     };
   }, []);
-  
-  // Clear edit mode and loaded state when editContentId is removed from URL
-  useEffect(() => {
-    // If we had loaded content but now editContentId is gone, clear everything
-    if (!editContentId && loadedContentId) {
-      console.log('Clearing edit state - editContentId removed');
-      setIsEditMode(false);
-      setLoadedContentId(null);
-      setGeneratedContents([]);
-      setActiveContentIndex(0);
-      loadedContentIdRef.current = null;
-    }
-  }, [editContentId, loadedContentId]);
 
   const activeContent = generatedContents[activeContentIndex];
   const activeContentType = activeContent ? CONTENT_TYPES.find(ct => ct.id === activeContent.contentTypeId) : null;
@@ -419,6 +435,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
             content: editedContent,
           });
           toast.success('Changes saved to database');
+          removeEditContentIdFromUrl();
         } catch (error) {
           console.error('Error updating content in database:', error);
           toast.error('Failed to save changes');
@@ -932,7 +949,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-medium text-muted-foreground">Edit Mode</h3>
                 <div className="flex gap-2">
-                  <Button onClick={() => setIsEditMode(false)} variant="outline" size="sm">
+                  <Button onClick={() => {
+                    setIsEditMode(false);
+                    removeEditContentIdFromUrl();
+                  }} variant="outline" size="sm">
                     Cancel
                   </Button>
                   <Button onClick={saveEdits} size="sm">
