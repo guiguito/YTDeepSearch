@@ -605,7 +605,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               size="sm"
               className="gap-2"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" strokeWidth={1.5} />
               Generate Another Content
             </Button>
           </div>
@@ -633,11 +633,11 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               className="gap-2"
             >
               {savedContentIds.has(activeContentIndex) ? (
-                <><Check className="w-4 h-4" /> Saved</>
+                <><Check className="w-4 h-4" strokeWidth={1.5} /> Saved</>
               ) : isSaving ? (
-                <><FileText className="w-4 h-4 animate-pulse" /> Saving...</>
+                <><FileText className="w-4 h-4 animate-pulse" strokeWidth={1.5} /> Saving...</>
               ) : (
-                <><FileText className="w-4 h-4" /> Save</>
+                <><FileText className="w-4 h-4" strokeWidth={1.5} /> Save</>
               )}
             </Button>
             
@@ -648,7 +648,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               size="sm"
               className="gap-2"
             >
-              {isEditMode ? <><Eye className="w-4 h-4" /> Preview</> : <><Edit className="w-4 h-4" /> Edit</>}
+              {isEditMode ? <><Eye className="w-4 h-4" strokeWidth={1.5} /> Preview</> : <><Edit className="w-4 h-4" strokeWidth={1.5} /> Edit</>}
             </Button>
             
             {/* Create Illustration Button */}
@@ -668,13 +668,13 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               size="sm"
               className="gap-2"
             >
-              <ImagePlus className="w-4 h-4" />
+              <ImagePlus className="w-4 h-4" strokeWidth={1.5} />
               Create Illustration
             </Button>
             
             {isEditMode && (
               <Button onClick={saveEdits} size="sm" className="gap-2">
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4" strokeWidth={1.5} />
                 Save Changes
               </Button>
             )}
@@ -682,7 +682,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
             {/* Export Dropdown */}
             <div className="flex gap-1">
             <Button onClick={downloadMarkdown} variant="outline" size="sm" className="gap-2">
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4" strokeWidth={1.5} />
               MD
             </Button>
             <Button onClick={downloadPDF} variant="outline" size="sm">
@@ -700,14 +700,14 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
             size="sm"
             className="gap-2"
           >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? <Check className="w-4 h-4" strokeWidth={1.5} /> : <Copy className="w-4 h-4" strokeWidth={1.5} />}
             {copied ? 'Copied!' : 'Copy'}
           </Button>
           
           {/* Share Dropdown */}
           <div className="relative group">
             <Button variant="outline" size="sm" className="gap-2">
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-4 h-4" strokeWidth={1.5} />
               Share
             </Button>
             <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-md shadow-lg border hidden group-hover:block z-50">
@@ -738,8 +738,8 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       {/* Content Type Selector */}
       {generatedContents.length === 0 && !isGenerating && (
         <Card className="p-6">
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-yellow-500" />
+          <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-yellow-500" strokeWidth={1.5} />
             What would you like to create?
           </h2>
           

@@ -114,7 +114,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center space-y-4">
-          <FileText className="w-12 h-12 mx-auto text-muted-foreground animate-pulse" />
+          <FileText className="w-12 h-12 mx-auto text-muted-foreground animate-pulse" strokeWidth={1.5} />
           <p className="text-muted-foreground">Loading content...</p>
         </div>
       </div>
@@ -125,8 +125,8 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
     return (
       <Card className="p-12">
         <div className="text-center space-y-4">
-          <FileText className="w-16 h-16 mx-auto text-muted-foreground" />
-          <h3 className="text-xl font-semibold">No Content Created Yet</h3>
+          <FileText className="w-16 h-16 mx-auto text-muted-foreground" strokeWidth={1.5} />
+          <h3 className="text-xl font-semibold tracking-tight">No Content Created Yet</h3>
           <p className="text-muted-foreground max-w-md mx-auto">
             Generate content in the Write tab to see it here. All content created for this project will appear in this list.
           </p>
@@ -142,7 +142,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
         <div className="flex flex-col md:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -153,7 +153,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
 
           {/* Type Filter */}
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-muted-foreground" />
+            <Filter className="w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
             <select
               value={selectedType}
               onChange={e => setSelectedType(e.target.value)}
@@ -181,9 +181,9 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
               title="Toggle sort order"
             >
               {sortBy === 'newest' ? (
-                <SortDesc className="w-4 h-4" />
+                <SortDesc className="w-4 h-4" strokeWidth={1.5} />
               ) : (
-                <SortAsc className="w-4 h-4" />
+                <SortAsc className="w-4 h-4" strokeWidth={1.5} />
               )}
             </button>
             <select
@@ -249,7 +249,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
       ) : (
         <Card className="p-12">
           <div className="text-center space-y-4">
-            <FileText className="w-12 h-12 mx-auto text-muted-foreground" />
+            <FileText className="w-12 h-12 mx-auto text-muted-foreground" strokeWidth={1.5} />
             <p className="text-muted-foreground">No content matches your filters</p>
           </div>
         </Card>

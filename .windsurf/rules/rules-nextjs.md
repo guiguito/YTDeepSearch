@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+---
+
 # Next.js App Router Rules
 
 - **Server vs Client components**

@@ -124,7 +124,7 @@ export function IllustrationModal({
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-yellow-500" />
+            <Sparkles className="w-5 h-5 text-yellow-500" strokeWidth={1.5} />
             Create Illustration
           </DialogTitle>
         </DialogHeader>
@@ -133,7 +133,7 @@ export function IllustrationModal({
           {/* Loading State */}
           {isGenerating && (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <Loader2 className="w-12 h-12 animate-spin text-primary" />
+              <Loader2 className="w-12 h-12 animate-spin text-primary" strokeWidth={1.5} />
               <p className="text-muted-foreground">
                 {currentIllustration 
                   ? 'Generating new illustration...' 
@@ -178,7 +178,7 @@ export function IllustrationModal({
                   className="gap-2"
                   disabled={isGenerating || !editedPrompt.trim()}
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4" strokeWidth={1.5} />
                   Generate New Illustration
                 </Button>
                 <Button
@@ -187,7 +187,7 @@ export function IllustrationModal({
                   className="gap-2"
                   disabled={isGenerating}
                 >
-                  <Star className="w-4 h-4" />
+                  <Star className="w-4 h-4" strokeWidth={1.5} />
                   Save as Default Illustration
                 </Button>
               </div>

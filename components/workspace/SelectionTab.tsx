@@ -421,15 +421,15 @@ export function SelectionTab() {
       {/* Selected Videos Section */}
       <Card className="p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-yellow-500" />
+          <h2 className="text-lg font-semibold tracking-tight flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-yellow-500" strokeWidth={1.5} />
             Selected Videos ({selectedVideos.length})
             <button 
               title="Add video manually" 
               className="ml-2 text-sm p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
               onClick={() => setIsAddVideoDialogOpen(true)}
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </h2>
           {selectedVideos.length > 0 && (
@@ -439,7 +439,7 @@ export function SelectionTab() {
               onClick={() => selectedVideos.forEach(v => removeVideo(v.id))}
               className="gap-2 text-destructive"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4" strokeWidth={1.5} />
               Clear All
             </Button>
           )}
@@ -479,7 +479,7 @@ export function SelectionTab() {
       <Card className="p-4">
         <form onSubmit={handleSearch} className="flex gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" strokeWidth={1.5} />
             <Input
               ref={searchInputRef}
               value={searchQuery}

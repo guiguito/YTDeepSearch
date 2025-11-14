@@ -86,7 +86,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
   if (selectedVideos.length === 0) {
     return (
       <div className="text-center py-12 space-y-4">
-        <BarChart className="w-16 h-16 mx-auto text-muted-foreground" />
+        <BarChart className="w-16 h-16 mx-auto text-muted-foreground" strokeWidth={1.5} />
         <div>
           <h3 className="text-lg font-semibold mb-2">No Videos Selected</h3>
           <p className="text-muted-foreground text-sm">
@@ -105,7 +105,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-2">
-            <VideoIcon className="w-5 h-5 text-blue-500" />
+            <VideoIcon className="w-5 h-5 text-blue-500" strokeWidth={1.5} />
             <span className="text-sm text-muted-foreground">Total Videos</span>
           </div>
           <p className="text-3xl font-bold">{selectedVideos.length}</p>
@@ -113,7 +113,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
 
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-2">
-            <Eye className="w-5 h-5 text-green-500" />
+            <Eye className="w-5 h-5 text-green-500" strokeWidth={1.5} />
             <span className="text-sm text-muted-foreground">Total Views</span>
           </div>
           <p className="text-3xl font-bold">{insights.totalViews.toLocaleString()}</p>
@@ -122,7 +122,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
 
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-2">
-            <Clock className="w-5 h-5 text-purple-500" />
+            <Clock className="w-5 h-5 text-purple-500" strokeWidth={1.5} />
             <span className="text-sm text-muted-foreground">Total Duration</span>
           </div>
           <p className="text-3xl font-bold">{insights.totalDuration}</p>
@@ -131,7 +131,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
 
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-2">
-            <Users className="w-5 h-5 text-orange-500" />
+            <Users className="w-5 h-5 text-orange-500" strokeWidth={1.5} />
             <span className="text-sm text-muted-foreground">Unique Channels</span>
           </div>
           <p className="text-3xl font-bold">{insights.topChannels.length}</p>
@@ -141,14 +141,14 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
       {/* Top Channels */}
       <Card className="p-6">
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-blue-500" />
+          <TrendingUp className="w-5 h-5 text-blue-500" strokeWidth={1.5} />
           Top Channels
         </h3>
         <div className="space-y-3">
           {insights.topChannels.map(([channel, count]) => (
             <div key={channel} className="flex items-center justify-between">
               <div className="flex items-center gap-2 flex-1">
-                <Globe className="w-4 h-4 text-muted-foreground" />
+                <Globe className="w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
                 <span className="text-sm font-medium truncate">{channel}</span>
               </div>
               <Badge variant="secondary">{count} video{count !== 1 ? 's' : ''}</Badge>
@@ -162,7 +162,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
         {/* Most & Least Viewed */}
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Eye className="w-5 h-5 text-green-500" />
+            <Eye className="w-5 h-5 text-green-500" strokeWidth={1.5} />
             View Count Range
           </h3>
           <div className="space-y-4">
@@ -182,7 +182,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
         {/* Longest & Shortest */}
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Clock className="w-5 h-5 text-purple-500" />
+            <Clock className="w-5 h-5 text-purple-500" strokeWidth={1.5} />
             Duration Range
           </h3>
           <div className="space-y-4">
@@ -203,7 +203,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
       {/* Publication Timeline */}
       <Card className="p-6">
         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-orange-500" />
+          <Calendar className="w-5 h-5 text-orange-500" strokeWidth={1.5} />
           Publication Timeline
         </h3>
         <div className="space-y-3">

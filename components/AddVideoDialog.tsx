@@ -121,7 +121,7 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
             />
             {isLoading && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" strokeWidth={1.5} />
               </div>
             )}
           </div>
@@ -140,7 +140,7 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
           {error && (
             <Card className="p-4 bg-destructive/10 border-destructive/20">
               <div className="flex items-center gap-2 text-destructive text-sm">
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.5} />
                 {error}
               </div>
             </Card>
@@ -169,15 +169,15 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
 
                 <div className="flex items-center gap-4 text-xs text-muted-foreground">
                   <div className="flex items-center gap-1">
-                    <Eye className="w-3 h-3" />
+                    <Eye className="w-3 h-3" strokeWidth={1.5} />
                     <span>{formatViews(video.viewCount)}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
+                    <Clock className="w-3 h-3" strokeWidth={1.5} />
                     <span>{video.duration}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
+                    <Calendar className="w-3 h-3" strokeWidth={1.5} />
                     <span>{formatRelativeTime(video.publishedAt)}</span>
                   </div>
                 </div>
@@ -188,7 +188,7 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
                   className="w-full gap-2"
                   onClick={() => window.open(video.url, '_blank')}
                 >
-                  <ExternalLink className="w-4 h-4" />
+                  <ExternalLink className="w-4 h-4" strokeWidth={1.5} />
                   View on YouTube
                 </Button>
               </div>
@@ -205,7 +205,7 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
             disabled={!video}
             className="gap-2"
           >
-            <Check className="w-4 h-4" />
+            <Check className="w-4 h-4" strokeWidth={1.5} />
             Add to Selection
           </Button>
         </DialogFooter>

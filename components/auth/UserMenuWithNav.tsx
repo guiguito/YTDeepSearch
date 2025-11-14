@@ -50,7 +50,7 @@ export const UserMenuWithNav: React.FC = () => {
         <span className="hidden md:block text-sm font-medium">
           {user.displayName || user.email?.split('@')[0]}
         </span>
-        <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} strokeWidth={1.5} />
       </button>
 
       {isOpen && (
@@ -75,7 +75,7 @@ export const UserMenuWithNav: React.FC = () => {
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
               >
-                <LayoutDashboard className="w-4 h-4" />
+                <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} />
                 Workspace
               </Link>
               
@@ -84,7 +84,7 @@ export const UserMenuWithNav: React.FC = () => {
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
               >
-                <FolderOpen className="w-4 h-4" />
+                <FolderOpen className="w-4 h-4" strokeWidth={1.5} />
                 Projects
               </Link>
               
@@ -93,7 +93,7 @@ export const UserMenuWithNav: React.FC = () => {
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
               >
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4" strokeWidth={1.5} />
                 Content Created
               </Link>
               
@@ -106,7 +106,7 @@ export const UserMenuWithNav: React.FC = () => {
                 }}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-accent rounded-md transition-colors"
               >
-                <Settings className="w-4 h-4" />
+                <Settings className="w-4 h-4" strokeWidth={1.5} />
                 Preferences
               </button>
               
@@ -117,7 +117,7 @@ export const UserMenuWithNav: React.FC = () => {
                 disabled={loading}
                 className="flex items-center gap-3 w-full px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded-md disabled:opacity-50 transition-colors"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" strokeWidth={1.5} />
                 {loading ? 'Signing out...' : 'Sign out'}
               </button>
             </div>

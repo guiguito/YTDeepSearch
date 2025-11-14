@@ -64,7 +64,7 @@ export function ContentTypeDialog({
           {/* Option 1: Let AI Decide */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Wand2 className="w-4 h-4 text-primary" />
+              <Wand2 className="w-4 h-4 text-primary" strokeWidth={1.5} />
               <Label className="text-sm font-medium">Let AI decide the approach</Label>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -75,7 +75,7 @@ export function ContentTypeDialog({
               variant="outline"
               className="w-full"
             >
-              <Wand2 className="w-4 h-4 mr-2" />
+              <Wand2 className="w-4 h-4 mr-2" strokeWidth={1.5} />
               Generate Automatically
             </Button>
           </div>
@@ -92,7 +92,7 @@ export function ContentTypeDialog({
           {/* Option 2: Custom Instructions */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
+              <Sparkles className="w-4 h-4 text-primary" strokeWidth={1.5} />
               <Label htmlFor="instructions" className="text-sm font-medium">
                 Tell the AI what you want to write about
               </Label>
@@ -128,7 +128,7 @@ export function ContentTypeDialog({
             onClick={handleGenerate}
             disabled={useCustom && !customInstructions.trim()}
           >
-            <Sparkles className="w-4 h-4 mr-2" />
+            <Sparkles className="w-4 h-4 mr-2" strokeWidth={1.5} />
             Generate Content
           </Button>
         </DialogFooter>

@@ -26,11 +26,11 @@ export function ModelSelector({ selectedModel, onModelChange, label = "AI Model"
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
-          <Cpu className="w-4 h-4" />
+          <Cpu className="w-4 h-4" strokeWidth={1.5} />
           <span className="hidden sm:inline">{currentModel.icon}</span>
           <span className="hidden sm:inline">{currentModel.name}</span>
           <span className="sm:hidden">Model</span>
-          <ChevronDown className="w-4 h-4" />
+          <ChevronDown className="w-4 h-4" strokeWidth={1.5} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

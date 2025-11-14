@@ -30,9 +30,9 @@ export function ContextTracker({
 
   const getIcon = () => {
     switch (warningLevel) {
-      case 'danger': return <AlertTriangle className="w-4 h-4 text-red-500" />;
-      case 'warning': return <Zap className="w-4 h-4 text-yellow-500" />;
-      default: return <CheckCircle className="w-4 h-4 text-green-500" />;
+      case 'danger': return <AlertTriangle className="w-4 h-4 text-red-500" strokeWidth={1.5} />;
+      case 'warning': return <Zap className="w-4 h-4 text-yellow-500" strokeWidth={1.5} />;
+      default: return <CheckCircle className="w-4 h-4 text-green-500" strokeWidth={1.5} />;
     }
   };
 
@@ -84,7 +84,7 @@ export function ContextTracker({
 
         {warningLevel === 'danger' && (
           <div className="flex items-center gap-2 text-xs text-red-600 bg-red-50 dark:bg-red-950/20 p-2 rounded">
-            <AlertTriangle className="w-3 h-3" />
+            <AlertTriangle className="w-3 h-3" strokeWidth={1.5} />
             <span>Warning: Context window is above 80% capacity. Consider removing some videos.</span>
           </div>
         )}

@@ -88,7 +88,7 @@ function WorkspaceContent() {
             <div>
               {topic && (
                 <>
-                  <h2 className="text-lg font-semibold">{topic}</h2>
+                  <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">{topic}</h2>
                   <p className="text-sm text-muted-foreground">
                     {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
                   </p>
@@ -123,7 +123,7 @@ function WorkspaceContent() {
                 value={value} 
                 className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4" strokeWidth={1.5} />
                 <span className="hidden sm:inline">{label}</span>
               </TabsTrigger>
             ))}
@@ -216,10 +216,10 @@ function EmptyState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <Card className="p-12">
+    <Card className="p-12 text-center border-dashed border-muted-foreground/30 bg-muted/30">
       <div className="text-center space-y-4">
-        <Icon className="w-16 h-16 mx-auto text-muted-foreground" />
-        <h3 className="text-xl font-semibold">{title}</h3>
+        <Icon className="w-16 h-16 mx-auto text-muted-foreground" strokeWidth={1.5} />
+        <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
         <p className="text-muted-foreground max-w-md mx-auto">{description}</p>
         {action && (
           <button 
@@ -239,7 +239,7 @@ export default function WorkspacePage() {
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
         <div className="text-center space-y-4">
-          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" />
+          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" strokeWidth={1.5} />
           <p className="text-muted-foreground">Loading workspace...</p>
         </div>
       </div>

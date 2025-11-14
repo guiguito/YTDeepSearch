@@ -146,7 +146,7 @@ export function IllustrationGallery({
               />
               {defaultIllustrationId === illustration.id && (
                 <div className="absolute top-1 right-1 bg-primary rounded-full p-1">
-                  <Star className="w-3 h-3 text-primary-foreground fill-current" />
+                  <Star className="w-3 h-3 text-primary-foreground fill-current" strokeWidth={1.5} />
                 </div>
               )}
             </button>
@@ -192,7 +192,7 @@ export function IllustrationGallery({
                   className="gap-2"
                   disabled={isSettingDefault || defaultIllustrationId === viewingIllustration.id}
                 >
-                  <Star className="w-4 h-4" />
+                  <Star className="w-4 h-4" strokeWidth={1.5} />
                   {defaultIllustrationId === viewingIllustration.id ? 'Default Illustration' : (isSettingDefault ? 'Setting...' : 'Set as Default')}
                 </Button>
                 <Button
@@ -200,7 +200,7 @@ export function IllustrationGallery({
                   variant="outline"
                   className="gap-2"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-4 h-4" strokeWidth={1.5} />
                   Download
                 </Button>
                 <Button
@@ -209,7 +209,7 @@ export function IllustrationGallery({
                   className="gap-2"
                   disabled={isDeleting}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                   {isDeleting ? 'Deleting...' : 'Delete'}
                 </Button>
               </div>

@@ -146,8 +146,8 @@ function ArchivePageContent() {
           
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <FileText className="w-6 h-6" />
+              <h1 className="text-4xl font-extrabold tracking-tight flex items-center gap-2">
+                <FileText className="w-6 h-6" strokeWidth={1.5} />
                 {projectId ? 'Project Content' : 'Content Created'}
               </h1>
               <p className="text-sm text-muted-foreground">
@@ -160,7 +160,7 @@ function ArchivePageContent() {
             </div>
             
             <Button onClick={() => router.push('/workspace?tab=write')} className="gap-2">
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" strokeWidth={1.5} />
               Generate New
             </Button>
           </div>
@@ -173,7 +173,7 @@ function ArchivePageContent() {
           <div className="flex flex-col md:flex-row gap-4">
             {/* Search */}
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
               <Input
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
@@ -184,7 +184,7 @@ function ArchivePageContent() {
 
             {/* Type Filter */}
             <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-muted-foreground" />
+              <Filter className="w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
               <select
                 value={selectedType}
                 onChange={e => setSelectedType(e.target.value)}
@@ -212,9 +212,9 @@ function ArchivePageContent() {
                 title="Toggle sort order"
               >
                 {sortBy === 'newest' ? (
-                  <SortDesc className="w-4 h-4" />
+                  <SortDesc className="w-4 h-4" strokeWidth={1.5} />
                 ) : (
-                  <SortAsc className="w-4 h-4" />
+                  <SortAsc className="w-4 h-4" strokeWidth={1.5} />
                 )}
               </button>
               <select
@@ -273,15 +273,15 @@ function ArchivePageContent() {
         {/* Content Grid */}
         {loading ? (
           <div className="text-center py-12">
-            <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse mb-4" />
+            <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse mb-4" strokeWidth={1.5} />
             <p className="text-muted-foreground">Loading your archive...</p>
           </div>
         ) : filteredAndSortedContent.length === 0 ? (
           <Card className="p-12 text-center">
             {contents.length === 0 ? (
               <>
-                <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-2xl font-bold mb-2">Your Archive is Empty</h2>
+                <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" strokeWidth={1.5} />
+                <h2 className="text-2xl font-semibold tracking-tight mb-2">Your Archive is Empty</h2>
                 <p className="text-muted-foreground mb-6">
                   Start generating content and save it here for later access
                 </p>
@@ -292,8 +292,8 @@ function ArchivePageContent() {
               </>
             ) : (
               <>
-                <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-xl font-bold mb-2">No Results Found</h2>
+                <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" strokeWidth={1.5} />
+                <h2 className="text-xl font-semibold tracking-tight mb-2">No Results Found</h2>
                 <p className="text-muted-foreground mb-4">
                   Try adjusting your search or filters
                 </p>
@@ -351,7 +351,7 @@ function ArchivePageContent() {
                     <Badge variant="secondary">{viewingContent.topic}</Badge>
                   )}
                   <span className="flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
+                    <Calendar className="w-3 h-3" strokeWidth={1.5} />
                     {new Date(viewingContent.createdAt).toLocaleDateString()}
                   </span>
                 </div>
@@ -376,7 +376,7 @@ export default function ArchivePage() {
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
         <div className="text-center space-y-4">
-          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" />
+          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" strokeWidth={1.5} />
           <p className="text-muted-foreground">Loading archive...</p>
         </div>
       </div>

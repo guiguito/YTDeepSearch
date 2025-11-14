@@ -121,8 +121,8 @@ export default function ProjectsPage() {
           
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <FolderOpen className="w-6 h-6" />
+              <h1 className="text-4xl font-extrabold tracking-tight flex items-center gap-2">
+                <FolderOpen className="w-6 h-6" strokeWidth={1.5} />
                 All Projects
               </h1>
               <p className="text-sm text-muted-foreground">
@@ -132,7 +132,7 @@ export default function ProjectsPage() {
             </div>
 
             <Button onClick={() => router.push('/')} className="gap-2">
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={1.5} />
               New Project
             </Button>
           </div>
@@ -145,7 +145,7 @@ export default function ProjectsPage() {
           <div className="flex flex-col md:flex-row gap-4">
             {/* Search */}
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
               <Input
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
@@ -162,9 +162,9 @@ export default function ProjectsPage() {
                 title="Toggle sort order"
               >
                 {sortBy === 'recent' ? (
-                  <SortDesc className="w-4 h-4" />
+                  <SortDesc className="w-4 h-4" strokeWidth={1.5} />
                 ) : (
-                  <SortAsc className="w-4 h-4" />
+                  <SortAsc className="w-4 h-4" strokeWidth={1.5} />
                 )}
               </button>
               <select
@@ -199,27 +199,27 @@ export default function ProjectsPage() {
         {/* Projects Grid */}
         {loading ? (
           <div className="text-center py-12">
-            <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse mb-4" />
+            <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse mb-4" strokeWidth={1.5} />
             <p className="text-muted-foreground">Loading your projects...</p>
           </div>
         ) : filteredAndSortedProjects.length === 0 ? (
           <Card className="p-12 text-center">
             {projects.length === 0 ? (
               <>
-                <FolderOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-2xl font-bold mb-2">No Projects Yet</h2>
+                <FolderOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" strokeWidth={1.5} />
+                <h2 className="text-2xl font-semibold tracking-tight mb-2">No Projects Yet</h2>
                 <p className="text-muted-foreground mb-6">
                   Start by searching for videos and saving your first project
                 </p>
                 <Button onClick={() => router.push('/')} className="gap-2">
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4" strokeWidth={1.5} />
                   Create Your First Project
                 </Button>
               </>
             ) : (
               <>
-                <Search className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <h2 className="text-xl font-bold mb-2">No Results Found</h2>
+                <Search className="w-16 h-16 mx-auto text-muted-foreground mb-4" strokeWidth={1.5} />
+                <h2 className="text-xl font-semibold tracking-tight mb-2">No Results Found</h2>
                 <p className="text-muted-foreground mb-4">
                   Try adjusting your search query
                 </p>
@@ -239,7 +239,7 @@ export default function ProjectsPage() {
               {filteredAndSortedProjects.map(project => (
                 <Card
                   key={project.id}
-                  className="overflow-hidden hover:shadow-lg transition-shadow group"
+                  className="group overflow-hidden transition-all hover:-translate-y-1 hover:shadow-lg p-0 gap-0"
                 >
                   {/* Thumbnail */}
                   {project.thumbnail && (
@@ -280,15 +280,15 @@ export default function ProjectsPage() {
                     {/* Stats */}
                     <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-3">
                       <span className="flex items-center gap-1">
-                        <Video className="w-3 h-3" />
+                        <Video className="w-3 h-3" strokeWidth={1.5} />
                         {project.videoCount} video{project.videoCount !== 1 ? 's' : ''}
                       </span>
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
+                        <Clock className="w-3 h-3" strokeWidth={1.5} />
                         {formatDuration(project.totalDuration)}
                       </span>
                       <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
+                        <Calendar className="w-3 h-3" strokeWidth={1.5} />
                         {formatDate(project.createdAt)}
                       </span>
                     </div>
@@ -321,7 +321,7 @@ export default function ProjectsPage() {
                         size="sm"
                         className="gap-2 text-destructive hover:text-destructive"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                       </Button>
                     </div>
                   </div>

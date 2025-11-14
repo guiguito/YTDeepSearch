@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+---
+
 # UI, Styling, and shadcn/ui Rules
 
 - **Design system**

@@ -65,8 +65,8 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
 
   if (recentProjects.length === 0) {
     return (
-      <Card className="p-6 text-center">
-        <FolderOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
+      <Card className="p-6 text-center border-dashed border-muted-foreground/30 bg-muted/40">
+        <FolderOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" strokeWidth={1.5} />
         <p className="text-sm text-muted-foreground">No recent projects</p>
         <p className="text-xs text-muted-foreground mt-1">
           Your saved projects will appear here
@@ -82,7 +82,7 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
       {displayedProjects.map((project) => (
         <Card
           key={project.id}
-          className="p-4 cursor-pointer hover:border-primary transition-colors"
+          className="group p-4 cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-primary/60"
           onClick={() => handleProjectClick(project.id, project.topic)}
         >
           <div className="flex items-start gap-3">
@@ -106,11 +106,11 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
               )}
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Video className="w-3 h-3" />
+                  <Video className="w-3 h-3" strokeWidth={1.5} />
                   {project.videoCount} video{project.videoCount !== 1 && 's'}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
+                  <Clock className="w-3 h-3" strokeWidth={1.5} />
                   {formatDuration(project.totalDuration)}
                 </span>
                 <span>

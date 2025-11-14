@@ -124,7 +124,7 @@ export function PreferencesModal({ open, onOpenChange }: PreferencesModalProps) 
           >
             {saving ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.5} />
                 Saving...
               </>
             ) : saveSuccess ? (
