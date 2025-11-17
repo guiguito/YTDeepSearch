@@ -27,7 +27,8 @@ function WorkspaceContent() {
     currentProjectId,
     currentProjectName,
     selectedModel: globalModel, 
-    setSelectedModel 
+    setSelectedModel,
+    isSearching,
   } = useApp();
   
   const [localModel, setLocalModel] = useState<ModelId>(globalModel);
@@ -58,12 +59,16 @@ function WorkspaceContent() {
     window.history.pushState({}, '', url.toString());
   };
 
+  // Only lock other tabs while an initial search is running and there is
+  // no selection yet. Once any videos are selected, tabs stay enabled.
+  const lockTabs = isSearching && selectedVideos.length === 0;
+
   const tabConfig = [
-    { value: 'selection', label: 'Selection', icon: Search },
-    { value: 'insights', label: 'Insights', icon: BarChart },
-    { value: 'chat', label: 'Chat', icon: MessageSquare },
-    { value: 'write', label: 'Write', icon: PenLine },
-    { value: 'content', label: 'Content Created', icon: FileText },
+    { value: 'selection', label: 'Selection', icon: Search, disabled: false },
+    { value: 'insights', label: 'Insights', icon: BarChart, disabled: lockTabs },
+    { value: 'chat', label: 'Chat', icon: MessageSquare, disabled: lockTabs },
+    { value: 'write', label: 'Write', icon: PenLine, disabled: lockTabs },
+    { value: 'content', label: 'Content Created', icon: FileText, disabled: lockTabs },
   ] as const;
 
   return (
@@ -114,14 +119,28 @@ function WorkspaceContent() {
 
       {/* Main Content with Tabs */}
       <div className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
+        {/* Search In Progress Notice */}
+        {isSearching && (
+          <Card className="mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border-blue-200">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600 animate-pulse" />
+              <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                Search in progress... Other tabs will be available once the search completes.
+              </span>
+            </div>
+          </Card>
+        )}
+        
         <Tabs value={activeTab} onValueChange={handleTabChange} className="h-full flex flex-col">
           {/* Tab Navigation */}
           <TabsList className="grid w-full grid-cols-5 mb-6 h-auto">
-            {tabConfig.map(({ value, label, icon: Icon }) => (
+            {tabConfig.map(({ value, label, icon: Icon, disabled }) => (
               <TabsTrigger 
                 key={value} 
-                value={value} 
-                className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                value={value}
+                disabled={disabled}
+                className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                title={disabled ? 'Available after search completes' : ''}
               >
                 <Icon className="w-4 h-4" strokeWidth={1.5} />
                 <span className="hidden sm:inline">{label}</span>
@@ -168,7 +187,7 @@ function WorkspaceContent() {
           </TabsContent>
 
           <TabsContent value="write" className="flex-1 mt-0">
-            {(selectedVideos.length > 0 || searchParams.get('editContentId')) ? (
+            {selectedVideos.length > 0 || searchParams.get('editContentId') ? (
               <WriteTab 
                 selectedVideos={selectedVideos}
                 topic={topic}

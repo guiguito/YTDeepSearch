@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode } from 'react';
-import { SelectedVideo, YouTubeVideo, VideoTranscript } from '@/types';
+import { SelectedVideo, YouTubeVideo, VideoTranscript, SearchResultGroup, SearchRecommendation } from '@/types';
 import { estimateTokenCount } from '@/lib/utils/tokenUtils';
 
 // Available models
@@ -47,6 +47,18 @@ interface AppContextType {
   setCurrentProjectId: (id: string | null) => void;
   currentProjectName: string;
   setCurrentProjectName: (name: string) => void;
+  // Search state (shared across all tabs)
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  searchResultGroups: SearchResultGroup[];
+  setSearchResultGroups: (groups: SearchResultGroup[] | ((prev: SearchResultGroup[]) => SearchResultGroup[])) => void;
+  recommendations: SearchRecommendation[];
+  setRecommendations: (recs: SearchRecommendation[]) => void;
+  isGeneratingQueries: boolean;
+  setIsGeneratingQueries: (loading: boolean) => void;
+  isSmartSelecting: boolean;
+  setIsSmartSelecting: (loading: boolean) => void;
+  isSearching: boolean; // Computed: true if any search is ongoing
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -60,6 +72,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(false);
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [currentProjectName, setCurrentProjectName] = useState<string>('');
+  
+  // Search state
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchResultGroups, setSearchResultGroups] = useState<SearchResultGroup[]>([]);
+  const [recommendations, setRecommendations] = useState<SearchRecommendation[]>([]);
+  const [isGeneratingQueries, setIsGeneratingQueries] = useState(false);
+  const [isSmartSelecting, setIsSmartSelecting] = useState(false);
 
   const addVideo = (video: YouTubeVideo, isAiSelected = false, reason?: string, relevanceScore?: number, qualityScore?: number) => {
     setSelectedVideos((prev) => {
@@ -96,6 +115,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTranscriptErrors(new Set());
     setCurrentProjectId(null);
     setCurrentProjectName('');
+    setSearchQuery('');
+    setSearchResultGroups([]);
+    setRecommendations([]);
+    setIsGeneratingQueries(false);
+    setIsSmartSelecting(false);
   };
 
   // Calculate total tokens from all transcripts
@@ -166,6 +190,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const hasTranscript = (videoId: string) => {
     return !!transcripts[videoId] && !transcriptErrors.has(videoId);
   };
+  
+  // Computed: check if any search is ongoing
+  const isSearching = isGeneratingQueries || isSmartSelecting || searchResultGroups.some(g => g.isLoading);
 
   return (
     <AppContext.Provider
@@ -191,6 +218,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setCurrentProjectId,
         currentProjectName,
         setCurrentProjectName,
+        searchQuery,
+        setSearchQuery,
+        searchResultGroups,
+        setSearchResultGroups,
+        recommendations,
+        setRecommendations,
+        isGeneratingQueries,
+        setIsGeneratingQueries,
+        isSmartSelecting,
+        setIsSmartSelecting,
+        isSearching,
       }}
     >
       {children}

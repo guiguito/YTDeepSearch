@@ -7,7 +7,7 @@ import { useProjects } from '@/hooks/useProjects';
 import { useSearchHistory } from '@/hooks/useSearchHistory';
 import { useAuth } from '@/lib/context/AuthContext';
 import { toast } from 'sonner';
-import { YouTubeVideo, SearchRecommendation, SearchResultGroup } from '@/types';
+import { YouTubeVideo, SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
 import SearchResultCard from '@/components/SearchResultCard';
 import { AddVideoDialog } from '@/components/AddVideoDialog';
@@ -23,7 +23,6 @@ import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
 export function SelectionTab() {
   const searchParams = useSearchParams();
   const topicParam = searchParams.get('topic') || '';
-  const timestampParam = searchParams.get('t') || '';
   const projectIdParam = searchParams.get('projectId') || '';
   const { getProject, updateProject, createProject } = useProjects();
   const { addSearch } = useSearchHistory();
@@ -35,7 +34,6 @@ export function SelectionTab() {
     removeVideo, 
     topic, 
     setTopic, 
-    clearAll,
     totalTokens,
     isLoadingTranscripts,
     fetchAllTranscripts,
@@ -43,96 +41,97 @@ export function SelectionTab() {
     currentProjectId,
     setCurrentProjectId,
     setCurrentProjectName,
+    // Global search state
+    searchQuery,
+    setSearchQuery,
+    searchResultGroups,
+    setSearchResultGroups,
+    recommendations,
+    setRecommendations,
+    isGeneratingQueries,
+    setIsGeneratingQueries,
+    isSmartSelecting,
+    setIsSmartSelecting,
   } = useApp();
-  
-  const [searchQuery, setSearchQuery] = useState(topicParam || topic);
-  const [searchResultGroups, setSearchResultGroups] = useState<SearchResultGroup[]>([]);
-  const [recommendations, setRecommendations] = useState<SearchRecommendation[]>([]);
-  const [isGeneratingQueries, setIsGeneratingQueries] = useState(false);
-  const [isSmartSelecting, setIsSmartSelecting] = useState(false);
   const [globalError, setGlobalError] = useState<string>();
   const [isAddVideoDialogOpen, setIsAddVideoDialogOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const initializedRef = useRef(false);
-  const lastTimestampRef = useRef<string>('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isCreatingProjectRef = useRef(false);
 
   // Load project from URL if projectId is provided
   useEffect(() => {
     const loadProjectData = async () => {
-      if (projectIdParam && !initializedRef.current) {
-        initializedRef.current = true;
-        clearAll();
-        
-        try {
-          const project = await getProject(projectIdParam);
-          if (project) {
-            setCurrentProjectId(project.id);
-            setCurrentProjectName(project.name);
-            setTopic(project.topic);
-            setSearchQuery(project.topic);
-            
-            const videoDetailsResponse = await fetch('/api/videos/details', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ videoIds: project.videoIds }),
+      if (!projectIdParam) return;
+
+      // If this project is already loaded with a selection, don't reload on tab switch
+      if (currentProjectId === projectIdParam && selectedVideos.length > 0) {
+        return;
+      }
+
+      try {
+        const project = await getProject(projectIdParam);
+        if (project) {
+          setCurrentProjectId(project.id);
+          setCurrentProjectName(project.name);
+          setTopic(project.topic);
+          setSearchQuery(project.topic);
+          
+          const videoDetailsResponse = await fetch('/api/videos/details', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ videoIds: project.videoIds }),
+          });
+          
+          const videoDetailsData = await videoDetailsResponse.json();
+          if (videoDetailsData.success && videoDetailsData.data) {
+            videoDetailsData.data.forEach((video: YouTubeVideo) => {
+              addVideo(video, false);
             });
-            
-            const videoDetailsData = await videoDetailsResponse.json();
-            if (videoDetailsData.success && videoDetailsData.data) {
-              videoDetailsData.data.forEach((video: YouTubeVideo) => {
-                addVideo(video, false);
-              });
-            }
-            
-            loadRecommendations(project.topic);
-          } else {
-            setGlobalError('Project not found');
           }
-        } catch (err) {
-          console.error('Error loading project:', err);
-          setGlobalError('Failed to load project');
+          
+          loadRecommendations(project.topic);
+        } else {
+          setGlobalError('Project not found');
         }
+      } catch (err) {
+        console.error('Error loading project:', err);
+        setGlobalError('Failed to load project');
       }
     };
     
     loadProjectData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectIdParam]);
+  }, [projectIdParam, currentProjectId, selectedVideos.length]);
 
-  // Handle initialization from URL parameters
+  // Sync searchQuery with topic param on initial load
   useEffect(() => {
-    if (topicParam && timestampParam && timestampParam !== lastTimestampRef.current) {
-      lastTimestampRef.current = timestampParam;
-      initializedRef.current = true;
-      
-      clearAll();
-      setSearchResultGroups([]);
-      setRecommendations([]);
-      setGlobalError(undefined);
-      setCurrentProjectId(null);
-      setCurrentProjectName('');
-      isCreatingProjectRef.current = false;
-      
-      setTimeout(() => {
-        setTopic(topicParam);
-        setSearchQuery(topicParam);
-        executeMultiSearch(topicParam, true);
-        loadRecommendations(topicParam);
-      }, 0);
-    } else if (topicParam && !initializedRef.current && searchResultGroups.length === 0 && !projectIdParam) {
-      initializedRef.current = true;
-      clearAll();
-      setTimeout(() => {
-        setTopic(topicParam);
-        setSearchQuery(topicParam);
-        executeMultiSearch(topicParam, true);
-        loadRecommendations(topicParam);
-      }, 0);
+    if (topicParam && !searchQuery) {
+      setSearchQuery(topicParam);
     }
+  }, [topicParam, searchQuery, setSearchQuery]);
+
+  // Initial search when landing from Home with a topic (no project)
+  useEffect(() => {
+    // Need a topic and no project
+    if (!topicParam || projectIdParam) {
+      return;
+    }
+
+    // If we already have a selection or search results, don't auto-search again
+    if (selectedVideos.length > 0 || searchResultGroups.length > 0) {
+      return;
+    }
+
+    setGlobalError(undefined);
+    isCreatingProjectRef.current = false;
+
+    setTopic(topicParam);
+    setSearchQuery(topicParam);
+    executeMultiSearch(topicParam, true);
+    loadRecommendations(topicParam);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topicParam, timestampParam]);
+  }, [topicParam, projectIdParam, selectedVideos.length, searchResultGroups.length]);
 
   // Automatically fetch transcripts when selected videos change (debounced)
   useEffect(() => {

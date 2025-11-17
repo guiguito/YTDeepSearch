@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Sparkles, Video, FolderOpen, FileText } from 'lucide-react';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
+import { useApp } from '@/lib/context/AppContext';
 import { UserMenu, LoginButton, useAuth, AuthModal } from '@/components/auth';
 import { RecentProjects } from '@/components/projects/RecentProjects';
 import { RecentContent } from '@/components/content/RecentContent';
@@ -18,6 +19,7 @@ export default function HomeClient() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
+  const { clearAll } = useApp();
   
   // Clear any existing topic state when component mounts
   useEffect(() => {
@@ -39,8 +41,10 @@ export default function HomeClient() {
 
   const performSearch = () => {
     setIsLoading(true);
+    // Start a fresh workspace for this topic
+    clearAll();
     // Navigate to workspace with the search topic
-    // Add a timestamp to force a fresh start
+    // Add a timestamp to preserve deep links but not used for clearing anymore
     router.push(`/workspace?topic=${encodeURIComponent(topic.trim())}&t=${Date.now()}&tab=selection`);
   };
 
