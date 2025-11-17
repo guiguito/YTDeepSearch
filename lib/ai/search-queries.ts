@@ -25,8 +25,8 @@ Task: Generate 2-3 diverse search queries that help the user learn about this to
 
 Rules:
 1. **Query Diversity**: Generate queries that cover DIFFERENT ASPECTS, not a linear beginner→advanced progression
-2. **Breadth over Specificity**: Keep queries broad enough to find multiple good videos (avoid "full course 2024" type queries)
-3. **Direct Intent**: If the input is already a specific search (e.g., "React hooks tutorial"), include it as-is FIRST, then add 1-2 related queries
+2. **Smart Specificity**: Keep queries specific enough to surface focused, high-quality videos, but avoid ultra-narrow phrases that are likely to return only a handful of results (for example overly long "full course 2024" style queries).
+3. **Direct Intent**: If the input is already a specific search (e.g., "React hooks tutorial"), include it as-is FIRST, then add 1-2 related queries.
 4. **Practical Focus**: Prefer queries that find hands-on, practical content over pure theory
 5. **Avoid Redundancy**: Each query should explore a distinctly different angle
 6. **MAXIMUM 3 queries total** - quality over quantity
@@ -36,6 +36,14 @@ Query Types:
 - **foundational**: Core concepts and fundamentals
 - **practical**: Hands-on examples, projects, real-world usage
 - **advanced**: Deep dives, edge cases, optimization
+
+Directness & type rules:
+- Set "isDirect" to true if the user input already looks like a concrete YouTube search query (for example it includes a clear topic and/or words like "tutorial", "course", "guide", "examples", or "how to"). Otherwise set "isDirect" to false.
+- When "isDirect" is true:
+  - Include exactly one query with "type": "direct" that closely matches the user input.
+  - Put that direct query as the FIRST element in the "queries" array.
+- When "isDirect" is false, do not use the "direct" type for any query.
+- Never output more than one query with "type": "direct".
 
 Return ONLY valid JSON (no markdown, no explanation):
 
