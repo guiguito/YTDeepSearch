@@ -1,5 +1,5 @@
 import { genkit } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
+import { googleAI } from '@genkit-ai/google-genai';
 import { ModelId } from '@/lib/context/AppContext';
 
 // Initialize Genkit with Google AI plugin
@@ -11,23 +11,26 @@ export const ai = genkit({
   ],
 });
 
+// Gemini 3 model identifiers. The Genkit google-genai plugin accepts the
+// 'googleai/<model>' string form, which it maps to 'models/<model>' for the API.
+const GEMINI_3_FLASH = 'googleai/gemini-3-flash-preview';
+const GEMINI_3_1_PRO = 'googleai/gemini-3.1-pro-preview';
+
 // Get the configured model based on model ID or environment variable
-// Using the correct Google AI API model identifiers with googleai/ prefix
 export function getModel(modelId?: ModelId, forceFlash: boolean = false) {
   // Force Flash for specific use cases (query generation, smart selection, recommendations, icebreakers)
   if (forceFlash) {
-    return 'googleai/gemini-flash-latest';
+    return GEMINI_3_FLASH;
   }
-  
-  const modelName = modelId || (process.env.GEMINI_MODEL as ModelId) || 'gemini-2.5-flash';
-  
-  // Return the Genkit model reference string
-  // Genkit uses 'googleai/' prefix, which it converts to 'models/' for the API
+
+  const modelName = modelId || (process.env.GEMINI_MODEL as ModelId) || 'gemini-3-flash-preview';
+
+  // Route Pro requests to Gemini 3.1 Pro, everything else to Gemini 3 Flash.
   if (modelName.includes('pro')) {
-    return 'googleai/gemini-2.5-pro'; // Gemini 2.5 Pro
+    return GEMINI_3_1_PRO;
   }
-  
-  return 'googleai/gemini-flash-latest'; // Gemini Flash Latest (points to 2.5)
+
+  return GEMINI_3_FLASH;
 }
 
 // Legacy function for backward compatibility

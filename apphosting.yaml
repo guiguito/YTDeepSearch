@@ -28,7 +28,7 @@ env:
 
   # Gemini Model Selection
   - variable: GEMINI_MODEL
-    value: gemini-2.0-flash
+    value: gemini-3-flash-preview
     availability:
       - RUNTIME
 

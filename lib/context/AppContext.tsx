@@ -6,15 +6,15 @@ import { estimateTokenCount } from '@/lib/utils/tokenUtils';
 
 // Available models
 export const AVAILABLE_MODELS = {
-  'gemini-2.5-flash': {
-    id: 'gemini-2.5-flash',
-    name: 'Gemini 2.5 Flash',
+  'gemini-3-flash-preview': {
+    id: 'gemini-3-flash-preview',
+    name: 'Gemini 3 Flash',
     description: 'Fast and efficient model',
     icon: '⚡',
   },
-  'gemini-2.5-pro': {
-    id: 'gemini-2.5-pro',
-    name: 'Gemini 2.5 Pro',
+  'gemini-3.1-pro-preview': {
+    id: 'gemini-3.1-pro-preview',
+    name: 'Gemini 3.1 Pro',
     description: 'More capable model with advanced reasoning',
     icon: '🧠',
   },
@@ -54,7 +54,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedVideos, setSelectedVideos] = useState<SelectedVideo[]>([]);
   const [topic, setTopic] = useState('');
-  const [selectedModel, setSelectedModel] = useState<ModelId>('gemini-2.5-flash');
+  const [selectedModel, setSelectedModel] = useState<ModelId>('gemini-3-flash-preview');
   const [transcripts, setTranscripts] = useState<Record<string, VideoTranscript>>({});
   const [transcriptErrors, setTranscriptErrors] = useState<Set<string>>(new Set());
   const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(false);

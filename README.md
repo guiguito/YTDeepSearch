@@ -29,9 +29,9 @@ An intelligent YouTube video learning application that helps users curate, analy
 - Security rules configured
 - User data persistence (selections, documents, chats)
 
-See **[FIREBASE_QUICKSTART.md](./FIREBASE_QUICKSTART.md)** for Firebase setup (15 min).
+See **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for Firebase setup (15 min).
 
-See **[FIREBASE_MIGRATION.md](./FIREBASE_MIGRATION.md)** for complete migration guide.
+See **[FIREBASE_MIGRATION.md](./docs/FIREBASE_MIGRATION.md)** for complete migration guide.
 
 See **[prds.md](./prds.md)** for full product requirements.
 
@@ -62,7 +62,7 @@ Visit [http://localhost:3000](http://localhost:3000)
 ## 🔑 Setup
 
 ### 1. Firebase Setup
-Follow **[FIREBASE_QUICKSTART.md](./FIREBASE_QUICKSTART.md)** for:
+Follow **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for:
 - Firebase project creation
 - Authentication setup
 - Firestore configuration
@@ -112,8 +112,8 @@ Follow **[FIREBASE_QUICKSTART.md](./FIREBASE_QUICKSTART.md)** for:
 
 ## 📚 Documentation
 
-- **[FIREBASE_QUICKSTART.md](./FIREBASE_QUICKSTART.md)** - Quick 15-min Firebase setup
-- **[FIREBASE_MIGRATION.md](./FIREBASE_MIGRATION.md)** - Complete migration guide
+- **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** - Quick 15-min Firebase setup
+- **[FIREBASE_MIGRATION.md](./docs/FIREBASE_MIGRATION.md)** - Complete migration guide
 - **[prds.md](./prds.md)** - Detailed product requirements and features
 
 ## 🧪 Development
