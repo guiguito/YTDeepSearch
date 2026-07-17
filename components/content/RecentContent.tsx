@@ -34,7 +34,7 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
     return (
       <div className="space-y-3">
         {[...Array(3)].map((_, i) => (
-          <Card key={i} className="p-4">
+          <Card key={i} className="p-4 rounded-xl border shadow-sm">
             <Skeleton className="h-4 w-3/4 mb-2" />
             <Skeleton className="h-3 w-1/2" />
           </Card>
@@ -50,8 +50,8 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
 
   if (recentContents.length === 0) {
     return (
-      <Card className="p-6 text-center">
-        <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
+      <Card className="p-6 text-center rounded-xl border-dashed border-muted-foreground/30 bg-muted/40">
+        <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" strokeWidth={1.5} />
         <p className="text-sm text-muted-foreground">No content created yet</p>
         <p className="text-xs text-muted-foreground mt-1">
           Generate your first content from the workspace
@@ -68,12 +68,12 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
         return (
           <Card
             key={content.id}
-            className="p-4 cursor-pointer hover:border-primary transition-colors"
+            className="group p-4 cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-primary/60"
             onClick={() => router.push(`/archive?contentId=${content.id}`)}
           >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded flex items-center justify-center bg-primary/10 flex-shrink-0">
-                <Sparkles className="w-5 h-5 text-primary" />
+                <Sparkles className="w-5 h-5 text-primary" strokeWidth={1.5} />
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-sm truncate mb-1">
@@ -91,7 +91,7 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
                     </span>
                   )}
                   <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
+                    <Clock className="w-3 h-3" strokeWidth={1.5} />
                     {formatDate(content.createdAt)}
                   </span>
                 </div>

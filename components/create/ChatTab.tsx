@@ -308,9 +308,9 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       <ScrollArea className="flex-1 py-6" ref={scrollRef}>
         {messages.length === 0 ? (
           <div className="text-center py-12 space-y-6">
-            <MessageSquare className="w-16 h-16 mx-auto text-muted-foreground" />
+            <MessageSquare className="w-16 h-16 mx-auto text-muted-foreground" strokeWidth={1.5} />
             <div>
-              <h3 className="text-lg font-semibold mb-2">Start a Conversation</h3>
+              <h3 className="text-xl font-semibold tracking-tight mb-2">Start a Conversation</h3>
               <p className="text-muted-foreground text-sm">
                 Ask questions about: {topic}
               </p>
@@ -319,13 +319,13 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
             {/* Icebreaker Questions */}
             {isLoadingIcebreakers ? (
               <div className="flex items-center justify-center gap-2">
-                <Sparkles className="w-4 h-4 animate-pulse text-yellow-500" />
+                <Sparkles className="w-4 h-4 animate-pulse text-yellow-500" strokeWidth={1.5} />
                 <span className="text-sm text-muted-foreground">Generating conversation starters...</span>
               </div>
             ) : icebreakers.length > 0 && (
               <div className="max-w-2xl mx-auto space-y-3">
                 <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Sparkles className="w-4 h-4 text-yellow-500" />
+                  <Sparkles className="w-4 h-4 text-yellow-500" strokeWidth={1.5} />
                   <span>Suggested questions to get started:</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
@@ -388,7 +388,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
               <div className="flex justify-start px-4">
                 <Card className="max-w-[80%] p-4 bg-white dark:bg-slate-800">
                   <div className="flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
                     <span className="text-sm text-muted-foreground">Thinking...</span>
                   </div>
                 </Card>
@@ -408,7 +408,7 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
             className="flex-1"
           />
           <Button type="submit" disabled={!inputMessage.trim() || isSending} size="icon">
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" strokeWidth={1.5} />
           </Button>
         </form>
       </div>

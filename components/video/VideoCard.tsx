@@ -50,9 +50,9 @@ export function VideoCard({
     <>
       <Card 
         ref={cardRef}
-        className={`overflow-hidden hover:shadow-md transition-shadow ${
+        className={`group overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md p-0 gap-0 ${
           !hasTranscript && isSelected ? 'opacity-60 bg-muted' : ''
-        }`}
+        } ${isSelected ? 'border-primary/70 ring-1 ring-primary/20' : ''}`}
       >
       <div className="relative aspect-video w-full bg-muted group">
         <Image
@@ -68,7 +68,7 @@ export function VideoCard({
           title="Preview video"
         >
           <div className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-700 flex items-center justify-center transition-colors">
-            <Play className="w-8 h-8 text-white ml-1" fill="white" />
+            <Play className="w-8 h-8 text-white ml-1" fill="white" strokeWidth={1.5} />
           </div>
         </button>
         <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded">
@@ -91,15 +91,15 @@ export function VideoCard({
       <CardContent className="p-3 pt-0 space-y-2">
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
-            <Clock className="w-3 h-3" />
+            <Clock className="w-3 h-3" strokeWidth={1.5} />
             <span>{video.duration}</span>
           </div>
           <div className="flex items-center gap-1">
-            <Eye className="w-3 h-3" />
+            <Eye className="w-3 h-3" strokeWidth={1.5} />
             <span>{formatViews(video.viewCount)}</span>
           </div>
           <div className="flex items-center gap-1">
-            <Calendar className="w-3 h-3" />
+            <Calendar className="w-3 h-3" strokeWidth={1.5} />
             <span>{formatRelativeTime(video.publishedAt)}</span>
           </div>
         </div>
@@ -111,13 +111,13 @@ export function VideoCard({
               <div className="flex items-center gap-2 text-[10px]">
                 {relevanceScore !== undefined && (
                   <div className="flex items-center gap-1" title="Topic Relevance Score">
-                    <Target className="w-3 h-3 text-blue-500" />
+                    <Target className="w-3 h-3 text-blue-500" strokeWidth={1.5} />
                     <span className="font-medium text-blue-600 dark:text-blue-400">{relevanceScore}</span>
                   </div>
                 )}
                 {qualityScore !== undefined && (
                   <div className="flex items-center gap-1" title="Content Quality Score">
-                    <TrendingUp className="w-3 h-3 text-green-500" />
+                    <TrendingUp className="w-3 h-3 text-green-500" strokeWidth={1.5} />
                     <span className="font-medium text-green-600 dark:text-green-400">{qualityScore}</span>
                   </div>
                 )}
@@ -127,7 +127,7 @@ export function VideoCard({
             {/* AI Reasoning */}
             <div className="bg-gradient-to-r from-yellow-50 to-amber-50 dark:from-yellow-950/30 dark:to-amber-950/30 border border-yellow-200 dark:border-yellow-800 rounded-md p-2">
               <div className="flex items-start gap-1.5">
-                <Sparkles className="w-3 h-3 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                <Sparkles className="w-3 h-3 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" strokeWidth={1.5} />
                 <p className="text-[11px] text-yellow-900 dark:text-yellow-100 leading-relaxed">
                   {aiReason}
                 </p>
@@ -138,7 +138,7 @@ export function VideoCard({
 
         {!hasTranscript && isSelected && (
           <div className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded">
-            <AlertCircle className="w-3 h-3" />
+            <AlertCircle className="w-3 h-3" strokeWidth={1.5} />
             <span className="font-medium">Transcript not available</span>
           </div>
         )}
@@ -146,7 +146,7 @@ export function VideoCard({
         <div className="flex gap-1.5">
           {!isSelected && onSelect && (
             <Button onClick={onSelect} className="flex-1 h-8 text-xs" size="sm">
-              <Plus className="w-3 h-3 mr-1" />
+              <Plus className="w-3 h-3 mr-1" strokeWidth={1.5} />
               Add
             </Button>
           )}
@@ -158,7 +158,7 @@ export function VideoCard({
               size="sm"
               title="Click to remove from selection"
             >
-              <X className="w-3 h-3 mr-1" />
+              <X className="w-3 h-3 mr-1" strokeWidth={1.5} />
               Remove
             </Button>
           )}
@@ -168,7 +168,7 @@ export function VideoCard({
             className="h-8 px-2"
             onClick={() => window.open(video.url, '_blank')}
           >
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
           </Button>
         </div>
       </CardContent>

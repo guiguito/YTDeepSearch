@@ -27,6 +27,7 @@ export async function analyzeAndSelectVideos(
       channelName: video.channelName,
       viewCount: video.viewCount,
       duration: video.duration,
+      publishedAt: video.publishedAt,
       channelSubscribers: stats?.subscriberCount || 0,
     };
   });
@@ -39,7 +40,7 @@ export async function analyzeAndSelectVideos(
 
 Topic: "${topic}"
 
-Available Videos:
+Available Videos (JSON):
 ${videoInfoJSON}
 
 Task: Analyze these videos and select the top ${maxSelection} most valuable videos for learning about "${topic}".
@@ -52,30 +53,30 @@ Evaluation Criteria:
    - Keyword alignment with search intent: +20 points
 
 2. **Content Quality (0-100)**:
-   - Channel authority (subscribers > 100K): +25 points
-   - Strong engagement ratio (views/subscriber ratio > 0.05): +20 points
-   - Comprehensive content indicators in title/description: +20 points
-   - Appropriate video length for topic depth: +15 points
-   - Recent upload (recency matters for tech/evolving topics): +10 points
-   - Professional presentation indicators: +10 points
+   - Channel authority: higher subscriber count is a plus, but do NOT automatically prefer big channels over smaller ones with highly relevant, well-explained content.
+   - Engagement proxy: higher views per subscriber ratio is better.
+   - Comprehensive content indicators in title/description.
+   - Appropriate video length for the topic depth.
+   - Recency: when a video is more recent, give a small bonus only for fast-changing topics (e.g., tech, AI). For timeless skills, recency matters less.
+   - Professional presentation indicators inferred ONLY from title/description (clarity, structure, non-clickbait). Do not invent details about production quality.
 
 3. **Selection Strategy**:
-   - Prioritize diversity: Max 2 videos from the same channel
-   - Balance beginner and advanced content when possible
-   - Prefer videos with clear learning outcomes
-   - Consider complementary perspectives
+   - Prioritize diversity: at most 2 recommended videos from the same channel.
+   - Balance beginner and advanced content when possible.
+   - Prefer videos with clear learning outcomes.
+   - Consider complementary perspectives.
 
 For each video, provide:
 - **videoId**: The video's ID
 - **relevanceScore** (0-100): How directly it addresses the topic
 - **qualityScore** (0-100): Overall production and content quality
 - **reasoning**: Clear, user-friendly explanation in 1-2 sentences. Focus on VALUE to the learner (e.g., "Comprehensive tutorial covering X, Y, and Z" or "Well-explained basics from authoritative channel")
-- **isRecommended**: true for top selections only
+- **isRecommended**: true for videos you recommend to the user
 
 IMPORTANT:
-- Keep reasoning concise but INFORMATIVE for users
-- Only recommend videos scoring 70+ in BOTH relevance AND quality
-- Be highly selective - only recommend videos that provide exceptional learning value
+- Keep reasoning concise but INFORMATIVE for users.
+- As a rule of thumb, recommend videos scoring 70+ in BOTH relevance AND quality.
+- If no videos reach that level, still choose the best ${maxSelection} videos available and mark them as isRecommended: true.
 
 Return a valid JSON array with this exact structure:
 [
@@ -85,6 +86,24 @@ Return a valid JSON array with this exact structure:
     "qualityScore": number,
     "reasoning": "string",
     "isRecommended": boolean
+  }
+]
+
+Example output (for 2 videos):
+[
+  {
+    "videoId": "abc123",
+    "relevanceScore": 85,
+    "qualityScore": 88,
+    "reasoning": "Comprehensive tutorial from a reputable channel, covering all core concepts step by step.",
+    "isRecommended": true
+  },
+  {
+    "videoId": "xyz789",
+    "relevanceScore": 78,
+    "qualityScore": 82,
+    "reasoning": "Clear, practical walkthrough with real-world examples that complement the first video.",
+    "isRecommended": true
   }
 ]
 
@@ -101,7 +120,9 @@ Do not include any markdown, code blocks, or explanatory text - ONLY the JSON ar
       model,
       prompt,
       config: MODEL_CONFIGS.smartSelection,
-      // Remove strict JSON format requirement - let AI respond more freely
+      output: {
+        format: 'json',
+      },
     });
 
     console.log('AI Smart Selection Response:', {
@@ -143,18 +164,65 @@ Do not include any markdown, code blocks, or explanatory text - ONLY the JSON ar
       throw new Error('Invalid response format');
     }
 
-    // Get recommended videos
-    const selectedVideoIds = analyses
-      .filter((a) => a.isRecommended)
-      .sort((a, b) => {
+    // Build lookup map from videoId to video info
+    const videoById = new Map<string, YouTubeVideo>(
+      videosToAnalyze.map((video) => [video.id, video])
+    );
+
+    // Start from analyses that are marked recommended
+    let candidateAnalyses = analyses.filter((analysis) => analysis.isRecommended);
+
+    // If none are recommended, fall back to best-scoring videos
+    if (candidateAnalyses.length === 0) {
+      console.warn('No videos marked as recommended by AI, falling back to best scores');
+      candidateAnalyses = [...analyses].sort((a, b) => {
         const scoreA = (a.relevanceScore + a.qualityScore) / 2;
         const scoreB = (b.relevanceScore + b.qualityScore) / 2;
         return scoreB - scoreA;
-      })
-      .slice(0, maxSelection)
-      .map((a) => a.videoId);
+      });
 
-    const selectedVideos = videosToAnalyze.filter((v) => selectedVideoIds.includes(v.id));
+      // Mark the top candidates as recommended so UI can reflect this
+      candidateAnalyses.slice(0, maxSelection).forEach((analysis) => {
+        analysis.isRecommended = true;
+      });
+    }
+
+    // Enforce diversity: at most 2 recommended videos per channel
+    const channelCounts = new Map<string, number>();
+    const finalAnalyses: VideoAnalysis[] = [];
+
+    const sortedCandidates = [...candidateAnalyses].sort((a, b) => {
+      const scoreA = (a.relevanceScore + a.qualityScore) / 2;
+      const scoreB = (b.relevanceScore + b.qualityScore) / 2;
+      return scoreB - scoreA;
+    });
+
+    for (const analysis of sortedCandidates) {
+      const video = videoById.get(analysis.videoId);
+      if (!video) {
+        continue;
+      }
+
+      const channelId = video.channelId;
+      const currentCount = channelCounts.get(channelId) ?? 0;
+
+      if (currentCount >= 2) {
+        // Respect the diversity rule by not recommending more than 2 videos per channel
+        analysis.isRecommended = false;
+        continue;
+      }
+
+      channelCounts.set(channelId, currentCount + 1);
+      analysis.isRecommended = true;
+      finalAnalyses.push(analysis);
+
+      if (finalAnalyses.length >= maxSelection) {
+        break;
+      }
+    }
+
+    const selectedVideoIds = new Set(finalAnalyses.map((analysis) => analysis.videoId));
+    const selectedVideos = videosToAnalyze.filter((video) => selectedVideoIds.has(video.id));
 
     return {
       selectedVideos,

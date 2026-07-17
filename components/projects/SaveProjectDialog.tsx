@@ -214,12 +214,12 @@ export function SaveProjectDialog({
           >
             {isSaving ? (
               <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" strokeWidth={1.5} />
                 {isUpdateMode ? 'Updating...' : 'Saving...'}
               </>
             ) : (
               <>
-                <Save className="w-4 h-4 mr-2" />
+                <Save className="w-4 h-4 mr-2" strokeWidth={1.5} />
                 {isUpdateMode ? 'Update Project' : 'Save Project'}
               </>
             )}

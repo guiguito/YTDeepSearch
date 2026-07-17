@@ -111,7 +111,7 @@ export function SearchSuggestions({
                 }}
                 className="w-full px-4 py-2.5 text-left transition-colors flex items-center gap-3 hover:bg-accent cursor-pointer"
               >
-                <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" strokeWidth={1.5} />
                 <span className="text-sm flex-1">{recentQuery}</span>
               </button>
             ))}
@@ -137,7 +137,7 @@ export function SearchSuggestions({
                 }}
                 className="w-full px-4 py-2.5 text-left transition-colors flex items-center gap-3 hover:bg-accent cursor-pointer"
               >
-                <TrendingUp className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <TrendingUp className="w-4 h-4 text-muted-foreground flex-shrink-0" strokeWidth={1.5} />
                 <span className="text-sm flex-1">{suggestion}</span>
               </button>
             ))}

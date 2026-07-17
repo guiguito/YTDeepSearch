@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { UserMenuWithNav } from '@/components/auth/UserMenuWithNav';
 
 interface HeaderProps {
@@ -13,7 +14,14 @@ export function Header({ title = "YouTube Deep Search" }: HeaderProps) {
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
-            <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+            <Image
+              src="/logo.svg"
+              alt="YouTube Deep Search logo"
+              width={28}
+              height={28}
+              className="w-7 h-7"
+            />
+            <h1 className="text-xl font-semibold tracking-tight bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
               {title}
             </h1>
           </Link>

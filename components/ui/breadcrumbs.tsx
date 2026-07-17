@@ -26,7 +26,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
             <span className="text-foreground font-medium">{item.label}</span>
           )}
           {i < items.length - 1 && (
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            <ChevronRight className="w-4 h-4 text-muted-foreground" strokeWidth={1.5} />
           )}
         </span>
       ))}

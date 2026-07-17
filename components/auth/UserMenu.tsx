@@ -74,7 +74,7 @@ export const UserMenu: React.FC = () => {
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
               >
-                <FolderOpen className="w-4 h-4" />
+                <FolderOpen className="w-4 h-4" strokeWidth={1.5} />
                 Projects
               </button>
               <button
@@ -84,7 +84,7 @@ export const UserMenu: React.FC = () => {
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
               >
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4" strokeWidth={1.5} />
                 Content Created
               </button>
               <div className="border-t border-gray-200 my-2"></div>
@@ -95,7 +95,7 @@ export const UserMenu: React.FC = () => {
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center gap-2"
               >
-                <Settings className="w-4 h-4" />
+                <Settings className="w-4 h-4" strokeWidth={1.5} />
                 Preferences
               </button>
               <div className="border-t border-gray-200 my-2"></div>

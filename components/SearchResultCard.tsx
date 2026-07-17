@@ -77,12 +77,12 @@ export default function SearchResultCard({
   });
 
   return (
-    <Card className={`p-4 ${config.color}`}>
+    <Card className={`p-4 transition-all hover:-translate-y-0.5 hover:shadow-md ${config.color}`}>
       {/* Card Header */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-2">
-            <Icon className={`w-5 h-5 ${config.iconColor}`} />
+            <Icon className={`w-5 h-5 ${config.iconColor}`} strokeWidth={1.5} />
             <span className={`text-xs font-medium px-2 py-1 rounded-full ${config.color}`}>
               {config.label}
             </span>
@@ -97,9 +97,9 @@ export default function SearchResultCard({
           className="ml-4"
         >
           {group.isCollapsed ? (
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className="w-4 h-4" strokeWidth={1.5} />
           ) : (
-            <ChevronUp className="w-4 h-4" />
+            <ChevronUp className="w-4 h-4" strokeWidth={1.5} />
           )}
         </Button>
       </div>

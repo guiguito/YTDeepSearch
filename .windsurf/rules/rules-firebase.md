@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+---
+
 # Firebase Rules (Client SDK + Admin)
 
 - **Initialization**

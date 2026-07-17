@@ -45,7 +45,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
       <DialogContent className="sm:max-w-md" showCloseButton={false}>
         <DialogHeader>
           <div className="flex items-center justify-center gap-2 mb-2">
-            <Video className="w-6 h-6 text-primary" />
+            <Video className="w-6 h-6 text-primary" strokeWidth={1.5} />
             <DialogTitle className="text-xl">
               Sign In Required
             </DialogTitle>
@@ -93,7 +93,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
 
           {error && (
             <div className="flex items-center gap-2 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-md">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <AlertCircle className="w-4 h-4 flex-shrink-0" strokeWidth={1.5} />
               <span>{error}</span>
             </div>
           )}

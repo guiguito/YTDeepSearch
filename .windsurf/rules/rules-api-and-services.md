@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+---
+
 # API and Services Rules
 
 - **Response contract**

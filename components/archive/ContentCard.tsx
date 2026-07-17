@@ -87,7 +87,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   };
 
   return (
-    <Card className="p-6 hover:shadow-lg transition-shadow">
+    <Card className="p-6 rounded-lg border hover:shadow-lg hover:-translate-y-1 transition-all">
       {/* Default Illustration */}
       {defaultIllustration && (
         <div className="relative w-full aspect-video mb-4 rounded-lg overflow-hidden border">
@@ -107,13 +107,13 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
         <div className="flex items-start gap-3 flex-1">
           <div className="text-3xl">{contentType?.icon || '📄'}</div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-lg mb-1 line-clamp-2 break-words">{content.title}</h3>
+            <h3 className="font-semibold tracking-tight text-lg mb-1 line-clamp-2 break-words">{content.title}</h3>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {contentType?.name || content.type}
               </Badge>
               <span className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
+                <Calendar className="w-3 h-3" strokeWidth={1.5} />
                 {formatDistanceToNow(new Date(content.createdAt), { addSuffix: true })}
               </span>
             </div>
@@ -162,7 +162,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
             size="sm"
             className="gap-2"
           >
-            <Eye className="w-4 h-4" />
+            <Eye className="w-4 h-4" strokeWidth={1.5} />
             View
           </Button>
           
@@ -173,7 +173,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
               size="sm"
               className="gap-2"
             >
-              <Edit className="w-4 h-4" />
+              <Edit className="w-4 h-4" strokeWidth={1.5} />
               Edit
             </Button>
           )}
@@ -187,13 +187,13 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
             size="sm"
             className="gap-2"
           >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? <Check className="w-4 h-4" strokeWidth={1.5} /> : <Copy className="w-4 h-4" strokeWidth={1.5} />}
           </Button>
 
           {/* Export Menu */}
           <div className="relative group">
             <Button variant="ghost" size="sm" className="gap-2">
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4" strokeWidth={1.5} />
             </Button>
             <div className="absolute right-0 bottom-full mb-2 w-32 bg-white dark:bg-slate-800 rounded-md shadow-lg border hidden group-hover:block z-50">
               <button
@@ -225,7 +225,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
             size="sm"
             className="gap-2 text-destructive hover:text-destructive"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-4 h-4" strokeWidth={1.5} />
           </Button>
         </div>
       </div>

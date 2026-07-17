@@ -81,13 +81,13 @@ export function VideoPreview({ videoId, isVisible, onClose }: VideoPreviewProps)
           className="bg-black text-white px-2 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing"
           onMouseDown={handleDragStart}
         >
-          <Move className="w-4 h-4 opacity-50 hover:opacity-100 transition-opacity" />
+          <Move className="w-4 h-4 opacity-50 hover:opacity-100 transition-opacity" strokeWidth={1.5} />
           <button
             onClick={onClose}
             className="p-0.5 rounded hover:bg-white/20 transition-colors"
             title="Close preview"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
         
