@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Clock, Video, FolderOpen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { formatRelativeTime, formatDuration } from '@/lib/utils/dateUtils';
 
 interface RecentProjectsProps {
   maxProjects?: number;
@@ -25,30 +26,6 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
     }
   };
 
-  const formatDate = (timestamp: number) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
-
-  const formatDuration = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${minutes}m`;
-  };
 
   if (loading) {
     return (
@@ -114,7 +91,7 @@ export function RecentProjects({ maxProjects = 5, onProjectSelect }: RecentProje
                   {formatDuration(project.totalDuration)}
                 </span>
                 <span>
-                  {formatDate(project.lastAccessedAt)}
+                  {formatRelativeTime(project.lastAccessedAt)}
                 </span>
               </div>
             </div>

@@ -13,49 +13,44 @@ export async function generateIcebreakers(
 ): Promise<Icebreaker[]> {
   const model = getModel(undefined, true); // Force Flash for icebreakers
 
-  const videoTitles = videos.map(v => v.title).join('\n- ');
+  const videoList = videos
+    .map((v) => `- "${v.title}" (${v.channelName}) — ${(v.description || '').slice(0, 200)}`)
+    .join('\n');
 
-  const prompt = `You are an expert at generating engaging conversation starters about educational video content.
+  const prompt = `Write 4 opening questions a learner could ask an assistant that has read these videos on "${topic}".
 
-Topic: "${topic}"
+Videos:
+${videoList}
 
-Available Videos:
-- ${videoTitles}
+Rules:
+- Exactly one question per category: overview, specific, comparison, practical.
+- Each must be answerable from these videos specifically. Reference concrete things the titles/descriptions mention. No generic "what are the key concepts".
+- comparison: only compare things these videos actually differ on (approach, tool, opinion). If they don't, compare two concepts within the topic.
+- Written the way a user would type it. Under 90 characters. Same language as the topic.
 
-Task: Generate 4 diverse icebreaker questions that would help users start meaningful conversations about this content. The questions should:
-
-1. Be specific to the topic and video content
-2. Encourage exploration and deeper understanding
-3. Be natural and conversational
-4. Cover different angles (overview, specific details, comparisons, practical applications)
-
-Categories:
-- overview: Questions about general understanding or summaries
-- specific: Questions about specific concepts or details mentioned
-- comparison: Questions comparing different viewpoints or approaches
-- practical: Questions about real-world applications or implications
-
-Return your response as a JSON array with this structure:
-[
-  {
-    "question": "the actual question text",
-    "category": "overview|specific|comparison|practical"
-  }
-]
-
-Keep questions under 100 characters and make them engaging.`;
+Output JSON: [ { "question": string, "category": "overview" | "specific" | "comparison" | "practical" } ]`;
 
   try {
     const response = await ai.generate({
       model,
       prompt,
-      config: MODEL_CONFIGS.chat,
+      config: MODEL_CONFIGS.recommendations,
       output: {
         format: 'json',
       },
     });
 
-    return JSON.parse(response.text) as Icebreaker[];
+    // The model occasionally wraps the array in prose or code fences; pull the
+    // array out first, matching how smart-selection and search-queries parse.
+    let jsonText = response.text?.trim() || '';
+    const arrayMatch = jsonText.match(/\[\s*\{[\s\S]*\}\s*\]/);
+    if (arrayMatch) jsonText = arrayMatch[0];
+
+    const parsed = JSON.parse(jsonText) as Icebreaker[];
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      throw new Error('Empty or malformed icebreaker response');
+    }
+    return parsed;
   } catch (error) {
     console.error('Error generating icebreakers:', error);
     // Fallback icebreakers

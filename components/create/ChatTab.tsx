@@ -9,10 +9,10 @@ import { Card } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, MessageSquare, Loader2, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { CitedMarkdown, toCitationSources } from '@/components/content/CitedMarkdown';
 import { useChatHistory } from '@/hooks/useChatHistory';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
+import { apiFetch, apiErrorMessage } from '@/lib/api/client';
 
 interface Icebreaker {
   question: string;
@@ -59,22 +59,14 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   // Create/load conversation when component mounts with videos and projectId
   useEffect(() => {
     const initConversation = async () => {
-      console.log('ChatTab initConversation check:', {
-        hasConversation: !!currentConversation,
-        videosLength: selectedVideos.length,
-        topic,
-        projectId: currentProjectId,
-      });
       
       if (!currentConversation && selectedVideos.length > 0 && topic && currentProjectId) {
-        console.log('Initializing conversation for project:', currentProjectId);
         // Use project-based conversation - will restore existing or create new
-        const conversationId = await getOrCreateConversationByProjectId(currentProjectId, {
+        await getOrCreateConversationByProjectId(currentProjectId, {
           title: `Chat about ${topic}`,
           topic,
           videoIds: selectedVideos.map(v => v.id),
         });
-        console.log('Conversation initialized:', conversationId);
       }
     };
     initConversation();
@@ -107,20 +99,17 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
   const loadIcebreakers = useCallback(async () => {
     setIsLoadingIcebreakers(true);
     try {
-      const response = await fetch('/api/icebreakers', {
+      const response = await apiFetch('/api/icebreakers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic, videos: selectedVideos }),
       });
       const data = await response.json();
       if (data.success) {
-        console.log('Generated new icebreakers:', data.data);
         setIcebreakers(data.data);
         hasLoadedIcebreakers.current = true;
         
         // Save icebreakers to conversation if we have one
         if (currentConversation) {
-          console.log('Saving icebreakers to conversation:', currentConversation);
           await updateConversationIcebreakers(currentConversation, data.data);
         }
       }
@@ -150,25 +139,15 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
 
     // Check if conversation has icebreakers
     const conversation = conversations.find(c => c.id === currentConversation);
-    
-    console.log('Icebreaker check:', {
-      conversationId: currentConversation,
-      hasConversation: !!conversation,
-      hasIcebreakers: !!conversation?.icebreakers,
-      icebreakerCount: conversation?.icebreakers?.length || 0,
-      conversationsLoaded: conversations.length,
-    });
 
     if (conversation?.icebreakers && conversation.icebreakers.length > 0) {
       // Load persisted icebreakers
-      console.log('✓ Loading persisted icebreakers:', conversation.icebreakers);
       setIcebreakers(conversation.icebreakers);
       hasLoadedIcebreakers.current = true;
     } else if (conversations.length > 0) {
       // Conversations are loaded but this one has no icebreakers - generate them
       const timer = setTimeout(() => {
         if (!hasLoadedIcebreakers.current) {
-          console.log('✗ No icebreakers found, generating new ones');
           loadIcebreakers();
         }
       }, 200);
@@ -216,9 +195,8 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
     setMessages(prev => [...prev, assistantMessage]);
 
     try {
-      const response = await fetch('/api/chat/stream', {
+      const response = await apiFetch('/api/chat/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
           context: {
@@ -236,7 +214,9 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to send message');
+        // Read the body here, before the NDJSON reader is touched — 401/429 come
+        // back as plain JSON, not as a stream line.
+        throw new Error(await apiErrorMessage(response, 'Failed to send message'));
       }
 
       const reader = response.body?.getReader();
@@ -273,6 +253,10 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
                   await addMessage(currentConversation, {
                     role: 'assistant',
                     content: accumulatedContent,
+                    // Pin the sources this answer was numbered against, so a
+                    // reloaded conversation still resolves its [n] chips even if
+                    // the selection has changed since.
+                    sources: toCitationSources(selectedVideos),
                   }).catch(err => console.error('Error saving assistant message:', err));
                 }
                 break;
@@ -375,7 +359,11 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
                       prose-td:px-3 prose-td:py-1.5 prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600
                       prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500
                       prose-code:text-xs prose-code:bg-slate-100 dark:prose-code:bg-slate-800">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+                      <CitedMarkdown
+                        content={message.content}
+                        sources={message.sources?.length ? message.sources : toCitationSources(selectedVideos)}
+                        showLegend={!isSending || messages[messages.length - 1]?.id !== message.id}
+                      />
                       {isSending && message.content && messages[messages.length - 1]?.id === message.id && (
                         <span className="inline-block w-1.5 h-3 ml-0.5 bg-primary animate-pulse" />
                       )}

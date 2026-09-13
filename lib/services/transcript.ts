@@ -1,6 +1,112 @@
-import { Innertube } from 'youtubei.js';
-import { transcriptDb } from '@/lib/firebase/firestore';
+import { YoutubeTranscript } from 'youtube-transcript';
+import { Timestamp } from 'firebase-admin/firestore';
+import { getAdminFirestore } from '@/lib/firebase/admin';
 import { VideoTranscript, TranscriptSegment, YouTubeVideo } from '@/types';
+
+const TRANSCRIPTS_COLLECTION = 'transcripts';
+const TRANSCRIPT_LANGUAGE = 'en';
+
+// Caption text arrives HTML-escaped (&amp;#39; etc). Left raw it reaches the
+// model as literal entity codes and wastes tokens.
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&amp;#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&amp;quot;/g, '"')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;apos;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;lt;/g, '<')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;gt;/g, '>')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;amp;/g, '&')
+    .replace(/&amp;/g, '&');
+}
+
+// SERVER ONLY. The transcript cache is shared across all users, so it is written
+// with the Admin SDK and firestore.rules denies clients any direct access to it.
+// Clients reach transcripts through /api/transcripts. Do not import this module
+// into a client component.
+const cacheDoc = (videoId: string) =>
+  getAdminFirestore().collection(TRANSCRIPTS_COLLECTION).doc(videoId);
+
+// The cache stores segments as a JSON string. Prose is always derived from those
+// segments here, so the cache-hit and fresh-fetch paths cannot drift apart and
+// hand the model a JSON blob instead of readable text.
+function toVideoTranscript(
+  videoId: string,
+  segments: TranscriptSegment[],
+  language: string,
+  fetchedAt: Date
+): VideoTranscript {
+  return {
+    videoId,
+    transcript: segments.map((s) => s.text).join(' '),
+    segments,
+    language,
+    fetchedAt,
+  };
+}
+
+async function readCache(videoId: string): Promise<VideoTranscript | null> {
+  const snap = await cacheDoc(videoId).get();
+  if (!snap.exists) return null;
+
+  const data = snap.data();
+  if (!data?.transcript) return null;
+
+  try {
+    const segments = JSON.parse(data.transcript) as TranscriptSegment[];
+    if (!Array.isArray(segments) || segments.length === 0) return null;
+    const fetchedAtMs = data.fetchedAt?.toMillis?.() ?? data.fetchedAt ?? Date.now();
+    return toVideoTranscript(videoId, segments, data.language || TRANSCRIPT_LANGUAGE, new Date(fetchedAtMs));
+  } catch {
+    // Malformed entry: treat as a miss so it is refetched and overwritten.
+    return null;
+  }
+}
+
+async function writeCache(
+  videoId: string,
+  segments: TranscriptSegment[],
+  video?: YouTubeVideo
+): Promise<void> {
+  await cacheDoc(videoId).set(
+    {
+      transcript: JSON.stringify(segments),
+      title: video?.title || '',
+      description: video?.description || '',
+      channelName: video?.channelName || '',
+      duration: video?.duration || '',
+      fetchedAt: Timestamp.fromMillis(Date.now()),
+      language: TRANSCRIPT_LANGUAGE,
+    },
+    { merge: true }
+  );
+}
+
+// Pull the transcript straight from YouTube. Returns null when a video has no
+// usable captions.
+//
+// youtube-transcript reaches captions through InnerTube's ANDROID client, which
+// is exempt from the proof-of-origin token that now gates the web timedtext
+// endpoint. It pins a YouTube app client version internally, so if transcripts
+// start coming back empty across the board, bumping this package is the first
+// thing to try.
+async function fetchSegments(videoId: string): Promise<TranscriptSegment[] | null> {
+  // Without an explicit language the API returns whichever track happens to be
+  // first, which on multi-language videos is often not English.
+  const raw = await YoutubeTranscript.fetchTranscript(videoId, { lang: TRANSCRIPT_LANGUAGE });
+
+  const segments: TranscriptSegment[] = raw.map((s) => ({
+    text: decodeEntities(s.text).trim(),
+    start: s.offset / 1000,     // API reports milliseconds
+    duration: s.duration / 1000,
+  }));
+
+  return segments.length > 0 ? segments : null;
+}
 
 // Fetch transcript with caching
 export async function getTranscript(
@@ -8,96 +114,15 @@ export async function getTranscript(
   video?: YouTubeVideo
 ): Promise<VideoTranscript | null> {
   try {
-    // Check cache first
-    const cached = await transcriptDb.get(videoId);
-    if (cached) {
-      console.log(`Transcript cache hit for video ${videoId}`);
-      return {
-        videoId: cached.video_id,
-        transcript: cached.transcript,
-        segments: JSON.parse(cached.transcript) as TranscriptSegment[],
-        language: cached.language,
-        fetchedAt: new Date(cached.fetched_at),
-      };
-    }
+    const cached = await readCache(videoId);
+    if (cached) return cached;
 
-    // Fetch from YouTube using youtubei.js (more reliable)
-    console.log(`Fetching transcript for video ${videoId}`);
-    
-    const youtube = await Innertube.create();
-    
-    // Suppress parser warnings for metadata changes
-    const originalWarn = console.warn;
-    const originalError = console.error;
-    console.warn = () => {};
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    console.error = (msg: any, ...args: any[]) => {
-      if (typeof msg === 'string' && msg.includes('[YOUTUBEJS][Parser]')) return;
-      originalError(msg, ...args);
-    };
-    
-    const info = await youtube.getInfo(videoId);
-    
-    console.warn = originalWarn;
-    console.error = originalError;
-    
-    const transcriptData = await info.getTranscript();
-    
-    if (!transcriptData || !transcriptData.transcript) {
-      console.log(`No transcript data returned for video ${videoId}`);
-      return null;
-    }
+    const segments = await fetchSegments(videoId);
+    if (!segments) return null;
 
-    const content = transcriptData.transcript.content;
-    if (!content || !content.body) {
-      console.log(`No transcript content for video ${videoId}`);
-      return null;
-    }
+    await writeCache(videoId, segments, video);
 
-    // Transform to our format
-    const segments: TranscriptSegment[] = [];
-    
-    // Extract text segments from the transcript
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const initialSegments = content.body.initial_segments as any[];
-    
-    for (const item of initialSegments) {
-      if (item.snippet && item.snippet.runs) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const text = item.snippet.runs.map((run: any) => run.text).join('');
-        const startMs = Number(item.start_ms) || 0;
-        const endMs = Number(item.end_ms) || 0;
-        
-        segments.push({
-          text: text.trim(),
-          start: startMs / 1000,
-          duration: endMs > startMs ? (endMs - startMs) / 1000 : 0,
-        });
-      }
-    }
-
-    // Combine all text
-    const fullTranscript = segments.map((s) => s.text).join(' ');
-
-    // Cache the transcript
-    await transcriptDb.upsert({
-      video_id: videoId,
-      transcript: JSON.stringify(segments),
-      title: video?.title || '',
-      description: video?.description || '',
-      channel_name: video?.channelName || '',
-      duration: video?.duration || '',
-      fetched_at: Date.now(),
-      language: 'en', // youtube-transcript doesn't provide language info easily
-    });
-
-    return {
-      videoId,
-      transcript: fullTranscript,
-      segments,
-      language: 'en',
-      fetchedAt: new Date(),
-    };
+    return toVideoTranscript(videoId, segments, TRANSCRIPT_LANGUAGE, new Date());
   } catch (error) {
     console.error(`Error fetching transcript for video ${videoId}:`, error);
     return null;
@@ -116,9 +141,6 @@ export async function getMultipleTranscripts(
       const transcript = await getTranscript(video.id, video);
       if (transcript) {
         transcripts.set(video.id, transcript);
-        console.log(`✓ Transcript fetched for: ${video.title}`);
-      } else {
-        console.log(`✗ No transcript available for: ${video.title}`);
       }
     } catch (error) {
       console.error(`✗ Error fetching transcript for ${video.title}:`, error);
@@ -127,72 +149,15 @@ export async function getMultipleTranscripts(
 
   await Promise.allSettled(promises); // Use allSettled to not fail if some transcripts fail
 
-  console.log(`Fetched ${transcripts.size} out of ${videos.length} transcripts`);
-  return transcripts;
-}
-
-// Get cached transcripts only (no fetching)
-export async function getCachedTranscripts(videoIds: string[]): Promise<Map<string, VideoTranscript>> {
-  const transcripts = new Map<string, VideoTranscript>();
-  const cached = await transcriptDb.getMany(videoIds);
-
-  cached.forEach((item) => {
-    transcripts.set(item.video_id, {
-      videoId: item.video_id,
-      transcript: item.transcript,
-      segments: JSON.parse(item.transcript) as TranscriptSegment[],
-      language: item.language,
-      fetchedAt: new Date(item.fetched_at),
-    });
-  });
-
   return transcripts;
 }
 
 // Check if transcript is available for a video
 export async function hasTranscript(videoId: string): Promise<boolean> {
   try {
-    // Check cache first
-    const cached = await transcriptDb.get(videoId);
-    if (cached) return true;
-
-    // Try to fetch using youtubei.js
-    const youtube = await Innertube.create();
-    const info = await youtube.getInfo(videoId);
-    const transcriptData = await info.getTranscript();
-    return !!transcriptData?.transcript;
+    if (await readCache(videoId)) return true;
+    return !!(await fetchSegments(videoId));
   } catch {
     return false;
   }
-}
-
-// Format transcript with timestamps for display
-export function formatTranscriptWithTimestamps(
-  segments: TranscriptSegment[]
-): string {
-  return segments
-    .map((segment) => {
-      const minutes = Math.floor(segment.start / 60);
-      const seconds = Math.floor(segment.start % 60);
-      const timestamp = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-      return `[${timestamp}] ${segment.text}`;
-    })
-    .join('\n');
-}
-
-// Search for specific text in transcript
-export function searchInTranscript(
-  transcript: VideoTranscript,
-  query: string
-): { segment: TranscriptSegment; index: number }[] {
-  const results: { segment: TranscriptSegment; index: number }[] = [];
-  const lowerQuery = query.toLowerCase();
-
-  transcript.segments.forEach((segment, index) => {
-    if (segment.text.toLowerCase().includes(lowerQuery)) {
-      results.push({ segment, index });
-    }
-  });
-
-  return results;
 }

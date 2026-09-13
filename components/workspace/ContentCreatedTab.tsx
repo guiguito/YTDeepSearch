@@ -16,9 +16,8 @@ import {
   SortDesc,
   FileText,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+import { CitedMarkdown } from '@/components/content/CitedMarkdown';
+import { coarseTypeLabel } from '@/lib/ai/contentTypes';
 import { toast } from 'sonner';
 import Image from 'next/image';
 import { useAuth } from '@/lib/context/AuthContext';
@@ -161,10 +160,10 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
             >
               <option value="all">All Types</option>
               {availableTypes.map(type => {
-                const contentType = CONTENT_TYPES.find(ct => ct.id === type);
+                const label = coarseTypeLabel(type);
                 return (
                   <option key={type} value={type}>
-                    {contentType?.name || type}
+                    {label}
                   </option>
                 );
               })}
@@ -215,7 +214,7 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
             )}
             {selectedType !== 'all' && (
               <Badge variant="secondary" className="gap-1">
-                {CONTENT_TYPES.find(ct => ct.id === selectedType)?.name || selectedType}
+                {coarseTypeLabel(selectedType)}
                 <button
                   onClick={() => setSelectedType('all')}
                   className="ml-1 hover:text-destructive"
@@ -284,9 +283,11 @@ export function ContentCreatedTab({ projectId }: ContentCreatedTabProps) {
 
               {/* Content */}
               <div className="prose dark:prose-invert max-w-none">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {viewingContent.content}
-                </ReactMarkdown>
+                <CitedMarkdown
+                    content={viewingContent.content}
+                    sources={viewingContent.sources ?? viewingContent.videoIds.map((id: string) => ({ videoId: id }))}
+                    showLegend={!!viewingContent.sources?.length}
+                  />
               </div>
             </div>
           </DialogContent>

@@ -17,107 +17,36 @@ export async function generateSearchQueries(
 ): Promise<SearchQueryResult> {
   const model = getModel(undefined, true); // Force Flash for query generation
 
-  const prompt = `You are an expert at generating effective YouTube search queries for learning.
+  const prompt = `You write YouTube search queries for someone who wants to learn something.
 
-User Input: "${userInput}"
+User input: "${userInput}"
 
-Task: Generate 2-3 diverse search queries that help the user learn about this topic.
+Return 2-3 queries. Rules:
+- Each query targets a DIFFERENT sub-question of the topic. Not a beginner→advanced ladder.
+- 2-6 words. No years, no "best/ultimate/full course", no quotes or search operators.
+- Same language as the user input.
+- Prefer queries that surface hands-on, practical videos.
 
-Rules:
-1. **Query Diversity**: Generate queries that cover DIFFERENT ASPECTS, not a linear beginner→advanced progression
-2. **Smart Specificity**: Keep queries specific enough to surface focused, high-quality videos, but avoid ultra-narrow phrases that are likely to return only a handful of results (for example overly long "full course 2024" style queries).
-3. **Direct Intent**: If the input is already a specific search (e.g., "React hooks tutorial"), include it as-is FIRST, then add 1-2 related queries.
-4. **Practical Focus**: Prefer queries that find hands-on, practical content over pure theory
-5. **Avoid Redundancy**: Each query should explore a distinctly different angle
-6. **MAXIMUM 3 queries total** - quality over quantity
+Directness:
+- isDirect = true when the input already reads like a YouTube search: a concrete subject plus an intent word (tutorial, how to, explained, review, vs, course…) or a specific named thing (a tool, a paper, a song).
+- isDirect = false for vague or aspirational input ("learn X", "get better at X", a single broad word).
+- If isDirect: the first query has type "direct" and closely matches the input. Exactly one "direct" query.
+- If not isDirect: no "direct" query.
 
-Query Types:
-- **direct**: User's exact search intent (use when input is already specific)
-- **foundational**: Core concepts and fundamentals
-- **practical**: Hands-on examples, projects, real-world usage
-- **advanced**: Deep dives, edge cases, optimization
+Types: direct | foundational (core concepts) | practical (projects, examples, real usage) | advanced (deep dives, edge cases).
 
-Directness & type rules:
-- Set "isDirect" to true if the user input already looks like a concrete YouTube search query (for example it includes a clear topic and/or words like "tutorial", "course", "guide", "examples", or "how to"). Otherwise set "isDirect" to false.
-- When "isDirect" is true:
-  - Include exactly one query with "type": "direct" that closely matches the user input.
-  - Put that direct query as the FIRST element in the "queries" array.
-- When "isDirect" is false, do not use the "direct" type for any query.
-- Never output more than one query with "type": "direct".
+Output JSON:
+{ "isDirect": boolean, "queries": [ { "query": string, "reason": string (≤12 words), "type": string } ] }
 
-Return ONLY valid JSON (no markdown, no explanation):
+Example — input "React hooks tutorial":
+{ "isDirect": true, "queries": [
+  { "query": "React hooks tutorial", "reason": "Direct search as requested", "type": "direct" },
+  { "query": "React custom hooks examples", "reason": "Real-world hook patterns", "type": "practical" } ] }
 
-{
-  "isDirect": boolean,
-  "queries": [
-    {
-      "query": "search text for YouTube",
-      "reason": "what this query covers",
-      "type": "direct" | "foundational" | "practical" | "advanced"
-    }
-  ]
-}
-
-Examples:
-
-Input: "React hooks tutorial"
-Output:
-{
-  "isDirect": true,
-  "queries": [
-    {
-      "query": "React hooks tutorial",
-      "reason": "Direct search as requested",
-      "type": "direct"
-    },
-    {
-      "query": "React hooks examples and use cases",
-      "reason": "Practical applications of hooks",
-      "type": "practical"
-    }
-  ]
-}
-
-Input: "learn React"
-Output:
-{
-  "isDirect": false,
-  "queries": [
-    {
-      "query": "React tutorial",
-      "reason": "Core React fundamentals and concepts",
-      "type": "foundational"
-    },
-    {
-      "query": "React project tutorial",
-      "reason": "Building real applications with React",
-      "type": "practical"
-    },
-    {
-      "query": "React state management",
-      "reason": "Managing complex application state",
-      "type": "advanced"
-    }
-  ]
-}
-
-Input: "photography"
-Output:
-{
-  "isDirect": false,
-  "queries": [
-    {
-      "query": "photography basics tutorial",
-      "reason": "Camera settings and fundamental techniques",
-      "type": "foundational"
-    },
-    {
-      "query": "photography composition tips",
-      "reason": "Creating better photos with composition",
-      "type": "practical"
-    }
-  ]
-}`
+Example — input "learn photography":
+{ "isDirect": false, "queries": [
+  { "query": "camera settings explained", "reason": "Aperture, shutter, ISO fundamentals", "type": "foundational" },
+  { "query": "photography composition tips", "reason": "Framing and light in practice", "type": "practical" } ] }`;
 
   try {
     const response = await ai.generate({
@@ -127,12 +56,6 @@ Output:
       output: {
         format: 'json',
       },
-    });
-
-    console.log('AI Search Queries Response:', {
-      hasText: !!response.text,
-      textLength: response.text?.length || 0,
-      textPreview: response.text?.substring(0, 200)
     });
 
     if (!response.text || response.text.trim() === '') {

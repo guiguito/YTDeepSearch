@@ -73,19 +73,3 @@ export async function deleteIllustration(storagePath: string): Promise<void> {
     throw new Error('Failed to delete illustration');
   }
 }
-
-/**
- * Gets the public URL for an existing illustration (Server-side only - uses Admin SDK)
- * @param storagePath - Full storage path of the image
- * @returns Public URL of the image
- */
-export async function getIllustrationUrl(storagePath: string): Promise<string> {
-  try {
-    // Return public URL (file must be made public first)
-    const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-    return `https://storage.googleapis.com/${bucketName}/${storagePath}`;
-  } catch (error) {
-    console.error('Error getting illustration URL:', error);
-    throw new Error('Failed to get illustration URL');
-  }
-}

@@ -6,6 +6,8 @@ import { useApp } from '@/lib/context/AppContext';
 import { useProjects } from '@/hooks/useProjects';
 import { useSearchHistory } from '@/hooks/useSearchHistory';
 import { useAuth } from '@/lib/context/AuthContext';
+import { parseDuration } from '@/lib/utils/dateUtils';
+import { LoginButton } from '@/components/auth/LoginButton';
 import { toast } from 'sonner';
 import { YouTubeVideo, SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
@@ -16,9 +18,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Search, Sparkles, Trash2, Plus } from 'lucide-react';
+import { Search, Sparkles, Trash2, Plus, AlertTriangle } from 'lucide-react';
 import { ContextTracker } from '@/components/ui/context-tracker';
 import { GeneratedSearchQuery } from '@/lib/ai/search-queries';
+import { apiFetch } from '@/lib/api/client';
+import { toProjectVideos, fromProjectVideo } from '@/lib/firebase/firestore';
 
 export function SelectionTab() {
   const searchParams = useSearchParams();
@@ -77,17 +81,26 @@ export function SelectionTab() {
           setTopic(project.topic);
           setSearchQuery(project.topic);
           
-          const videoDetailsResponse = await fetch('/api/videos/details', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ videoIds: project.videoIds }),
-          });
-          
-          const videoDetailsData = await videoDetailsResponse.json();
-          if (videoDetailsData.success && videoDetailsData.data) {
-            videoDetailsData.data.forEach((video: YouTubeVideo) => {
-              addVideo(video, false);
+          if (project.videos?.length) {
+            // Snapshot path: restores the AI's badges, scores and reasoning, and
+            // costs no YouTube quota.
+            project.videos.forEach((v) => {
+              addVideo(fromProjectVideo(v), v.isAiSelected, v.selectionReason, v.relevanceScore, v.qualityScore);
             });
+          } else {
+            // Legacy projects stored ids only; rehydrate from the API and accept
+            // that the AI metadata is gone for good.
+            const videoDetailsResponse = await apiFetch('/api/videos/details', {
+              method: 'POST',
+              body: JSON.stringify({ videoIds: project.videoIds }),
+            });
+
+            const videoDetailsData = await videoDetailsResponse.json();
+            if (videoDetailsData.success && videoDetailsData.data) {
+              videoDetailsData.data.forEach((video: YouTubeVideo) => {
+                addVideo(video, false);
+              });
+            }
           }
           
           loadRecommendations(project.topic);
@@ -152,23 +165,13 @@ export function SelectionTab() {
         isCreatingProjectRef.current = true;
         try {
           const videoIds = selectedVideos.map(v => v.id);
-          const totalDuration = selectedVideos.reduce((sum, v) => {
-            const parts = v.duration.split(':').map(Number);
-            let seconds = 0;
-            if (parts.length === 3) {
-              seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
-            } else if (parts.length === 2) {
-              seconds = parts[0] * 60 + parts[1];
-            } else {
-              seconds = parts[0];
-            }
-            return sum + seconds;
-          }, 0);
+          const totalDuration = selectedVideos.reduce((sum, v) => sum + parseDuration(v.duration), 0);
 
           const projectId = await createProject({
             name: topic,
             topic,
             videoIds,
+            videos: toProjectVideos(selectedVideos),
             videoCount: selectedVideos.length,
             totalDuration,
             thumbnail: selectedVideos[0]?.thumbnail,
@@ -187,21 +190,11 @@ export function SelectionTab() {
       } else if (selectedVideos.length > 0 && currentProjectId && user) {
         try {
           const videoIds = selectedVideos.map(v => v.id);
-          const totalDuration = selectedVideos.reduce((sum, v) => {
-            const parts = v.duration.split(':').map(Number);
-            let seconds = 0;
-            if (parts.length === 3) {
-              seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
-            } else if (parts.length === 2) {
-              seconds = parts[0] * 60 + parts[1];
-            } else {
-              seconds = parts[0];
-            }
-            return sum + seconds;
-          }, 0);
+          const totalDuration = selectedVideos.reduce((sum, v) => sum + parseDuration(v.duration), 0);
 
           await updateProject(currentProjectId, {
             videoIds,
+            videos: toProjectVideos(selectedVideos),
             videoCount: selectedVideos.length,
             totalDuration,
             thumbnail: selectedVideos[0]?.thumbnail,
@@ -234,9 +227,8 @@ export function SelectionTab() {
     if (generateQueries) {
       setIsGeneratingQueries(true);
       try {
-        const response = await fetch('/api/generate-queries', {
+        const response = await apiFetch('/api/generate-queries', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ userInput: searchTopic }),
         });
 
@@ -256,7 +248,12 @@ export function SelectionTab() {
           }));
           
           setSearchResultGroups(groups);
-          queries.forEach(q => performGroupSearch(q.query, q.query));
+
+          const settled = await Promise.allSettled(
+            queries.map(q => performGroupSearch(q.query, q.query))
+          );
+          const allVideos = settled.flatMap(r => (r.status === 'fulfilled' ? r.value : []));
+          await runSmartSelection(allVideos, searchTopic);
         } else {
           throw new Error('Invalid response format from generate-queries API');
         }
@@ -279,37 +276,31 @@ export function SelectionTab() {
         sortBy: 'relevance',
       };
       setSearchResultGroups([newGroup]);
-      performGroupSearch(newGroup.id, searchTopic);
+      const videos = await performGroupSearch(newGroup.id, searchTopic);
+      await runSmartSelection(videos, searchTopic);
     }
   };
 
-  const performGroupSearch = async (groupId: string, query: string, pageToken?: string) => {
+  const performGroupSearch = async (
+    groupId: string,
+    query: string,
+    pageToken?: string
+  ): Promise<YouTubeVideo[]> => {
     try {
-      const response = await fetch('/api/search', {
+      const response = await apiFetch('/api/search', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, pageToken }),
       });
 
       const result = await response.json();
 
       if (result.success) {
+        const fetched: YouTubeVideo[] = result.data.videos;
         setSearchResultGroups(prev => prev.map(group => {
           if (group.id === groupId) {
-            const newResults = pageToken 
-              ? [...group.results, ...result.data.videos]
-              : result.data.videos;
-            
-            if (newResults.length > 0 && !isSmartSelecting) {
-              setIsSmartSelecting(true);
-              smartSelectVideos(newResults, query).finally(() => {
-                setIsSmartSelecting(false);
-              });
-            }
-
             return {
               ...group,
-              results: newResults,
+              results: pageToken ? [...group.results, ...fetched] : fetched,
               nextPageToken: result.data.nextPageToken,
               isLoading: false,
               error: undefined,
@@ -317,7 +308,9 @@ export function SelectionTab() {
           }
           return group;
         }));
+        return fetched;
       }
+      return [];
     } catch (err) {
       setSearchResultGroups(prev => prev.map(group => {
         if (group.id === groupId) {
@@ -329,16 +322,33 @@ export function SelectionTab() {
         }
         return group;
       }));
+      return [];
+    }
+  };
+
+  // Single smart-selection pass over the union of every group's results.
+  // Previously each group raced to trigger its own pass through a stale-closure
+  // guard, so only the first to return was ever curated.
+  const runSmartSelection = async (videos: YouTubeVideo[], searchTopic: string) => {
+    if (videos.length === 0) return;
+    // The same video often ranks for several queries.
+    const unique = Array.from(new Map(videos.map(v => [v.id, v])).values());
+
+    setIsSmartSelecting(true);
+    try {
+      // 20 is what the AI layer analyses; sending more is wasted payload.
+      await smartSelectVideos(unique.slice(0, 20), searchTopic);
+    } finally {
+      setIsSmartSelecting(false);
     }
   };
 
   const smartSelectVideos = async (videos: YouTubeVideo[], searchTopic: string) => {
     try {
-      const response = await fetch('/api/smart-select', {
+      const response = await apiFetch('/api/smart-select', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          videos: videos.slice(0, 10),
+          videos,
           topic: searchTopic,
           maxSelection: 3,
         }),
@@ -359,9 +369,8 @@ export function SelectionTab() {
 
   const loadRecommendations = async (searchTopic: string) => {
     try {
-      const response = await fetch('/api/recommendations', {
+      const response = await apiFetch('/api/recommendations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic: searchTopic, count: 5 }),
       });
 
@@ -535,6 +544,27 @@ export function SelectionTab() {
       )}
 
       {/* AI Smart Selection Status */}
+      {/* Anonymous users get no project auto-save, so say so rather than
+          letting the work quietly evaporate on refresh. */}
+      {!user && selectedVideos.length > 0 && (
+        <Card className="p-4 bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="text-sm">
+                <p className="font-medium text-amber-900 dark:text-amber-200">
+                  You&apos;re not signed in &mdash; this selection isn&apos;t being saved
+                </p>
+                <p className="text-amber-800/80 dark:text-amber-200/70">
+                  Refreshing or closing this tab will lose it. Sign in to save it as a project.
+                </p>
+              </div>
+            </div>
+            <LoginButton />
+          </div>
+        </Card>
+      )}
+
       {isSmartSelecting && (
         <Card className="p-4 bg-yellow-50 dark:bg-yellow-950/20 border-yellow-200">
           <div className="flex items-center gap-2">

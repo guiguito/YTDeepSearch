@@ -1,6 +1,6 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
-import { getFirestore, Firestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { initializeFirestore, Firestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 // Firebase configuration
 // When deployed to Firebase App Hosting, this will be auto-populated
@@ -47,7 +47,11 @@ export const getFirebaseAuth = (): Auth => {
 
 export const getFirebaseFirestore = (): Firestore => {
   if (!firestore) {
-    firestore = getFirestore(getFirebaseApp());
+    // ignoreUndefinedProperties: optional fields are pervasive here (a manually
+    // added video has no selectionReason, unsaved content has no projectId) and
+    // Firestore rejects undefined by default. Dropping them beats making every
+    // write site strip its own keys.
+    firestore = initializeFirestore(getFirebaseApp(), { ignoreUndefinedProperties: true });
     
     // Connect to emulator if running locally and emulator is available
     if (typeof window === 'undefined' && process.env.FIRESTORE_EMULATOR_HOST) {
@@ -58,6 +62,3 @@ export const getFirebaseFirestore = (): Firestore => {
   return firestore;
 };
 
-// Export instances for convenience
-export const app = getFirebaseApp();
-export { auth, firestore };

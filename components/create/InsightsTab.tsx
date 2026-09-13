@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { parseDuration } from '@/lib/utils/dateUtils';
 import { SelectedVideo } from '@/types';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -20,13 +21,7 @@ export function InsightsTab({ selectedVideos, topic }: InsightsTabProps) {
     const avgViews = Math.round(totalViews / selectedVideos.length);
 
     // Duration analysis
-    const durations = selectedVideos.map(v => {
-      const parts = v.duration.split(':').reverse();
-      const seconds = parseInt(parts[0] || '0');
-      const minutes = parseInt(parts[1] || '0');
-      const hours = parseInt(parts[2] || '0');
-      return hours * 3600 + minutes * 60 + seconds;
-    });
+    const durations = selectedVideos.map(v => parseDuration(v.duration));
     const totalSeconds = durations.reduce((sum, d) => sum + d, 0);
     const avgDuration = Math.round(totalSeconds / selectedVideos.length);
     const totalDuration = totalSeconds;

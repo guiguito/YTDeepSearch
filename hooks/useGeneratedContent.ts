@@ -34,24 +34,6 @@ export function useGeneratedContent() {
     }
   }, [user?.uid]);
 
-  // Get content by type
-  const loadContentByType = useCallback(async (
-    type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom'
-  ) => {
-    if (!user?.uid) return [];
-
-    try {
-      setLoading(true);
-      const filtered = await generatedContentDb.getByType(user.uid, type);
-      return filtered;
-    } catch (err) {
-      console.error('Error loading content by type:', err);
-      return [];
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.uid]);
-
   // Save new content
   const saveContent = useCallback(async (
     data: CreateGeneratedContentData
@@ -142,7 +124,6 @@ export function useGeneratedContent() {
     updateContent,
     deleteContent,
     getContent,
-    loadContentByType,
     refresh: loadContent,
   };
 }

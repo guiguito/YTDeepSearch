@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 /**
  * GET /api/suggestions
@@ -7,6 +8,14 @@ import { NextRequest, NextResponse } from 'next/server';
  * Uses YouTube's autocomplete API to provide real-time suggestions.
  */
 export async function GET(request: NextRequest) {
+  // Deliberately public: this proxies Google's free autocomplete endpoint, costs
+  // no quota and leaks nothing, and it is the only route the signed-out landing
+  // hero calls. Gating it would remove autocomplete from the marketing page for
+  // no security gain. Budgeted by IP instead of uid.
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  const limited = rateLimit(`ip:${ip}`, 'cheap');
+  if (limited) return limited;
+
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');

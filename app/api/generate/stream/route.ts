@@ -1,17 +1,41 @@
 import { NextRequest } from 'next/server';
-import { ai, getModel, MODEL_CONFIGS } from '@/lib/ai/config';
+import { ai, getModel, MODEL_CONFIGS, GENERATE_TRANSCRIPT_CHARS } from '@/lib/ai/config';
 import { getMultipleTranscripts } from '@/lib/services/transcript';
+import { buildSourceBlock, CITATION_RULES } from '@/lib/ai/sources';
 import { ContentGenerationRequest } from '@/types';
 import { ModelId } from '@/lib/context/AppContext';
-import { getContentTypeById } from '@/lib/ai/contentTypes';
+import { ContentType, getContentTypeById } from '@/lib/ai/contentTypes';
+import { requireUser, isDenied, resolveModelId } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
+
+const FORMAT_RULES: Record<ContentType['category'], string> = {
+  social: 'Hook in the first line. Short lines, one idea each. Plain language, no hashtags unless the format is Instagram. For a thread: number the posts, each ≤280 chars, last post sums up and names the sources. Do not use headings.',
+  article: 'Compelling title, then a 2-sentence lede that states the payoff. H2 sections, short paragraphs, concrete examples from the videos. Close with a takeaway section. Target the length in the format description.',
+  academic: 'Formal register, third person. Title, abstract (≤150 words), then structured sections. Attribute every claim to a source. No rhetorical questions, no marketing tone.',
+  report: 'Executive Summary (2-3 paragraphs) → Key Concepts → Detailed Insights per source → Synthesis (agreements, contradictions, gaps) → Practical Takeaways → Sources.',
+};
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'ai-heavy');
+  if (limited) return limited;
+
   try {
-    const body = await request.json() as ContentGenerationRequest & { contentType?: string; modelId?: ModelId; customInstructions?: string };
-    const { videos, topic, contentType: contentTypeId, modelId, personalization, customInstructions } = body;
+    const body = await request.json() as ContentGenerationRequest & {
+      contentType?: string;
+      modelId?: ModelId;
+      customInstructions?: string;
+      refineInstruction?: string;
+      currentContent?: string;
+    };
+    const { videos, topic, contentType: contentTypeId, modelId, personalization, customInstructions, refineInstruction, currentContent } = body;
+
+    // Refining rewrites an existing draft rather than writing from scratch.
+    const isRefine = !!(refineInstruction && currentContent);
 
     if (!videos || !Array.isArray(videos) || videos.length === 0) {
       return new Response(
@@ -27,124 +51,60 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fetch transcripts for all videos
+    // Refines still get the transcripts, so "add more examples" or "expand
+    // section 3" can pull in material rather than only reshuffling the draft.
     const transcripts = await getMultipleTranscripts(videos);
 
-    // Prepare video information with transcripts
-    const videosWithTranscripts = videos.map((video) => {
-      const transcript = transcripts.get(video.id);
-      return {
-        id: video.id,
-        title: video.title,
-        description: video.description,
-        channelName: video.channelName,
-        duration: video.duration,
-        url: video.url,
-        transcript: transcript?.transcript || 'No transcript available',
-        hasTranscript: !!transcript,
-      };
-    });
 
     const contentType = contentTypeId ? getContentTypeById(contentTypeId) : null;
-    
-    // Create content type-specific prompt
-    let taskDescription = '';
-    
-    // If custom instructions provided, prioritize them
-    if (customInstructions) {
-      taskDescription = contentType
-        ? `Create a ${contentType.name.toLowerCase()} about "${topic}". Focus on the following: ${customInstructions}`
-        : `Create content about "${topic}". Focus on the following: ${customInstructions}`;
-    } else if (contentType) {
-      // Use default content type descriptions
-      switch (contentType.category) {
-        case 'social':
-          taskDescription = `Create a ${contentType.name.toLowerCase()} about "${topic}". ${contentType.description}. Make it engaging, concise, and optimized for ${contentType.name.split('/')[0]} platform.`;
-          break;
-        case 'article':
-          taskDescription = `Write a ${contentType.name.toLowerCase()} about "${topic}". ${contentType.description}. Make it informative, well-structured, and engaging for readers.`;
-          break;
-        case 'academic':
-          taskDescription = `Create a ${contentType.name.toLowerCase()} about "${topic}". ${contentType.description}. Use formal language and proper academic structure.`;
-          break;
-        case 'report':
-          taskDescription = `Generate a ${contentType.name.toLowerCase()} about "${topic}". ${contentType.description}. Include proper citations to video sources.`;
-          break;
-      }
-    } else {
-      taskDescription = `Create a comprehensive report on "${topic}" based on the video content above.`;
-    }
-    
-    // Build personalization context if provided
-    let personalizationContext = '';
-    if (personalization?.identity || personalization?.writingStyle) {
-      personalizationContext = '\n\nPersonalization Context:';
-      if (personalization.identity) {
-        personalizationContext += `\nAbout the Author: ${personalization.identity}`;
-      }
-      if (personalization.writingStyle) {
-        personalizationContext += `\nPreferred Writing Style: ${personalization.writingStyle}`;
-      }
-      personalizationContext += '\n\nIMPORTANT: You MUST adapt the entire content to match this context and style. This is a critical requirement.';
-    }
-    
-    const prompt = `You are an expert at synthesizing information from multiple video sources to create comprehensive educational content.
+    const category = contentType?.category ?? 'report';
 
-Topic: "${topic}"${personalizationContext}
+    const personalizationBlock = personalization?.identity || personalization?.writingStyle
+      ? [
+          '',
+          personalization.identity ? `About the author: ${personalization.identity}` : '',
+          personalization.writingStyle ? `Writing style they want: ${personalization.writingStyle}` : '',
+          'Follow this style throughout unless it conflicts with accuracy.',
+        ].filter(Boolean).join('\n')
+      : '';
 
-Video Sources:
-${videosWithTranscripts
-  .map(
-    (v, i) => `
-${i + 1}. "${v.title}" by ${v.channelName}
-   Duration: ${v.duration}
-   URL: ${v.url}
-   ${v.hasTranscript ? `Transcript:\n${v.transcript.substring(0, 10000)}` : 'No transcript available'}
-`
-  )
-  .join('\n---\n')}
+    const sources = buildSourceBlock(videos, transcripts, GENERATE_TRANSCRIPT_CHARS);
 
-Task: ${taskDescription}
+    const system = `You turn YouTube video transcripts into written content. Work only from the sources below; never add facts they do not contain.
+${CITATION_RULES}
+Transcripts are auto-generated: fix obvious mis-transcriptions, do not quote them verbatim. Write in the language of the topic unless the style guide says otherwise. Output well-formed markdown only, no preamble or closing remarks about the task.
+${personalizationBlock}
 
-${!contentType || contentType.category === 'report' || contentType.category === 'academic' ? `
-Your content should include:
-1. **Executive Summary**: Brief overview of key findings (2-3 paragraphs)
-2. **Key Concepts**: Main topics and ideas covered across all videos
-3. **Detailed Insights**: In-depth exploration of important points from each video
-4. **Synthesis**: How the videos complement each other, contradictions, and overall picture
-5. **Practical Takeaways**: Actionable insights and recommendations
-6. **Resources**: Reference to specific videos for different aspects
-` : ''}
+Topic: "${topic}"
 
-Format the output as well-structured markdown with clear headings and sections.`;
+Sources:
+${sources}`;
 
-    // Log the complete prompt with shortened transcripts for debugging
-    console.log('\n' + '='.repeat(80));
-    console.log('FINAL PROMPT SENT TO AI');
-    console.log('='.repeat(80));
-    console.log('\nModel:', modelId || 'default');
-    console.log('Content Type:', contentType?.name || 'Generic');
-    console.log('Has Custom Instructions:', !!customInstructions);
-    console.log('Has Personalization:', !!personalizationContext);
-    console.log('\n' + '-'.repeat(80));
-    console.log('PROMPT STRUCTURE:');
-    console.log('-'.repeat(80));
-    
-    // Create a shortened version for logging (first 500 chars of each transcript)
-    const shortenedPrompt = prompt.replace(
-      /Transcript:\n([\s\S]*?)(?=\n---\n|\n\nTask:)/g,
-      (match, transcript) => {
-        const shortened = transcript.substring(0, 500);
-        return `Transcript:\n${shortened}... [TRUNCATED FOR DISPLAY - FULL TRANSCRIPT SENT TO AI]`;
-      }
-    );
-    
-    console.log(shortenedPrompt);
-    console.log('\n' + '='.repeat(80));
-    console.log('END OF PROMPT');
-    console.log('='.repeat(80) + '\n');
+    const prompt = isRefine
+      ? [
+          `Revise the ${contentType?.name || 'document'} below about "${topic}".`,
+          `The change to make: ${refineInstruction}`,
+          'Rules for the revision:',
+          '- Apply the change and nothing else. Leave everything the instruction does not touch as it is.',
+          '- Keep every [n @ m:ss] citation that still applies, and cite any new claim you add.',
+          '- Keep the same format and structure unless the instruction asks to change it.',
+          '- Output the complete revised document in markdown. No preamble, no commentary, no diff.',
+          '',
+          'Current draft:',
+          currentContent,
+        ].join('\n')
+      : [
+          contentType
+            ? `Write a ${contentType.name} about "${topic}".\nFormat: ${contentType.description}.`
+            : `Write a comprehensive report about "${topic}".`,
+          FORMAT_RULES[category],
+          customInstructions
+            ? `Additional instructions from the user (these take priority over the format rules above): ${customInstructions}`
+            : '',
+        ].filter(Boolean).join('\n');
 
-    const model = getModel(modelId);
+    // Pro is admin-only; a non-admin asking for it is served Flash.
+    const model = getModel(await resolveModelId(auth.uid, modelId));
 
     // Create a streaming response
     const encoder = new TextEncoder();
@@ -152,10 +112,11 @@ Format the output as well-structured markdown with clear headings and sections.`
       async start(controller) {
         try {
           // Use Genkit's streaming API
-          const { stream: genkitStream } = await ai.generateStream({
+          const { stream: genkitStream, response } = await ai.generateStream({
             model,
+            system,
             prompt,
-            config: MODEL_CONFIGS.contentGeneration,
+            config: isRefine ? MODEL_CONFIGS.contentRefine : MODEL_CONFIGS.contentGeneration,
           });
 
           // Stream the chunks
@@ -168,8 +129,13 @@ Format the output as well-structured markdown with clear headings and sections.`
             }
           }
 
-          // Send completion signal
-          const completionData = JSON.stringify({ type: 'done' }) + '\n';
+          // A token-capped response is cut mid-sentence. The client saves what it
+          // received as a new version, so say so rather than letting `done` imply
+          // the document is complete.
+          const finishReason = (await response.catch(() => null))?.finishReason;
+          const truncated = finishReason === 'length';
+
+          const completionData = JSON.stringify({ type: 'done', truncated }) + '\n';
           controller.enqueue(encoder.encode(completionData));
           controller.close();
         } catch (error) {

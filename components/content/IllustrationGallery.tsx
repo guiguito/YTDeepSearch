@@ -2,17 +2,18 @@
 
 import { useState } from 'react';
 import { Illustration } from '@/types';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Download, Trash2, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import Image from 'next/image';
+import { apiFetch } from '@/lib/api/client';
 
 interface IllustrationGalleryProps {
   illustrations: Illustration[];
   defaultIllustrationId?: string;
   contentId: string;
-  userId: string;
   onUpdate?: () => void;
 }
 
@@ -20,7 +21,6 @@ export function IllustrationGallery({
   illustrations = [],
   defaultIllustrationId,
   contentId,
-  userId,
   onUpdate,
 }: IllustrationGalleryProps) {
   const [viewingIllustration, setViewingIllustration] = useState<Illustration | null>(null);
@@ -54,12 +54,10 @@ export function IllustrationGallery({
 
     setIsSettingDefault(true);
     try {
-      const response = await fetch('/api/set-default-illustration', {
+      const response = await apiFetch('/api/set-default-illustration', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentId,
-          userId,
           illustrationId: illustration.id,
         }),
       });
@@ -81,18 +79,16 @@ export function IllustrationGallery({
     }
   };
 
-  const handleDelete = async (illustration: Illustration) => {
-    if (!confirm('Are you sure you want to delete this illustration?')) return;
+  const [pendingDelete, setPendingDelete] = useState<Illustration | null>(null);
 
+  const handleDelete = async (illustration: Illustration) => {
     setIsDeleting(true);
     try {
       // Call API route to delete illustration
-      const response = await fetch('/api/delete-illustration', {
+      const response = await apiFetch('/api/delete-illustration', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentId,
-          userId,
           illustration,
           defaultIllustrationId,
         }),
@@ -204,7 +200,7 @@ export function IllustrationGallery({
                   Download
                 </Button>
                 <Button
-                  onClick={() => handleDelete(viewingIllustration)}
+                  onClick={() => setPendingDelete(viewingIllustration)}
                   variant="destructive"
                   className="gap-2"
                   disabled={isDeleting}
@@ -217,6 +213,18 @@ export function IllustrationGallery({
           </DialogContent>
         </Dialog>
       )}
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title="Delete illustration?"
+        description="The image will be permanently removed from storage. This cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (pendingDelete) await handleDelete(pendingDelete);
+          setPendingDelete(null);
+        }}
+      />
     </>
   );
 }

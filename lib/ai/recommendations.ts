@@ -8,36 +8,14 @@ export async function generateSearchRecommendations(
 ): Promise<SearchRecommendation[]> {
   const model = getModel(undefined, true); // Force Flash for recommendations
 
-  const prompt = `You are an expert at helping people learn new topics through YouTube videos.
+  const prompt = `The user just searched YouTube for "${topic}" and is looking at the results. Suggest ${count} follow-up searches that widen or deepen their learning.
 
-Topic: "${topic}"
+Rules:
+- None may be a rewording of "${topic}" itself. Each opens a distinct door: a prerequisite, a sub-topic, a common mistake, a comparison with an alternative, a real-world application, an advanced technique.
+- 2-6 words, no years, no filler. Same language as the topic.
+- reason: ≤12 words, says what the learner gains.
 
-Task: Generate ${count} refined search queries that would help someone learn more about "${topic}". 
-
-The recommendations should:
-1. Cover different angles or subtopics
-2. Progress from beginner to more advanced concepts
-3. Include practical and theoretical perspectives
-4. Be specific enough to find relevant videos
-5. Be diverse and complementary to each other
-
-IMPORTANT: Return ONLY a JSON array. Do not include any explanatory text before or after the JSON.
-
-JSON structure:
-[
-  {
-    "query": "specific search query",
-    "reason": "brief explanation of what this search will help with"
-  }
-]
-
-Example output:
-[
-  {
-    "query": "${topic} for beginners tutorial",
-    "reason": "Find introductory content to build foundational understanding"
-  }
-]`;
+Output JSON: [ { "query": string, "reason": string } ]`;
 
   try {
     const response = await ai.generate({
@@ -47,12 +25,6 @@ Example output:
       output: {
         format: 'json',
       },
-    });
-
-    console.log('AI Recommendations Response:', {
-      hasText: !!response.text,
-      textLength: response.text?.length || 0,
-      textPreview: response.text?.substring(0, 200)
     });
 
     // Check if response text is empty or invalid

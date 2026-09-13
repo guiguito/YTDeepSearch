@@ -96,55 +96,6 @@ export async function getVideoDetails(videoIds: string[]): Promise<YouTubeVideo[
   }
 }
 
-// Get single video details by ID
-export async function getVideoById(videoId: string): Promise<YouTubeVideo | null> {
-  const videos = await getVideoDetails([videoId]);
-  return videos[0] || null;
-}
-
-// Extract video ID from YouTube URL
-export function extractVideoId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/,
-    /youtube\.com\/embed\/([^&\n?#]+)/,
-    /youtube\.com\/v\/([^&\n?#]+)/,
-  ];
-
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1];
-  }
-
-  // If it's just the ID
-  if (/^[a-zA-Z0-9_-]{11}$/.test(url)) {
-    return url;
-  }
-
-  return null;
-}
-
-// Get channel statistics
-export async function getChannelStats(channelId: string): Promise<ChannelStats | null> {
-  try {
-    const response = await youtube.channels.list({
-      part: ['statistics'],
-      id: [channelId],
-    });
-
-    const channel = response.data.items?.[0];
-    if (!channel || !channel.statistics) return null;
-
-    return {
-      subscriberCount: parseInt(channel.statistics.subscriberCount || '0'),
-      videoCount: parseInt(channel.statistics.videoCount || '0'),
-      viewCount: parseInt(channel.statistics.viewCount || '0'),
-    };
-  } catch (error) {
-    console.error('Error getting channel stats:', error);
-    return null;
-  }
-}
-
 // Get multiple channel statistics
 export async function getMultipleChannelStats(
   channelIds: string[]

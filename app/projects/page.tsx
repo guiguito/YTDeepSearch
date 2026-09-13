@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatDate, formatDuration } from '@/lib/utils/dateUtils';
 import { Header } from '@/components/Header';
 import { useProjects } from '@/hooks/useProjects';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import {
 import Image from 'next/image';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '@/components/ui/breadcrumbs';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -64,9 +66,9 @@ export default function ProjectsPage() {
     return sorted;
   }, [projects, searchQuery, sortBy]);
 
-  const handleDelete = async (projectId: string, projectName: string) => {
-    if (!confirm(`Are you sure you want to delete "${projectName}"?`)) return;
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
 
+  const handleDelete = async (projectId: string) => {
     try {
       await deleteProject(projectId);
       toast.success('Project deleted successfully');
@@ -80,23 +82,6 @@ export default function ProjectsPage() {
     router.push(`/workspace?projectId=${projectId}&topic=${encodeURIComponent(topic)}&tab=selection`);
   };
 
-  const formatDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  };
-
-  const formatDuration = (seconds: number) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${minutes}m`;
-  };
 
   // Get stats
   const stats = {
@@ -316,7 +301,7 @@ export default function ProjectsPage() {
                       </Button>
 
                       <Button
-                        onClick={() => handleDelete(project.id, project.name)}
+                        onClick={() => setPendingDelete({ id: project.id, name: project.name })}
                         variant="ghost"
                         size="sm"
                         className="gap-2 text-destructive hover:text-destructive"
@@ -331,6 +316,18 @@ export default function ProjectsPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title="Delete project?"
+        description={pendingDelete ? `"${pendingDelete.name}" will be permanently deleted. This cannot be undone.` : undefined}
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (pendingDelete) await handleDelete(pendingDelete.id);
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 }

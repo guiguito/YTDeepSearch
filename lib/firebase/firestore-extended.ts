@@ -9,6 +9,7 @@ import {
   orderBy,
   limit,
   addDoc,
+  writeBatch,
   updateDoc,
   increment,
   type DocumentData,
@@ -34,31 +35,26 @@ const USERS_COLLECTION = 'users';
 export const searchHistoryDb = {
   // Add search to history
   create: async (userId: string, data: CreateSearchHistoryData): Promise<string> => {
-    try {
-      const db = getDb();
-      const historyCollection = collection(db, USERS_COLLECTION, userId, 'searchHistory');
-      
-      // Filter out undefined values - Firestore doesn't accept them
-      const cleanData: Record<string, string | number | string[]> = {
-        query: data.query,
-        timestamp: Date.now(),
-      };
-      
-      // Only add optional fields if they have values
-      if (data.resultCount !== undefined) {
-        cleanData.resultCount = data.resultCount;
-      }
-      if (data.videoIdsFound !== undefined && data.videoIdsFound.length > 0) {
-        cleanData.videoIdsFound = data.videoIdsFound;
-      }
-      
-      const docRef = await addDoc(historyCollection, cleanData);
-      
-      return docRef.id;
-    } catch (error) {
-      console.error('Error creating search history:', error);
-      throw error;
+    const db = getDb();
+    const historyCollection = collection(db, USERS_COLLECTION, userId, 'searchHistory');
+    
+    // Filter out undefined values - Firestore doesn't accept them
+    const cleanData: Record<string, string | number | string[]> = {
+      query: data.query,
+      timestamp: Date.now(),
+    };
+    
+    // Only add optional fields if they have values
+    if (data.resultCount !== undefined) {
+      cleanData.resultCount = data.resultCount;
     }
+    if (data.videoIdsFound !== undefined && data.videoIdsFound.length > 0) {
+      cleanData.videoIdsFound = data.videoIdsFound;
+    }
+    
+    const docRef = await addDoc(historyCollection, cleanData);
+    
+    return docRef.id;
   },
 
   // Get recent searches
@@ -100,21 +96,16 @@ export const searchHistoryDb = {
 
   // Clear all search history
   clearAll: async (userId: string): Promise<void> => {
-    try {
-      const db = getDb();
-      const historyCollection = collection(db, USERS_COLLECTION, userId, 'searchHistory');
-      const querySnapshot = await getDocs(historyCollection);
-      
-      const deletePromises: Promise<void>[] = [];
-      querySnapshot.forEach((document) => {
-        deletePromises.push(deleteDoc(document.ref));
-      });
-      
-      await Promise.all(deletePromises);
-    } catch (error) {
-      console.error('Error clearing search history:', error);
-      throw error;
-    }
+    const db = getDb();
+    const historyCollection = collection(db, USERS_COLLECTION, userId, 'searchHistory');
+    const querySnapshot = await getDocs(historyCollection);
+    
+    const deletePromises: Promise<void>[] = [];
+    querySnapshot.forEach((document) => {
+      deletePromises.push(deleteDoc(document.ref));
+    });
+    
+    await Promise.all(deletePromises);
   },
 };
 
@@ -122,31 +113,30 @@ export const searchHistoryDb = {
 export const generatedContentDb = {
   // Create new generated content
   create: async (userId: string, data: CreateGeneratedContentData): Promise<string> => {
-    try {
-      const db = getDb();
-      const contentCollection = collection(db, USERS_COLLECTION, userId, 'generatedContent');
-      
-      const now = Date.now();
-      // Initialize with first version
-      const initialVersion = {
-        version: 1,
-        content: data.content,
-        createdAt: now,
-      };
-      
-      const docRef = await addDoc(contentCollection, {
-        ...data,
-        createdAt: now,
-        updatedAt: now,
-        versions: [initialVersion],
-        currentVersion: 1,
-      });
-      
-      return docRef.id;
-    } catch (error) {
-      console.error('Error creating generated content:', error);
-      throw error;
-    }
+    const db = getDb();
+    const contentCollection = collection(db, USERS_COLLECTION, userId, 'generatedContent');
+    
+    const now = Date.now();
+
+    // Callers may already hold version history from edits made before the first
+    // save; keep it rather than collapsing everything back to a single v1.
+    const incoming = data as CreateGeneratedContentData & {
+      versions?: ContentVersion[];
+      currentVersion?: number;
+    };
+    const versions: ContentVersion[] = incoming.versions?.length
+      ? incoming.versions
+      : [{ version: 1, content: data.content, createdAt: now }];
+
+    const docRef = await addDoc(contentCollection, {
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+      versions,
+      currentVersion: incoming.currentVersion ?? versions[versions.length - 1].version,
+    });
+    
+    return docRef.id;
   },
 
   // Get single content item
@@ -192,38 +182,6 @@ export const generatedContentDb = {
       return contents;
     } catch (error) {
       console.error('Error getting all generated content:', error);
-      return [];
-    }
-  },
-
-  // Get content by type
-  getByType: async (
-    userId: string,
-    type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom'
-  ): Promise<GeneratedContent[]> => {
-    try {
-      const db = getDb();
-      const contentCollection = collection(db, USERS_COLLECTION, userId, 'generatedContent');
-      const q = query(
-        contentCollection,
-        where('type', '==', type),
-        orderBy('createdAt', 'desc')
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const contents: GeneratedContent[] = [];
-      
-      querySnapshot.forEach((doc) => {
-        contents.push({
-          id: doc.id,
-          userId,
-          ...doc.data(),
-        } as GeneratedContent);
-      });
-      
-      return contents;
-    } catch (error) {
-      console.error('Error getting content by type:', error);
       return [];
     }
   },
@@ -277,14 +235,9 @@ export const generatedContentDb = {
 
   // Delete content
   delete: async (userId: string, contentId: string): Promise<void> => {
-    try {
-      const db = getDb();
-      const docRef = doc(db, USERS_COLLECTION, userId, 'generatedContent', contentId);
-      await deleteDoc(docRef);
-    } catch (error) {
-      console.error('Error deleting generated content:', error);
-      throw error;
-    }
+    const db = getDb();
+    const docRef = doc(db, USERS_COLLECTION, userId, 'generatedContent', contentId);
+    await deleteDoc(docRef);
   },
 };
 
@@ -295,24 +248,19 @@ export const chatHistoryDb = {
     userId: string,
     data: CreateChatConversationData
   ): Promise<string> => {
-    try {
-      const db = getDb();
-      const conversationsCollection = collection(db, USERS_COLLECTION, userId, 'chatConversations');
-      
-      const now = Date.now();
-      const docRef = await addDoc(conversationsCollection, {
-        ...data,
-        messageCount: 0,
-        createdAt: now,
-        updatedAt: now,
-        lastMessageAt: now,
-      });
-      
-      return docRef.id;
-    } catch (error) {
-      console.error('Error creating conversation:', error);
-      throw error;
-    }
+    const db = getDb();
+    const conversationsCollection = collection(db, USERS_COLLECTION, userId, 'chatConversations');
+    
+    const now = Date.now();
+    const docRef = await addDoc(conversationsCollection, {
+      ...data,
+      messageCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: now,
+    });
+    
+    return docRef.id;
   },
 
   // Get single conversation
@@ -403,35 +351,31 @@ export const chatHistoryDb = {
     conversationId: string,
     data: CreateChatMessageData
   ): Promise<string> => {
-    try {
-      const db = getDb();
-      const messagesCollection = collection(
-        db,
-        USERS_COLLECTION,
-        userId,
-        'chatConversations',
-        conversationId,
-        'messages'
-      );
-      
-      const messageDoc = await addDoc(messagesCollection, {
-        ...data,
-        timestamp: Date.now(),
-      });
-      
-      // Update conversation metadata
-      const conversationRef = doc(db, USERS_COLLECTION, userId, 'chatConversations', conversationId);
-      await updateDoc(conversationRef, {
-        messageCount: increment(1),
-        lastMessageAt: Date.now(),
-        updatedAt: Date.now(),
-      });
-      
-      return messageDoc.id;
-    } catch (error) {
-      console.error('Error adding message:', error);
-      throw error;
-    }
+    const db = getDb();
+    const messagesCollection = collection(
+      db,
+      USERS_COLLECTION,
+      userId,
+      'chatConversations',
+      conversationId,
+      'messages'
+    );
+    
+    // One batch so the message and the parent's messageCount can't drift apart.
+    const now = Date.now();
+    const messageRef = doc(messagesCollection);
+    const conversationRef = doc(db, USERS_COLLECTION, userId, 'chatConversations', conversationId);
+
+    const batch = writeBatch(db);
+    batch.set(messageRef, { ...data, timestamp: now });
+    batch.update(conversationRef, {
+      messageCount: increment(1),
+      lastMessageAt: now,
+      updatedAt: now,
+    });
+    await batch.commit();
+
+    return messageRef.id;
   },
 
   // Get messages for conversation
@@ -471,34 +415,29 @@ export const chatHistoryDb = {
 
   // Delete conversation and all its messages
   deleteConversation: async (userId: string, conversationId: string): Promise<void> => {
-    try {
-      const db = getDb();
-      
-      // Delete all messages first
-      const messagesCollection = collection(
-        db,
-        USERS_COLLECTION,
-        userId,
-        'chatConversations',
-        conversationId,
-        'messages'
-      );
-      const messagesSnapshot = await getDocs(messagesCollection);
-      
-      const deletePromises: Promise<void>[] = [];
-      messagesSnapshot.forEach((document) => {
-        deletePromises.push(deleteDoc(document.ref));
-      });
-      
-      await Promise.all(deletePromises);
-      
-      // Delete conversation
-      const conversationRef = doc(db, USERS_COLLECTION, userId, 'chatConversations', conversationId);
-      await deleteDoc(conversationRef);
-    } catch (error) {
-      console.error('Error deleting conversation:', error);
-      throw error;
-    }
+    const db = getDb();
+    
+    // Delete all messages first
+    const messagesCollection = collection(
+      db,
+      USERS_COLLECTION,
+      userId,
+      'chatConversations',
+      conversationId,
+      'messages'
+    );
+    const messagesSnapshot = await getDocs(messagesCollection);
+    
+    const deletePromises: Promise<void>[] = [];
+    messagesSnapshot.forEach((document) => {
+      deletePromises.push(deleteDoc(document.ref));
+    });
+    
+    await Promise.all(deletePromises);
+    
+    // Delete conversation
+    const conversationRef = doc(db, USERS_COLLECTION, userId, 'chatConversations', conversationId);
+    await deleteDoc(conversationRef);
   },
 
   // Update conversation title

@@ -11,15 +11,6 @@ export function estimateTokenCount(text: string): number {
 }
 
 /**
- * Count tokens in multiple transcripts
- */
-export function countTranscriptTokens(transcripts: string[]): number {
-  return transcripts.reduce((total, transcript) => {
-    return total + estimateTokenCount(transcript);
-  }, 0);
-}
-
-/**
  * Format token count with appropriate units (K, M)
  */
 export function formatTokenCount(count: number): string {
@@ -48,11 +39,4 @@ export function getContextWarningLevel(tokenCount: number, maxTokens = 1000000):
   if (usage >= 80) return 'danger';
   if (usage >= 60) return 'warning';
   return 'safe';
-}
-
-/**
- * Get remaining context window tokens
- */
-export function getRemainingTokens(tokenCount: number, maxTokens = 1000000): number {
-  return Math.max(maxTokens - tokenCount, 0);
 }

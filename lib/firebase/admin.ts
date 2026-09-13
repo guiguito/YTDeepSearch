@@ -1,11 +1,13 @@
 import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 import { getStorage, Storage } from 'firebase-admin/storage';
+import { getAuth, Auth } from 'firebase-admin/auth';
 
 // Initialize Firebase Admin SDK for server-side operations
 let adminApp: App;
 let adminFirestore: Firestore;
 let adminStorage: Storage;
+let adminAuth: Auth;
 
 export const getAdminApp = (): App => {
   if (!adminApp) {
@@ -45,4 +47,11 @@ export const getAdminStorage = (): Storage => {
     adminStorage = getStorage(getAdminApp());
   }
   return adminStorage;
+};
+
+export const getAdminAuth = (): Auth => {
+  if (!adminAuth) {
+    adminAuth = getAuth(getAdminApp());
+  }
+  return adminAuth;
 };

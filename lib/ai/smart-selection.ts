@@ -2,6 +2,22 @@ import { ai, getModel, MODEL_CONFIGS } from './config';
 import { YouTubeVideo, VideoAnalysis, SmartSelectionResult, ChannelStats } from '@/types';
 
 // Analyze videos and select the best ones
+// Pulls every complete {...} object out of a possibly-truncated JSON array.
+function salvageAnalyses(jsonText: string): VideoAnalysis[] {
+  const out: VideoAnalysis[] = [];
+  for (const match of jsonText.matchAll(/\{[^{}]*\}/g)) {
+    try {
+      const obj = JSON.parse(match[0]);
+      if (typeof obj?.videoId === 'string' && typeof obj?.relevanceScore === 'number') {
+        out.push(obj as VideoAnalysis);
+      }
+    } catch {
+      // Incomplete trailing object - skip it.
+    }
+  }
+  return out;
+}
+
 export async function analyzeAndSelectVideos(
   videos: YouTubeVideo[],
   topic: string,
@@ -12,10 +28,6 @@ export async function analyzeAndSelectVideos(
 
   // Limit to top 20 videos to avoid overwhelming the AI with data
   const videosToAnalyze = videos.slice(0, 20);
-
-  console.log('=== Smart Selection Debug Info ===');
-  console.log('Total videos received:', videos.length);
-  console.log('Videos to analyze:', videosToAnalyze.length);
 
   // Prepare video information for analysis - keep only high-value metadata
   const videosInfo = videosToAnalyze.map((video) => {
@@ -33,89 +45,36 @@ export async function analyzeAndSelectVideos(
   });
 
   const videoInfoJSON = JSON.stringify(videosInfo, null, 2);
-  console.log('Video info JSON length:', videoInfoJSON.length, 'chars');
-  console.log('Approximate input tokens:', Math.ceil(videoInfoJSON.length / 4));
 
-  const prompt = `You are an expert at analyzing YouTube videos to find the best educational content on a specific topic.
+  const prompt = `You select the most useful YouTube videos for learning a topic, using only title, description, channel and stats.
 
 Topic: "${topic}"
+Recommend up to ${maxSelection} videos.
 
-Available Videos (JSON):
+Videos (JSON):
 ${videoInfoJSON}
 
-Task: Analyze these videos and select the top ${maxSelection} most valuable videos for learning about "${topic}".
+Score EVERY video on two independent 0-100 scales.
 
-Evaluation Criteria:
+relevanceScore — does this video teach THIS topic?
+- 90+: title and description are squarely about the topic.
+- 70: covers the topic as a major part, or a closely related angle.
+- <40: tangential, a different sub-field, or the topic is only mentioned.
 
-1. **Topic Relevance (0-100)**:
-   - Title directly addresses the topic: +30-50 points
-   - Description provides detailed coverage: +20-30 points
-   - Keyword alignment with search intent: +20 points
+qualityScore — is this likely a well-made teaching video?
+- Positive: clear descriptive title, structured description (chapters, outline), channel known for teaching, healthy views for its subscriber size, duration suited to the depth (roughly 8-60 min for most topics; longer only for full courses).
+- Negative: clickbait or ALL-CAPS titles, shorts/clips/compilations/reactions, vague or empty description, obvious spam.
+- Recency: small bonus for fast-moving topics (software, AI, finance). Ignore for timeless skills.
+- Big channels are not automatically better. Judge only from the data given; never invent production details.
 
-2. **Content Quality (0-100)**:
-   - Channel authority: higher subscriber count is a plus, but do NOT automatically prefer big channels over smaller ones with highly relevant, well-explained content.
-   - Engagement proxy: higher views per subscriber ratio is better.
-   - Comprehensive content indicators in title/description.
-   - Appropriate video length for the topic depth.
-   - Recency: when a video is more recent, give a small bonus only for fast-changing topics (e.g., tech, AI). For timeless skills, recency matters less.
-   - Professional presentation indicators inferred ONLY from title/description (clarity, structure, non-clickbait). Do not invent details about production quality.
+isRecommended: true for the best ${maxSelection} that score 70+ on both scales. If fewer qualify, still mark the top ${maxSelection}. Prefer at most 2 per channel and a mix of intro and deeper coverage.
 
-3. **Selection Strategy**:
-   - Prioritize diversity: at most 2 recommended videos from the same channel.
-   - Balance beginner and advanced content when possible.
-   - Prefer videos with clear learning outcomes.
-   - Consider complementary perspectives.
+reasoning: one sentence for the learner, in the topic's language, naming what the video covers ("Walks through X, Y and Z with a live demo"). Do not mention the scores.
 
-For each video, provide:
-- **videoId**: The video's ID
-- **relevanceScore** (0-100): How directly it addresses the topic
-- **qualityScore** (0-100): Overall production and content quality
-- **reasoning**: Clear, user-friendly explanation in 1-2 sentences. Focus on VALUE to the learner (e.g., "Comprehensive tutorial covering X, Y, and Z" or "Well-explained basics from authoritative channel")
-- **isRecommended**: true for videos you recommend to the user
-
-IMPORTANT:
-- Keep reasoning concise but INFORMATIVE for users.
-- As a rule of thumb, recommend videos scoring 70+ in BOTH relevance AND quality.
-- If no videos reach that level, still choose the best ${maxSelection} videos available and mark them as isRecommended: true.
-
-Return a valid JSON array with this exact structure:
-[
-  {
-    "videoId": "string",
-    "relevanceScore": number,
-    "qualityScore": number,
-    "reasoning": "string",
-    "isRecommended": boolean
-  }
-]
-
-Example output (for 2 videos):
-[
-  {
-    "videoId": "abc123",
-    "relevanceScore": 85,
-    "qualityScore": 88,
-    "reasoning": "Comprehensive tutorial from a reputable channel, covering all core concepts step by step.",
-    "isRecommended": true
-  },
-  {
-    "videoId": "xyz789",
-    "relevanceScore": 78,
-    "qualityScore": 82,
-    "reasoning": "Clear, practical walkthrough with real-world examples that complement the first video.",
-    "isRecommended": true
-  }
-]
-
-Do not include any markdown, code blocks, or explanatory text - ONLY the JSON array.`;
-
-  console.log('Full prompt length:', prompt.length, 'chars');
-  console.log('Approximate total input tokens:', Math.ceil(prompt.length / 4));
-  console.log('Model:', model);
-  console.log('Config:', MODEL_CONFIGS.smartSelection);
+Output: a JSON array with one object per input video:
+[ { "videoId": string, "relevanceScore": number, "qualityScore": number, "reasoning": string, "isRecommended": boolean } ]`;
 
   try {
-    console.log('Calling AI generate...');
     const response = await ai.generate({
       model,
       prompt,
@@ -123,13 +82,6 @@ Do not include any markdown, code blocks, or explanatory text - ONLY the JSON ar
       output: {
         format: 'json',
       },
-    });
-
-    console.log('AI Smart Selection Response:', {
-      hasText: !!response.text,
-      textLength: response.text?.length || 0,
-      textPreview: response.text?.substring(0, 200),
-      fullResponse: response.text // Log full response for debugging
     });
 
     // Check if response text is empty or invalid
@@ -152,10 +104,16 @@ Do not include any markdown, code blocks, or explanatory text - ONLY the JSON ar
     let analyses;
     try {
       analyses = JSON.parse(jsonText) as VideoAnalysis[];
-    } catch (parseError) {
-      console.error('Failed to parse AI response:', response.text);
-      console.error('Extracted JSON text:', jsonText);
-      throw parseError;
+    } catch {
+      // A long batch can get cut off mid-object. Salvage the complete entries
+      // rather than discarding a good partial result and falling all the way
+      // back to view-count ordering.
+      analyses = salvageAnalyses(jsonText);
+      if (analyses.length === 0) {
+        console.error('Failed to parse AI response:', response.text);
+        throw new Error('Could not parse any analyses from AI response');
+      }
+      console.warn(`AI response was truncated; salvaged ${analyses.length} complete analyses`);
     }
 
     // Validate the parsed result

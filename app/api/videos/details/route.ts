@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { YouTubeVideo } from '@/types';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY;
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'youtube');
+  if (limited) return limited;
+
   try {
     const { videoIds } = await request.json();
 

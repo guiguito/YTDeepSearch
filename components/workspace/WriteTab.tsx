@@ -20,11 +20,10 @@ import {
   RefreshCw,
   History,
   RotateCcw,
-  ImagePlus
-} from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { CONTENT_TYPES, ContentType, suggestContentTypes } from '@/lib/ai/contentTypes';
+  ImagePlus, Loader2 } from 'lucide-react';
+import { CitedMarkdown, toCitationSources, CitationSource } from '@/components/content/CitedMarkdown';
+import { Input } from '@/components/ui/input';
+import { CONTENT_TYPES, ContentType, suggestContentTypes, resolveContentType } from '@/lib/ai/contentTypes';
 import { exportToPDF, exportToDocx, exportToMarkdown } from '@/lib/utils/exportUtils';
 import { useGeneratedContent } from '@/hooks/useGeneratedContent';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
@@ -33,11 +32,19 @@ import { toast } from 'sonner';
 import { IllustrationModal } from '@/components/content/IllustrationModal';
 import { IllustrationGallery } from '@/components/content/IllustrationGallery';
 import { useAuth } from '@/lib/context/AuthContext';
+import { apiFetch, apiErrorMessage } from '@/lib/api/client';
 
 interface GeneratedContent {
   contentTypeId: string;
   content: string;
   generatedAt: Date;
+  /**
+   * The selection as it was when this was generated, in the order the model was
+   * given it. Citations are numbered against THIS, not against whatever is
+   * selected later — otherwise adding a video before saving silently repoints
+   * every [n] at the wrong source.
+   */
+  sources?: CitationSource[];
   versions?: Array<{
     version: number;
     content: string;
@@ -75,6 +82,11 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   const [isStreaming, setIsStreaming] = useState(false);
   const streamingContentRef = useRef<HTMLDivElement>(null);
   
+  // Refinement
+  const [refineInput, setRefineInput] = useState('');
+  const [isRefining, setIsRefining] = useState(false);
+  const [refiningContent, setRefiningContent] = useState('');
+
   // View mode
   const [isEditMode, setIsEditMode] = useState(false);
   const [editedContent, setEditedContent] = useState('');
@@ -135,25 +147,10 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       try {
         const content = await getContent(editContentId);
         if (content) {
-          // Map GeneratedContent type to ContentType ID
-          // e.g., 'twitter' -> 'twitter-thread', 'linkedin' -> 'linkedin-post'
-          const typeMapping: Record<string, string> = {
-            'twitter': 'twitter-thread',
-            'linkedin': 'linkedin-post',
-            'blog': 'blog-post',
-            'report': 'comprehensive-report',
-            'outline': 'executive-summary',
-            'custom': 'blog-post', // Default fallback
-          };
-          
-          const contentTypeId = typeMapping[content.type] || 'blog-post';
-          
-          console.log('Loading content:', {
-            savedType: content.type,
-            mappedTypeId: contentTypeId,
-            foundInTypes: CONTENT_TYPES.find(ct => ct.id === contentTypeId)
-          });
-          
+          // Prefer the exact id stored at generation time; older documents only
+          // carry the coarse bucket, which resolveContentType maps as best it can.
+          const contentTypeId = resolveContentType(content)?.id || 'blog-post';
+
           // Convert to local GeneratedContent format
           const localContent: GeneratedContent = {
             contentTypeId,
@@ -257,11 +254,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
   // Debug content type resolution
   useEffect(() => {
     if (activeContent) {
-      console.log('Active content debug:', {
-        contentTypeId: activeContent.contentTypeId,
-        foundType: activeContentType,
-        allTypeIds: CONTENT_TYPES.map(ct => ct.id)
-      });
     }
   }, [activeContent, activeContentType]);
   
@@ -279,9 +271,8 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     setError(undefined);
 
     try {
-      const response = await fetch('/api/generate/stream', {
+      const response = await apiFetch('/api/generate/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           videos: selectedVideos,
           topic,
@@ -297,7 +288,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       });
 
       if (!response.ok) {
-        throw new Error('Failed to generate content');
+        throw new Error(await apiErrorMessage(response, 'Failed to generate content'));
       }
 
       const reader = response.body?.getReader();
@@ -327,6 +318,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                   contentTypeId: contentType.id,
                   content: accumulatedContent,
                   generatedAt: new Date(),
+                  sources: toCitationSources(selectedVideos),
                   versions: [{
                     version: 1,
                     content: accumulatedContent,
@@ -372,6 +364,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     
     await exportToMarkdown(content, {
       title: topic || contentType?.name,
+      sources: activeContent.sources ?? toCitationSources(selectedVideos),
       filename,
     });
   };
@@ -384,6 +377,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     
     await exportToPDF(content, {
       title: topic || contentType?.name,
+      sources: activeContent.sources ?? toCitationSources(selectedVideos),
       filename,
     });
   };
@@ -396,6 +390,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     
     await exportToDocx(content, {
       title: topic || contentType?.name,
+      sources: activeContent.sources ?? toCitationSources(selectedVideos),
       filename,
     });
   };
@@ -419,18 +414,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
-  
-  const shareToLinkedIn = () => {
-    if (!activeContent) return;
-    const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`;
-    window.open(url, '_blank');
-  };
-  
-  const shareToFacebook = () => {
-    if (!activeContent) return;
-    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`;
-    window.open(url, '_blank');
-  };
+
   
   const toggleEditMode = () => {
     if (!isEditMode && activeContent) {
@@ -439,55 +423,151 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
     setIsEditMode(!isEditMode);
   };
   
-  const saveEdits = async () => {
-    if (activeContent) {
-      const updated = [...generatedContents];
-      const currentVersions = activeContent.versions || [];
-      const nextVersion = (activeContent.currentVersion || 1) + 1;
-      
-      // Add new version to history
-      const newVersion = {
-        version: nextVersion,
-        content: editedContent,
-        createdAt: Date.now(),
-      };
-      
-      const updatedContent = {
-        ...activeContent,
-        content: editedContent,
-        versions: [...currentVersions, newVersion],
-        currentVersion: nextVersion,
-      };
-      
-      updated[activeContentIndex] = updatedContent;
-      setGeneratedContents(updated);
-      setIsEditMode(false);
-      
-      // If this is loaded content, update it in the database
-      if (loadedContentId) {
-        try {
-          await updateContent(loadedContentId, {
-            content: editedContent,
-          });
-          toast.success('Changes saved to database');
-          removeEditContentIdFromUrl();
-        } catch (error) {
-          console.error('Error updating content in database:', error);
-          toast.error('Failed to save changes');
-        }
-      }
+  // Single write path for both manual edits and version restores: append a new
+  // version locally, then persist if this content is already in the database.
+  const persistContent = async (nextContent: string, successMessage: string) => {
+    if (!activeContent) return;
+
+    const currentVersions = activeContent.versions || [];
+    const nextVersion = (activeContent.currentVersion || 1) + 1;
+
+    const updated = [...generatedContents];
+    updated[activeContentIndex] = {
+      ...activeContent,
+      content: nextContent,
+      versions: [...currentVersions, { version: nextVersion, content: nextContent, createdAt: Date.now() }],
+      currentVersion: nextVersion,
+    };
+    setGeneratedContents(updated);
+    setIsEditMode(false);
+
+    if (!loadedContentId) {
+      // Not saved to the archive yet - the new version lives in local state only.
+      // Still say so, or a refine looks like it did nothing.
+      toast.success(`${successMessage} (not saved to the archive yet)`);
+      return;
+    }
+
+    try {
+      await updateContent(loadedContentId, { content: nextContent });
+      toast.success(successMessage);
+      removeEditContentIdFromUrl();
+    } catch (error) {
+      console.error('Error updating content in database:', error);
+      toast.error('Failed to save changes');
     }
   };
+
+  const REFINE_PRESETS = [
+    { label: 'Shorter', instruction: 'Make it significantly shorter. Cut repetition and padding, keep every distinct point and its citation.' },
+    { label: 'Longer', instruction: 'Expand it. Add depth and supporting detail from the sources, with citations for anything new.' },
+    { label: 'More technical', instruction: 'Raise the technical level. Use precise terminology and keep the specifics rather than generalising.' },
+    { label: 'Simpler', instruction: 'Make it easier to read. Plain language, shorter sentences, explain jargon on first use.' },
+    { label: 'More examples', instruction: 'Add concrete examples from the source videos, each with a citation.' },
+  ];
+
+  /**
+   * Rewrites the active document through the model and commits the result as a
+   * new version. Deliberately separate from generateContent: that one appends a
+   * new entry and computes its index from a stale closure, which would be wrong
+   * here — a refine has to land on the document the user is looking at.
+   */
+  const refineContent = async (instruction: string) => {
+    if (!activeContent || !instruction.trim() || isRefining || isGenerating) return;
+
+    // Refine the text the user can actually see, so an open editor buffer is not
+    // silently discarded.
+    const base = isEditMode ? editedContent : activeContent.content;
+
+    setIsRefining(true);
+    setRefiningContent('');
+    setError(undefined);
+
+    try {
+      const response = await apiFetch('/api/generate/stream', {
+        method: 'POST',
+        body: JSON.stringify({
+          videos: selectedVideos,
+          topic,
+          format: 'markdown',
+          contentType: activeContent.contentTypeId,
+          modelId,
+          refineInstruction: instruction,
+          currentContent: base,
+          personalization: preferences?.identity || preferences?.writingStyle ? {
+            identity: preferences.identity,
+            writingStyle: preferences.writingStyle,
+          } : undefined,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await apiErrorMessage(response, 'Failed to refine content'));
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let accumulated = '';
+      let truncated = false;
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          for (const line of decoder.decode(value, { stream: true }).split('\n').filter(l => l.trim())) {
+            try {
+              const data = JSON.parse(line);
+              if (data.type === 'chunk') {
+                accumulated += data.content;
+                setRefiningContent(accumulated);
+              } else if (data.type === 'error') {
+                throw new Error(data.message);
+              } else if (data.type === 'done') {
+                truncated = !!data.truncated;
+              }
+            } catch (parseError) {
+              console.error('Error parsing refine chunk:', parseError);
+            }
+          }
+        }
+      }
+
+      if (!accumulated.trim()) throw new Error('The model returned nothing');
+
+      if (truncated) {
+        // Never quietly commit a half-document as a version.
+        setError('The refined version was cut off before it finished. Nothing was saved — try a narrower instruction.');
+        return;
+      }
+
+      setRefineInput('');
+      await persistContent(accumulated, 'Refined');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to refine content';
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsRefining(false);
+      setRefiningContent('');
+    }
+  };
+
+  const saveEdits = async () => {
+    await persistContent(editedContent, 'Changes saved to database');
+  };
   
-  const restoreVersion = (version: number) => {
+  // Restoring commits a new version whose content is the old one, so the button
+  // does what it says rather than quietly seeding the editor and waiting for a save.
+  const restoreVersion = async (version: number) => {
     if (!activeContent || !activeContent.versions) return;
-    
+
     const versionToRestore = activeContent.versions.find(v => v.version === version);
     if (!versionToRestore) return;
-    
+
     setEditedContent(versionToRestore.content);
-    setIsEditMode(true);
     setShowVersionHistory(false);
+    await persistContent(versionToRestore.content, `Restored version ${version}`);
   };
   
   const formatVersionDate = (timestamp: number): string => {
@@ -543,10 +623,13 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
         currentVersion?: number;
       } = {
         type: mappedType,
+        contentTypeId: contentType?.id,
         title: `${contentType?.name || 'Content'}: ${topic}`,
         content,
         topic,
-        videoIds: selectedVideos.map(v => v.id),
+        // Generation-time sources, not the live selection — see GeneratedContent.sources.
+        videoIds: (activeContent.sources ?? toCitationSources(selectedVideos)).map(src => src.videoId),
+        sources: activeContent.sources ?? toCitationSources(selectedVideos),
         projectId: projectId || undefined,
       };
 
@@ -717,18 +800,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
               >
                 𝕏 Twitter
               </button>
-              <button 
-                onClick={shareToLinkedIn}
-                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
-              >
-                💼 LinkedIn
-              </button>
-              <button 
-                onClick={shareToFacebook}
-                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm"
-              >
-                📘 Facebook
-              </button>
             </div>
             </div>
           </div>
@@ -860,7 +931,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
                 prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500
                 min-h-[400px]">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingContent}</ReactMarkdown>
+                <CitedMarkdown content={streamingContent} sources={toCitationSources(selectedVideos)} />
                 {isStreaming && (
                   <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse" />
                 )}
@@ -1045,7 +1116,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                   illustrations={activeContent.illustrations || []}
                   defaultIllustrationId={activeContent.defaultIllustrationId}
                   contentId={loadedContentId}
-                  userId={user.uid}
                   onUpdate={refreshIllustrations}
                 />
               )}
@@ -1068,7 +1138,65 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
                 prose-th:border prose-th:border-slate-400 dark:prose-th:border-slate-500 prose-th:bg-slate-100 dark:prose-th:bg-slate-800 prose-th:px-4 prose-th:py-2 prose-th:text-left prose-th:font-semibold
                 prose-td:border prose-td:border-slate-300 dark:prose-td:border-slate-600 prose-td:px-4 prose-td:py-2
                 prose-thead:border-b-2 prose-thead:border-slate-400 dark:prose-thead:border-slate-500">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeContent.content}</ReactMarkdown>
+                <CitedMarkdown
+                    content={isRefining && refiningContent ? refiningContent : activeContent.content}
+                    sources={activeContent.sources ?? toCitationSources(selectedVideos)}
+                    showLegend={!isRefining}
+                  />
+                {isRefining && (
+                  <span className="inline-block w-2 h-4 ml-1 bg-primary animate-pulse" />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Refine: change the draft without starting over. */}
+          {activeContent && (
+            <div className="px-6 pb-6">
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-1">
+                    Refine
+                  </span>
+                  {REFINE_PRESETS.map(preset => (
+                    <Button
+                      key={preset.label}
+                      variant="outline"
+                      size="sm"
+                      disabled={isRefining || isGenerating}
+                      onClick={() => refineContent(preset.instruction)}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={refineInput}
+                    onChange={(e) => setRefineInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        refineContent(refineInput);
+                      }
+                    }}
+                    placeholder="or describe a change — e.g. 'rewrite the intro to lead with the cost argument'"
+                    disabled={isRefining || isGenerating}
+                  />
+                  <Button
+                    onClick={() => refineContent(refineInput)}
+                    disabled={isRefining || isGenerating || !refineInput.trim()}
+                  >
+                    {isRefining ? (
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" strokeWidth={1.5} />Refining</>
+                    ) : (
+                      'Apply'
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                  Refining saves the result as a new version — the current one stays in History.
+                </p>
               </div>
             </div>
           )}
@@ -1093,7 +1221,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           isOpen={showIllustrationModal}
           onClose={() => setShowIllustrationModal(false)}
           contentId={loadedContentId}
-          userId={user.uid}
           content={isEditMode ? editedContent : activeContent.content}
           onChange={refreshIllustrations}
         />

@@ -3,6 +3,7 @@
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { parseDuration } from '@/lib/utils/dateUtils';
 import { ChevronDown, ChevronUp, Target, Search as SearchIcon, BookOpen, GraduationCap } from 'lucide-react';
 import { SearchResultGroup } from '@/types';
 import { VideoCard } from '@/components/video/VideoCard';
@@ -53,17 +54,6 @@ export default function SearchResultCard({
   const config = typeConfig[group.type];
   const Icon = config.icon;
 
-  // Helper function to convert duration string to seconds
-  const durationToSeconds = (duration: string): number => {
-    // Duration format: "HH:MM:SS" or "MM:SS" or "SS"
-    const parts = duration.split(':').map(Number).reverse();
-    let seconds = 0;
-    if (parts[0]) seconds += parts[0]; // seconds
-    if (parts[1]) seconds += parts[1] * 60; // minutes
-    if (parts[2]) seconds += parts[2] * 3600; // hours
-    return seconds;
-  };
-
   // Sort results
   const sortedResults = [...group.results].sort((a, b) => {
     if (group.sortBy === 'date') {
@@ -71,7 +61,7 @@ export default function SearchResultCard({
     } else if (group.sortBy === 'views') {
       return (b.viewCount || 0) - (a.viewCount || 0);
     } else if (group.sortBy === 'duration') {
-      return durationToSeconds(b.duration) - durationToSeconds(a.duration);
+      return parseDuration(b.duration) - parseDuration(a.duration);
     }
     return 0; // relevance - keep original order
   });

@@ -8,12 +8,12 @@ import { Loader2, Sparkles, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { Illustration } from '@/types';
 import Image from 'next/image';
+import { apiFetch } from '@/lib/api/client';
 
 interface IllustrationModalProps {
   isOpen: boolean;
   onClose: () => void;
   contentId: string;
-  userId: string;
   content: string;
   onChange?: () => void;
 }
@@ -22,7 +22,6 @@ export function IllustrationModal({
   isOpen,
   onClose,
   contentId,
-  userId,
   content,
   onChange,
 }: IllustrationModalProps) {
@@ -34,12 +33,10 @@ export function IllustrationModal({
   const generateIllustration = useCallback(async (prompt?: string, setAsDefault: boolean = false) => {
     setIsGenerating(true);
     try {
-      const response = await fetch('/api/generate-illustration', {
+      const response = await apiFetch('/api/generate-illustration', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentId,
-          userId,
           content: prompt ? undefined : content,
           prompt,
           setAsDefault,
@@ -69,7 +66,7 @@ export function IllustrationModal({
     } finally {
       setIsGenerating(false);
     }
-  }, [contentId, userId, content, onChange]);
+  }, [contentId, content, onChange]);
 
   const handleGenerateNew = () => {
     generateIllustration(editedPrompt);
@@ -79,12 +76,10 @@ export function IllustrationModal({
     if (!currentIllustration) return;
 
     try {
-      const response = await fetch('/api/set-default-illustration', {
+      const response = await apiFetch('/api/set-default-illustration', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentId,
-          userId,
           illustrationId: currentIllustration.id,
         }),
       });

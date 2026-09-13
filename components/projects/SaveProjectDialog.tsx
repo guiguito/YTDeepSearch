@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { parseDuration } from '@/lib/utils/dateUtils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,19 +68,7 @@ export function SaveProjectDialog({
 
     try {
       const videoIds = videos.map(v => v.id);
-      const totalDuration = videos.reduce((sum, v) => {
-        // Parse duration string (e.g., "10:30" or "1:20:15")
-        const parts = v.duration.split(':').map(Number);
-        let seconds = 0;
-        if (parts.length === 3) {
-          seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
-        } else if (parts.length === 2) {
-          seconds = parts[0] * 60 + parts[1];
-        } else {
-          seconds = parts[0];
-        }
-        return sum + seconds;
-      }, 0);
+      const totalDuration = videos.reduce((sum, v) => sum + parseDuration(v.duration), 0);
 
       let resultProjectId: string | null = null;
 

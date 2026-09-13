@@ -16,6 +16,7 @@ import { InsightsTab } from '@/components/create/InsightsTab';
 import { ChatTab } from '@/components/create/ChatTab';
 import { WriteTab } from '@/components/workspace/WriteTab';
 import { ContentCreatedTab } from '@/components/workspace/ContentCreatedTab';
+import { useAuth } from '@/lib/context/AuthContext';
 
 type TabValue = 'selection' | 'insights' | 'chat' | 'write' | 'content';
 
@@ -30,6 +31,7 @@ function WorkspaceContent() {
     setSelectedModel,
     isSearching,
   } = useApp();
+  const { isAdmin } = useAuth();
   
   const [localModel, setLocalModel] = useState<ModelId>(globalModel);
   
@@ -101,17 +103,21 @@ function WorkspaceContent() {
               )}
             </div>
             <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-xs text-muted-foreground mb-1">AI Model</div>
-                <ModelSelector 
-                  selectedModel={localModel}
-                  onModelChange={(model) => {
-                    setLocalModel(model);
-                    setSelectedModel(model);
-                  }}
-                  label="AI Model"
-                />
-              </div>
+              {/* Model choice is admin-only; everyone else runs on Flash. The
+                  server enforces this independently — see lib/api/auth.ts. */}
+              {isAdmin && (
+                <div className="text-right">
+                  <div className="text-xs text-muted-foreground mb-1">AI Model</div>
+                  <ModelSelector 
+                    selectedModel={localModel}
+                    onModelChange={(model) => {
+                      setLocalModel(model);
+                      setSelectedModel(model);
+                    }}
+                    label="AI Model"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

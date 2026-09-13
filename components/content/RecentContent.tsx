@@ -5,7 +5,8 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Clock, FileText, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+import { resolveContentType } from '@/lib/ai/contentTypes';
+import { formatRelativeTime } from '@/lib/utils/dateUtils';
 
 interface RecentContentProps {
   maxContent?: number;
@@ -14,21 +15,6 @@ interface RecentContentProps {
 export function RecentContent({ maxContent = 3 }: RecentContentProps) {
   const { contents, loading } = useGeneratedContent();
   const router = useRouter();
-
-  const formatDate = (timestamp: number) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
 
   if (loading) {
     return (
@@ -63,7 +49,7 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
   return (
     <div className="space-y-3">
       {recentContents.map((content) => {
-        const contentType = CONTENT_TYPES.find(ct => ct.id === content.type);
+        const contentType = resolveContentType(content);
         
         return (
           <Card
@@ -92,7 +78,7 @@ export function RecentContent({ maxContent = 3 }: RecentContentProps) {
                   )}
                   <span className="flex items-center gap-1">
                     <Clock className="w-3 h-3" strokeWidth={1.5} />
-                    {formatDate(content.createdAt)}
+                    {formatRelativeTime(content.createdAt)}
                   </span>
                 </div>
               </div>

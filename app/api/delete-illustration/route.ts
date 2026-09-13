@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ApiResponse } from '@/types';
 import { deleteIllustration } from '@/lib/firebase/storage';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 interface DeleteIllustrationRequest {
   contentId: string;
-  userId: string;
   illustration: {
     id: string;
     url: string;
@@ -17,17 +17,20 @@ interface DeleteIllustrationRequest {
   defaultIllustrationId?: string;
 }
 
-interface DeleteIllustrationResponse {
-  success: boolean;
-  newDefaultId?: string;
-}
 
-export async function POST(request: NextRequest): Promise<NextResponse<ApiResponse<DeleteIllustrationResponse>>> {
+export async function POST(request: NextRequest): Promise<Response> {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'cheap');
+  if (limited) return limited;
+
   try {
     const body: DeleteIllustrationRequest = await request.json();
-    const { contentId, userId, illustration, defaultIllustrationId } = body;
+    const { contentId, illustration, defaultIllustrationId } = body;
+    // Ownership comes from the verified token, never the request body.
+    const userId = auth.uid;
 
-    if (!contentId || !userId || !illustration) {
+    if (!contentId || !illustration) {
       return NextResponse.json({
         success: false,
         error: { message: 'Missing required fields' },

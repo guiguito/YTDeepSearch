@@ -1,23 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ApiResponse } from '@/types';
 import { getAdminFirestore } from '@/lib/firebase/admin';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 interface SetDefaultIllustrationRequest {
   contentId: string;
-  userId: string;
   illustrationId: string;
 }
 
-interface SetDefaultIllustrationResponse {
-  success: boolean;
-}
 
-export async function POST(request: NextRequest): Promise<NextResponse<ApiResponse<SetDefaultIllustrationResponse>>> {
+export async function POST(request: NextRequest): Promise<Response> {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'cheap');
+  if (limited) return limited;
+
   try {
     const body: SetDefaultIllustrationRequest = await request.json();
-    const { contentId, userId, illustrationId } = body;
+    const { contentId, illustrationId } = body;
+    // Ownership comes from the verified token, never the request body: these
+    // routes use the Admin SDK and bypass firestore.rules entirely.
+    const userId = auth.uid;
 
-    if (!contentId || !userId || !illustrationId) {
+    if (!contentId || !illustrationId) {
       return NextResponse.json({
         success: false,
         error: { message: 'Missing required fields' },

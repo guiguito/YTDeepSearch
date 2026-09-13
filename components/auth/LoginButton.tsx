@@ -25,7 +25,7 @@ export const LoginButton: React.FC = () => {
       <button
         onClick={handleGoogleSignIn}
         disabled={loading}
-        className="px-4 py-2 bg-white border border-gray-300 rounded-lg shadow-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="px-4 py-2 rounded-lg shadow-sm flex items-center justify-center gap-2 border text-sm font-medium transition-colors bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-slate-800 dark:text-gray-100 dark:border-slate-600 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? (
           <span>Signing in...</span>
@@ -54,7 +54,7 @@ export const LoginButton: React.FC = () => {
         )}
       </button>
       {error && (
-        <p className="text-sm text-red-600 text-center">{error}</p>
+        <p className="text-sm text-red-600 dark:text-red-400 text-center">{error}</p>
       )}
     </div>
   );

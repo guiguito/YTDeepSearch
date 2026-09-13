@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchVideos } from '@/lib/services/youtube';
 import { ApiResponse, YouTubeSearchResult } from '@/types';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'youtube');
+  if (limited) return limited;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const query = searchParams.get('q');
@@ -38,6 +45,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'youtube');
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { query, pageToken } = body as {

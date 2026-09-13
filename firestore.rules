@@ -12,23 +12,23 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
     
-    // Transcripts collection - shared cache accessible by all
+    // Shared transcript cache. Written server-side with the Admin SDK, which
+    // bypasses these rules; clients read it through /api/transcripts and never
+    // touch it directly. Deny all direct access.
     match /transcripts/{videoId} {
-      // Anyone can read cached transcripts
-      allow read: if true;
-      
-      // Allow writes for caching (transcripts are public data)
-      // TODO: Add rate limiting in production
-      allow create, update: if true;
-      
-      // No deletion of shared cache
-      allow delete: if false;
+      allow read, write: if false;
     }
     
     // Users collection - private user data
     match /users/{userId} {
-      // Users can only read/write their own data
-      allow read, write: if isOwner(userId);
+      // Owner-writable, with one exception: isAdmin gates the expensive Pro
+      // model, so the client must never be able to grant it to itself. Only the
+      // Admin SDK (which bypasses these rules) or the Firebase console can set it.
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(['isAdmin']);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']);
       
       // User projects subcollection
       match /projects/{projectId} {
@@ -37,16 +37,6 @@ service cloud.firestore {
       
       // User preferences subcollection
       match /preferences/{preferencesId} {
-        allow read, write: if isOwner(userId);
-      }
-      
-      // User selections subcollection
-      match /selections/{selectionId} {
-        allow read, write: if isOwner(userId);
-      }
-      
-      // User generated documents subcollection
-      match /documents/{documentId} {
         allow read, write: if isOwner(userId);
       }
       
@@ -70,15 +60,6 @@ service cloud.firestore {
         }
       }
       
-      // Legacy chat history (keeping for backwards compatibility)
-      match /chats/{chatId} {
-        allow read, write: if isOwner(userId);
-        
-        // Chat messages subcollection
-        match /messages/{messageId} {
-          allow read, write: if isOwner(userId);
-        }
-      }
     }
     
     // Deny all other access

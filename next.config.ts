@@ -30,6 +30,21 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Legacy routes, all folded into /workspace. No in-app links point here.
+  async redirects() {
+    return [
+      { source: '/dashboard', destination: '/workspace?tab=selection', permanent: false },
+      {
+        source: '/create',
+        has: [{ type: 'query', key: 'tab', value: 'generate' }],
+        destination: '/workspace?tab=write',
+        permanent: false,
+      },
+      { source: '/create', destination: '/workspace?tab=chat', permanent: false },
+      { source: '/chat', destination: '/workspace?tab=chat', permanent: false },
+      { source: '/generate', destination: '/workspace?tab=write', permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

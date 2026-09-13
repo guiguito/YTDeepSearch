@@ -16,6 +16,7 @@ import { YouTubeVideo } from '@/types';
 import { Loader2, Check, X, ExternalLink, Eye, Clock, Calendar } from 'lucide-react';
 import Image from 'next/image';
 import { formatRelativeTime } from '@/lib/utils/dateUtils';
+import { apiFetch } from '@/lib/api/client';
 
 interface AddVideoDialogProps {
   open: boolean;
@@ -54,9 +55,8 @@ export function AddVideoDialog({ open, onOpenChange, onAddVideo }: AddVideoDialo
     setVideo(null);
 
     try {
-      const response = await fetch('/api/video-info', {
+      const response = await apiFetch('/api/video-info', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: input.trim() }),
       });
 

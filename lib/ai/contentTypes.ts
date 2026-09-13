@@ -117,3 +117,36 @@ export function suggestContentTypes(
 
   return suggestions;
 }
+// Documents store a coarse `type` for filtering plus, since 2026, the exact
+// CONTENT_TYPES id. Older documents only have the coarse value, so fall back to
+// the best representative of that bucket.
+const COARSE_TYPE_FALLBACK: Record<string, string> = {
+  blog: 'blog-post',
+  twitter: 'twitter-thread',
+  linkedin: 'linkedin-post',
+  report: 'comprehensive-report',
+  outline: 'executive-summary',
+  custom: 'blog-post',
+};
+
+export function resolveContentType(content: {
+  contentTypeId?: string;
+  type?: string;
+}): ContentType | undefined {
+  const id = content.contentTypeId || COARSE_TYPE_FALLBACK[content.type ?? ''];
+  return id ? getContentTypeById(id) : undefined;
+}
+
+/** Display label for a coarse stored `type`, which spans several content types. */
+export const COARSE_TYPE_LABELS: Record<string, string> = {
+  blog: 'Articles & Tutorials',
+  twitter: 'Twitter/X Threads',
+  linkedin: 'LinkedIn Posts',
+  report: 'Reports & Analysis',
+  outline: 'Summaries',
+  custom: 'Other',
+};
+
+export function coarseTypeLabel(type: string): string {
+  return COARSE_TYPE_LABELS[type] || type;
+}

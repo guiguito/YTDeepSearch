@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, ReactNode } from 'react';
 import { SelectedVideo, YouTubeVideo, VideoTranscript, SearchResultGroup, SearchRecommendation } from '@/types';
 import { estimateTokenCount } from '@/lib/utils/tokenUtils';
+import { apiFetch } from '@/lib/api/client';
 
 // Available models
 export const AVAILABLE_MODELS = {
@@ -130,9 +131,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Fetch transcript for a single video
   const fetchTranscript = async (videoId: string) => {
     try {
-      const response = await fetch('/api/transcripts', {
+      const response = await apiFetch('/api/transcripts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           videos: selectedVideos.filter(v => v.id === videoId)
         }),
@@ -156,9 +156,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     
     setIsLoadingTranscripts(true);
     try {
-      const response = await fetch('/api/transcripts', {
+      const response = await apiFetch('/api/transcripts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ videos: selectedVideos }),
       });
       

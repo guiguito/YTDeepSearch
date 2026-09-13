@@ -8,7 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Search, Sparkles, Video, FolderOpen, FileText } from 'lucide-react';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
 import { useApp } from '@/lib/context/AppContext';
-import { UserMenu, LoginButton, useAuth, AuthModal } from '@/components/auth';
+import { UserMenu } from '@/components/auth/UserMenu';
+import { LoginButton } from '@/components/auth/LoginButton';
+import { AuthModal } from '@/components/auth/AuthModal';
+import { useAuth } from '@/lib/context/AuthContext';
 import { RecentProjects } from '@/components/projects/RecentProjects';
 import { RecentContent } from '@/components/content/RecentContent';
 

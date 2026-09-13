@@ -1,36 +1,55 @@
 import jsPDF from 'jspdf';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
-import MarkdownIt from 'markdown-it';
+import type { CitationSource } from '@/types';
 
-const md = new MarkdownIt();
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 interface ExportOptions {
   title?: string;
   filename?: string;
+  sources?: CitationSource[];
 }
 
-// Convert markdown to plain text while preserving structure
+/**
+ * Appends a numbered Sources section so an exported file is self-contained —
+ * the inline [n @ m:ss] citations are meaningless in a .docx or .pdf without it.
+ * Markdown, so it flows through all three exporters unchanged.
+ */
+function withSources(content: string, sources?: CitationSource[]): string {
+  if (!sources?.length) return content;
+
+  const list = sources
+    .map((s, i) => {
+      const url = s.url || `https://www.youtube.com/watch?v=${s.videoId}`;
+      const name = [s.title, s.channelName].filter(Boolean).join(' — ') || s.videoId;
+      return `${i + 1}. ${name}\n   ${url}`;
+    })
+    .join('\n');
+
+  return `${content}\n\n## Sources\n\n${list}\n`;
+}
+
+// Strip markdown syntax, keeping the text and its line structure.
+// ponytail: regex-level, not a parser — fine for the PDF text dump. Swap in a
+// real markdown AST walk if PDFs ever need real styling.
 function markdownToPlainText(markdown: string): string {
-  // Parse markdown to HTML
-  const html = md.render(markdown);
-  
-  // Convert HTML to plain text with some formatting preserved
-  return html
-    .replace(/<h[1-6][^>]*>/gi, '\n\n')
-    .replace(/<\/h[1-6]>/gi, '\n')
-    .replace(/<p[^>]*>/gi, '\n')
-    .replace(/<\/p>/gi, '')
-    .replace(/<strong[^>]*>/gi, '**')
-    .replace(/<\/strong>/gi, '**')
-    .replace(/<em[^>]*>/gi, '*')
-    .replace(/<\/em>/gi, '*')
-    .replace(/<li[^>]*>/gi, '• ')
-    .replace(/<\/li>/gi, '\n')
-    .replace(/<ul[^>]*>|<\/ul>/gi, '\n')
-    .replace(/<ol[^>]*>|<\/ol>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]*>/g, '') // Remove any remaining HTML tags
-    .replace(/\n\s*\n\s*\n/g, '\n\n') // Clean up multiple newlines
+  return markdown
+    .replace(/^#{1,6}\s+/gm, '')          // headings
+    .replace(/^\s*[-*+]\s+/gm, '• ')      // bullets
+    .replace(/^\s*>\s?/gm, '')            // blockquotes
+    .replace(/```[^\n]*\n?|`/g, '')       // code fences and inline code
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images -> label
+    .replace(/^\s*([-*_]\s*){3,}$/gm, '') // horizontal rules
+    .replace(/\n\s*\n\s*\n+/g, '\n\n')    // collapse blank runs
     .trim();
 }
 
@@ -133,6 +152,7 @@ function parseMarkdownForDocx(markdown: string): Paragraph[] {
 }
 
 export async function exportToPDF(content: string, options: ExportOptions = {}): Promise<void> {
+  content = withSources(content, options.sources);
   const { title = 'Document', filename = 'document.pdf' } = options;
   
   const pdf = new jsPDF();
@@ -184,6 +204,7 @@ export async function exportToPDF(content: string, options: ExportOptions = {}):
 }
 
 export async function exportToDocx(content: string, options: ExportOptions = {}): Promise<void> {
+  content = withSources(content, options.sources);
   const { title = 'Document', filename = 'document.docx' } = options;
   
   const paragraphs = parseMarkdownForDocx(content);
@@ -212,17 +233,11 @@ export async function exportToDocx(content: string, options: ExportOptions = {})
   const blob = await Packer.toBlob(doc);
   
   // Create download link
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }
 
 export async function exportToMarkdown(content: string, options: ExportOptions = {}): Promise<void> {
+  content = withSources(content, options.sources);
   const { title, filename = 'document.md' } = options;
   
   let finalContent = content;
@@ -233,12 +248,5 @@ export async function exportToMarkdown(content: string, options: ExportOptions =
   }
   
   const blob = new Blob([finalContent], { type: 'text/markdown' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }

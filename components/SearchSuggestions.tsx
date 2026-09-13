@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { TrendingUp, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useSearchHistory } from '@/hooks/useSearchHistory';
+import { apiFetch } from '@/lib/api/client';
 
 interface SearchSuggestionsProps {
   query: string;
@@ -38,7 +39,7 @@ export function SearchSuggestions({
       }
 
       try {
-        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}`);
+        const response = await apiFetch(`/api/suggestions?q=${encodeURIComponent(query)}`);
         const data = await response.json();
 
         if (data.success && data.data.suggestions.length > 0) {

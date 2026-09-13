@@ -51,18 +51,6 @@ export interface VideoTranscript {
   fetchedAt: Date;
 }
 
-export interface CachedTranscript {
-  videoId: string;
-  transcript: string;
-  title: string;
-  description: string;
-  channelName: string;
-  duration: string;
-  fetchedAt: number;
-  language: string;
-}
-
-// AI Selection Types
 export interface VideoAnalysis {
   videoId: string;
   relevanceScore: number;
@@ -105,16 +93,25 @@ export interface ContentGenerationResponse {
 }
 
 // Chat Types
+/**
+ * One numbered source behind an AI answer or document, in the order citations
+ * were numbered against. `duration` is what lets the renderer reject a cited
+ * timestamp that falls past the end of the video.
+ */
+export interface CitationSource {
+  videoId: string;
+  title?: string;
+  channelName?: string;
+  url?: string;
+  duration?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
-  sources?: {
-    videoId: string;
-    title: string;
-    timestamp?: string;
-  }[];
+  sources?: CitationSource[];
 }
 
 export interface ChatContext {
@@ -135,12 +132,7 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   message: string;
-  sources?: {
-    videoId: string;
-    title: string;
-    timestamp?: string;
-    excerpt: string;
-  }[];
+  sources?: CitationSource[];
 }
 
 // API Response Types
@@ -186,25 +178,39 @@ export interface AppMode {
   topic: string;
 }
 
-// Database Schema Types
-export interface DbTranscript {
-  video_id: string;
-  transcript: string;
+/**
+ * A selected video as persisted on a Project. Everything the Selection tab needs
+ * to rebuild a selection verbatim — including the AI's scores and reasoning,
+ * which used to be dropped on every save. `description` is deliberately absent:
+ * projectDb.getAll() loads every field of every project to render the grid, and
+ * YouTube descriptions run to several KB each.
+ */
+export interface ProjectVideo {
+  id: string;
   title: string;
-  description: string;
-  channel_name: string;
+  thumbnail: string;
+  channelName: string;
+  channelId: string;
   duration: string;
-  fetched_at: number;
-  language: string;
+  viewCount: number;
+  publishedAt: string;
+  url: string;
+  isAiSelected: boolean;
+  selectionReason?: string;
+  relevanceScore?: number;
+  qualityScore?: number;
+  addedAt: number; // epoch ms
 }
 
-// Project/Workspace Types
+// Database Schema Types
 export interface Project {
   id: string;
   name: string;
   description?: string;
   topic: string;
   videoIds: string[];
+  /** Full selection snapshot. Absent on projects created before this shipped. */
+  videos?: ProjectVideo[];
   createdAt: number; // timestamp
   updatedAt: number; // timestamp
   lastAccessedAt: number; // timestamp
@@ -220,6 +226,7 @@ export interface CreateProjectData {
   description?: string;
   topic: string;
   videoIds: string[];
+  videos?: ProjectVideo[];
   tags?: string[];
   thumbnail?: string;
   videoCount: number;
@@ -231,6 +238,7 @@ export interface UpdateProjectData {
   description?: string;
   topic?: string;
   videoIds?: string[];
+  videos?: ProjectVideo[];
   tags?: string[];
   thumbnail?: string;
   videoCount?: number;
@@ -285,8 +293,6 @@ export interface ContentVersion {
   version: number;
   content: string;
   createdAt: number;
-  editedBy?: string; // user who made the edit
-  changeDescription?: string; // optional description of what changed
 }
 
 // Illustration Types
@@ -303,11 +309,19 @@ export interface GeneratedContent {
   id: string;
   userId: string;
   projectId?: string;
+  /** Coarse bucket, used for the archive filter dropdowns and queries. */
   type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
+  /** Exact CONTENT_TYPES id (e.g. 'news-article'). Absent on pre-2026 documents. */
+  contentTypeId?: string;
   title: string;
   content: string;
   topic: string;
   videoIds: string[];
+  /**
+   * Sources in the order citations were numbered against at generation time.
+   * Lets the archive resolve [n] chips without the live selection in scope.
+   */
+  sources?: CitationSource[];
   customInstructions?: string;
   tokenCount?: number;
   createdAt: number;
@@ -321,10 +335,16 @@ export interface GeneratedContent {
 export interface CreateGeneratedContentData {
   projectId?: string;
   type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
+  contentTypeId?: string;
   title: string;
   content: string;
   topic: string;
   videoIds: string[];
+  /**
+   * Sources in the order citations were numbered against at generation time.
+   * Lets the archive resolve [n] chips without the live selection in scope.
+   */
+  sources?: CitationSource[];
   customInstructions?: string;
   tokenCount?: number;
 }
@@ -359,12 +379,7 @@ export interface ChatMessageRecord {
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
-  sources?: {
-    videoId: string;
-    title: string;
-    timestamp?: string;
-    excerpt?: string;
-  }[];
+  sources?: CitationSource[];
 }
 
 export interface CreateChatConversationData {
@@ -381,10 +396,5 @@ export interface CreateChatConversationData {
 export interface CreateChatMessageData {
   role: 'user' | 'assistant';
   content: string;
-  sources?: {
-    videoId: string;
-    title: string;
-    timestamp?: string;
-    excerpt?: string;
-  }[];
+  sources?: CitationSource[];
 }

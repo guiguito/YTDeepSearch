@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateSearchQueries } from '@/lib/ai/search-queries';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'ai-light');
+  if (limited) return limited;
+
   try {
     const { userInput } = await request.json();
 
@@ -12,11 +19,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.log('Generating search queries for:', userInput);
-
     const result = await generateSearchQueries(userInput);
-
-    console.log('Generated queries:', result);
 
     return NextResponse.json(result);
   } catch (error) {

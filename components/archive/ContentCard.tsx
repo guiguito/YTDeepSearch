@@ -16,9 +16,10 @@ import {
   Tag,
   Edit,
 } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { formatRelativeTime } from '@/lib/utils/dateUtils';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { exportToMarkdown, exportToPDF, exportToDocx } from '@/lib/utils/exportUtils';
-import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+import { resolveContentType } from '@/lib/ai/contentTypes';
 import Image from 'next/image';
 
 interface ContentCardProps {
@@ -32,7 +33,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   const [copied, setCopied] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   
-  const contentType = CONTENT_TYPES.find(ct => ct.id === content.type);
+  const contentType = resolveContentType(content);
   const contentPreview = content.content.slice(0, 200) + (content.content.length > 200 ? '...' : '');
   const defaultIllustration = useMemo(() => {
     if (!content.illustrations || content.illustrations.length === 0) return undefined;
@@ -54,9 +55,9 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
     }
   };
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this content?')) return;
-    
     setIsDeleting(true);
     try {
       await onDelete(content.id);
@@ -68,6 +69,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   const handleExportMarkdown = async () => {
     await exportToMarkdown(content.content, {
       title: content.title,
+      sources: content.sources,
       filename: `${content.title}.md`,
     });
   };
@@ -75,6 +77,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   const handleExportPDF = async () => {
     await exportToPDF(content.content, {
       title: content.title,
+      sources: content.sources,
       filename: `${content.title}.pdf`,
     });
   };
@@ -82,6 +85,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
   const handleExportDocx = async () => {
     await exportToDocx(content.content, {
       title: content.title,
+      sources: content.sources,
       filename: `${content.title}.docx`,
     });
   };
@@ -114,7 +118,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
               </Badge>
               <span className="flex items-center gap-1">
                 <Calendar className="w-3 h-3" strokeWidth={1.5} />
-                {formatDistanceToNow(new Date(content.createdAt), { addSuffix: true })}
+                {formatRelativeTime(content.createdAt)}
               </span>
             </div>
           </div>
@@ -219,7 +223,7 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
 
           {/* Delete */}
           <Button
-            onClick={handleDelete}
+            onClick={() => setConfirmOpen(true)}
             disabled={isDeleting}
             variant="ghost"
             size="sm"
@@ -229,6 +233,15 @@ export function ContentCard({ content, onDelete, onView, onEdit }: ContentCardPr
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Delete content?"
+        description={`"${content.title}" will be permanently deleted. This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={handleDelete}
+      />
     </Card>
   );
 }

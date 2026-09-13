@@ -2,8 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { analyzeAndSelectVideos } from '@/lib/ai/smart-selection';
 import { getMultipleChannelStats } from '@/lib/services/youtube';
 import { ApiResponse, SmartSelectionResult, YouTubeVideo } from '@/types';
+import { requireUser, isDenied } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'ai-heavy');
+  if (limited) return limited;
+
   try {
     const body = await request.json();
     const { videos, topic, maxSelection } = body as {

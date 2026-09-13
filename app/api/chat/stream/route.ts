@@ -1,24 +1,25 @@
 import { NextRequest } from 'next/server';
-import { ai, getModel, MODEL_CONFIGS } from '@/lib/ai/config';
+import { ai, getModel, MODEL_CONFIGS, CHAT_TRANSCRIPT_CHARS } from '@/lib/ai/config';
 import { getMultipleTranscripts } from '@/lib/services/transcript';
+import { buildSourceBlock, CITATION_RULES } from '@/lib/ai/sources';
 import { ChatRequest } from '@/types';
 import { ModelId } from '@/lib/context/AppContext';
+import { requireUser, isDenied, resolveModelId } from '@/lib/api/auth';
+import { rateLimit } from '@/lib/api/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser(request);
+  if (isDenied(auth)) return auth.error;
+  const limited = rateLimit(auth.uid, 'ai-heavy');
+  if (limited) return limited;
+
   try {
     const body = await request.json() as ChatRequest & { modelId?: ModelId };
     const { message, context, history, modelId, personalization } = body;
     
-    // Log received personalization data
-    console.log('\n=== CHAT STREAM API RECEIVED ===');
-    console.log('Personalization:', personalization);
-    console.log('Has identity:', !!personalization?.identity);
-    console.log('Has writingStyle:', !!personalization?.writingStyle);
-    console.log('=== END CHAT STREAM API ===\n');
-
     if (!message) {
       return new Response(
         JSON.stringify({ error: 'Message is required' }),
@@ -36,58 +37,42 @@ export async function POST(request: NextRequest) {
     // Fetch transcripts
     const transcripts = await getMultipleTranscripts(context.videos);
 
-    // Prepare video information with transcripts
-    const videosWithTranscripts = context.videos.map((video) => {
-      const transcript = transcripts.get(video.id);
-      return {
-        id: video.id,
-        title: video.title,
-        channelName: video.channelName,
-        transcript: transcript?.transcript || 'No transcript available',
-      };
-    });
 
-    // Build conversation history
-    const conversationHistory = (history || [])
-      .slice(-5) // Last 5 messages for context
-      .map(msg => `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`)
-      .join('\n');
-    
-    // Build personalization context if provided
-    let personalizationContext = '';
-    if (personalization?.identity || personalization?.writingStyle) {
-      personalizationContext = '\n\nPersonalization Context:';
-      if (personalization.identity) {
-        personalizationContext += `\nAbout the User: ${personalization.identity}`;
-      }
-      if (personalization.writingStyle) {
-        personalizationContext += `\nPreferred Communication Style: ${personalization.writingStyle}`;
-      }
-      personalizationContext += '\n\nIMPORTANT: You MUST adapt your responses to match this context and style. This is a critical requirement.';
-      
-      console.log('=== CHAT STREAM PERSONALIZATION INJECTED ===');
-      console.log('Personalization Context:', personalizationContext);
-    } else {
-      console.log('=== CHAT STREAM NO PERSONALIZATION ===');
-    }
+    // Real multi-turn history (last 5 messages) instead of a flattened string
+    const messages = (history || [])
+      .slice(-5)
+      .map((msg) => ({
+        role: msg.role === 'user' ? ('user' as const) : ('model' as const),
+        content: [{ text: msg.content }],
+      }));
 
-    const prompt = `You are a helpful AI assistant with access to YouTube video transcripts on the topic: "${context.topic}".${personalizationContext}
+    const personalizationBlock = personalization?.identity || personalization?.writingStyle
+      ? [
+          '',
+          personalization.identity ? `About the user: ${personalization.identity}` : '',
+          personalization.writingStyle ? `Communication style they want: ${personalization.writingStyle}` : '',
+          'Follow this style throughout unless it conflicts with accuracy.',
+        ].filter(Boolean).join('\n')
+      : '';
 
-Available Videos:
-${videosWithTranscripts
-  .map(
-    (v, i) => `${i + 1}. "${v.title}" by ${v.channelName}
-   Transcript: ${v.transcript.substring(0, 5000)}...`
-  )
-  .join('\n---\n')}
+    const sources = buildSourceBlock(context.videos, transcripts, CHAT_TRANSCRIPT_CHARS);
 
-${conversationHistory ? `\nPrevious Conversation:\n${conversationHistory}\n` : ''}
+    const system = `You are a study assistant. The user picked ${context.videos.length} YouTube videos on "${context.topic}" and you have their transcripts. Answer questions about them.
 
-User Question: ${message}
+Rules:
+- Ground every claim in the transcripts. Quote short phrases when useful.
+${CITATION_RULES}
+- If the transcripts do not cover the question, say so in one sentence, then answer briefly from general knowledge and mark it clearly as not from the videos.
+- When videos disagree, say who says what.
+- Transcripts are auto-generated: fix obvious mis-transcriptions silently, never quote them as-is.
+- Reply in the language the user writes in. Match the length to the question: one paragraph for a simple question, structured markdown (headings, lists, bold key terms) for broad ones. No preamble, no "Great question".
+${personalizationBlock}
 
-Please provide a helpful, accurate response based on the video content. If the information isn't in the videos, say so. Use markdown formatting for better readability.`;
+Sources:
+${sources}`;
 
-    const model = getModel(modelId);
+    // Pro is admin-only; a non-admin asking for it is served Flash.
+    const model = getModel(await resolveModelId(auth.uid, modelId));
 
     // Create a streaming response
     const encoder = new TextEncoder();
@@ -97,7 +82,9 @@ Please provide a helpful, accurate response based on the video content. If the i
           // Use Genkit's streaming API
           const { stream: genkitStream } = await ai.generateStream({
             model,
-            prompt,
+            system,
+            messages,
+            prompt: message,
             config: MODEL_CONFIGS.chat,
           });
 

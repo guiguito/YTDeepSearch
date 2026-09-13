@@ -175,7 +175,6 @@ export function useChatHistory() {
       );
       
       if (success) {
-        console.log('Icebreakers saved successfully to Firestore');
         // Refresh in background to ensure sync
         loadConversations();
       } else {
@@ -197,10 +196,8 @@ export function useChatHistory() {
     projectId: string,
     data: CreateChatConversationData
   ): Promise<string | null> => {
-    console.log('getOrCreateConversationByProjectId called:', { projectId, userId: user?.uid });
     
     if (!user?.uid) {
-      console.log('User not logged in, cannot create conversation');
       setError('You must be logged in');
       return null;
     }
@@ -209,11 +206,9 @@ export function useChatHistory() {
       setError(null);
       
       // First, try to find existing conversation for this project
-      console.log('Looking for existing conversation...');
       const existing = await chatHistoryDb.getConversationByProjectId(user.uid, projectId);
       
       if (existing) {
-        console.log('Found existing conversation:', existing.id, 'with icebreakers:', existing.icebreakers);
         // Set current conversation and load its messages
         setCurrentConversation(existing.id);
         // Update conversations array immediately if this conversation isn't already in it
@@ -231,7 +226,6 @@ export function useChatHistory() {
         return existing.id;
       }
       
-      console.log('No existing conversation, creating new one...');
       // If no existing conversation, create a new one with projectId
       const conversationData: CreateChatConversationData = {
         ...data,
@@ -239,7 +233,6 @@ export function useChatHistory() {
       };
       
       const id = await chatHistoryDb.createConversation(user.uid, conversationData);
-      console.log('Created new conversation:', id);
       setCurrentConversation(id);
       await loadConversations();
       return id;

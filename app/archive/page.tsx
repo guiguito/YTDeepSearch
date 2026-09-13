@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, Suspense } from 'react';
+import { useState, useMemo, Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { ContentCard } from '@/components/archive/ContentCard';
@@ -20,9 +20,8 @@ import {
   SortDesc,
   Calendar,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
+import { CitedMarkdown } from '@/components/content/CitedMarkdown';
+import { resolveContentType, coarseTypeLabel } from '@/lib/ai/contentTypes';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 
@@ -30,6 +29,7 @@ function ArchivePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const projectId = searchParams.get('projectId');
+  const contentId = searchParams.get('contentId');
   const { contents, deleteContent, loading } = useGeneratedContent();
   
   // Search and filter state
@@ -104,6 +104,13 @@ function ArchivePageContent() {
   const handleView = (content: GeneratedContent) => {
     setViewingContent(content);
   };
+
+  // Deep link from Home's "Recent Content" cards: /archive?contentId=<id>
+  useEffect(() => {
+    if (!contentId || loading) return;
+    const match = contents.find((c) => c.id === contentId);
+    if (match) setViewingContent(match);
+  }, [contentId, contents, loading]);
   
   const handleEdit = (content: GeneratedContent) => {
     // Navigate to workspace with the project and content ID for editing
@@ -192,10 +199,10 @@ function ArchivePageContent() {
               >
                 <option value="all">All Types</option>
                 {availableTypes.map(type => {
-                  const contentType = CONTENT_TYPES.find(ct => ct.id === type);
+                  const label = coarseTypeLabel(type);
                   return (
                     <option key={type} value={type}>
-                      {contentType?.name || type}
+                      {label}
                     </option>
                   );
                 })}
@@ -246,7 +253,7 @@ function ArchivePageContent() {
               )}
               {selectedType !== 'all' && (
                 <Badge variant="secondary" className="gap-1">
-                  Type: {CONTENT_TYPES.find(ct => ct.id === selectedType)?.name || selectedType}
+                  Type: {coarseTypeLabel(selectedType)}
                   <button
                     onClick={() => setSelectedType('all')}
                     className="ml-1 hover:text-destructive"
@@ -338,7 +345,7 @@ function ArchivePageContent() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <span className="text-2xl">
-                    {CONTENT_TYPES.find(ct => ct.id === viewingContent.type)?.icon || '📄'}
+                    {resolveContentType(viewingContent)?.icon || '📄'}
                   </span>
                   {viewingContent.title}
                 </DialogTitle>
@@ -358,9 +365,11 @@ function ArchivePageContent() {
 
                 {/* Content */}
                 <div className="prose prose-slate max-w-none dark:prose-invert">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {viewingContent.content}
-                  </ReactMarkdown>
+                  <CitedMarkdown
+                    content={viewingContent.content}
+                    sources={viewingContent.sources ?? viewingContent.videoIds.map((id: string) => ({ videoId: id }))}
+                    showLegend={!!viewingContent.sources?.length}
+                  />
                 </div>
               </div>
             </>
