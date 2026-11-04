@@ -25,11 +25,9 @@
 4. Create credentials → API Key
 5. Copy the key
 
-#### Google AI (Gemini) API
-1. Visit [Google AI Studio](https://aistudio.google.com/app/apikey)
-2. Click "Get API Key"
-3. Create or select a project
-4. Copy the key
+#### OpenRouter API
+1. Visit [openrouter.ai/keys](https://openrouter.ai/keys)
+2. Create a key and copy it
 
 ### Step 2: Configure Environment
 
@@ -37,7 +35,9 @@ Edit `.env.local` and add your keys:
 
 ```env
 YOUTUBE_API_KEY=paste_your_youtube_key_here
-GOOGLE_AI_API_KEY=paste_your_gemini_key_here
+OPENROUTER_API_KEY=paste_your_openrouter_key_here
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017
+OPENROUTER_MODEL_IMAGE=black-forest-labs/flux-3-image-klein
 ```
 
 ### Step 3: Test the Backend

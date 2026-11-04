@@ -1,4 +1,4 @@
-import { ai, getModel, MODEL_CONFIGS } from './config';
+import { ai, MODEL, MODEL_CONFIGS } from './config';
 import { SearchRecommendation } from '@/types';
 
 // Generate search recommendations based on topic
@@ -6,7 +6,6 @@ export async function generateSearchRecommendations(
   topic: string,
   count: number = 5
 ): Promise<SearchRecommendation[]> {
-  const model = getModel(undefined, true); // Force Flash for recommendations
 
   const prompt = `The user just searched YouTube for "${topic}" and is looking at the results. Suggest ${count} follow-up searches that widen or deepen their learning.
 
@@ -19,12 +18,9 @@ Output JSON: [ { "query": string, "reason": string } ]`;
 
   try {
     const response = await ai.generate({
-      model,
+      model: MODEL,
       prompt,
       config: MODEL_CONFIGS.recommendations,
-      output: {
-        format: 'json',
-      },
     });
 
     // Check if response text is empty or invalid

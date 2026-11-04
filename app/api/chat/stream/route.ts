@@ -1,10 +1,9 @@
 import { NextRequest } from 'next/server';
-import { ai, getModel, MODEL_CONFIGS, CHAT_TRANSCRIPT_CHARS } from '@/lib/ai/config';
+import { ai, MODEL, MODEL_CONFIGS, CHAT_TRANSCRIPT_CHARS } from '@/lib/ai/config';
 import { getMultipleTranscripts } from '@/lib/services/transcript';
 import { buildSourceBlock, CITATION_RULES } from '@/lib/ai/sources';
 import { ChatRequest } from '@/types';
-import { ModelId } from '@/lib/context/AppContext';
-import { requireUser, isDenied, resolveModelId } from '@/lib/api/auth';
+import { requireUser, isDenied } from '@/lib/api/auth';
 import { rateLimit } from '@/lib/api/rate-limit';
 
 export const runtime = 'nodejs';
@@ -17,8 +16,8 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const body = await request.json() as ChatRequest & { modelId?: ModelId };
-    const { message, context, history, modelId, personalization } = body;
+    const body = await request.json() as ChatRequest;
+    const { message, context, history, personalization } = body;
     
     if (!message) {
       return new Response(
@@ -71,9 +70,6 @@ ${personalizationBlock}
 Sources:
 ${sources}`;
 
-    // Pro is admin-only; a non-admin asking for it is served Flash.
-    const model = getModel(await resolveModelId(auth.uid, modelId));
-
     // Create a streaming response
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -81,7 +77,7 @@ ${sources}`;
         try {
           // Use Genkit's streaming API
           const { stream: genkitStream } = await ai.generateStream({
-            model,
+            model: MODEL,
             system,
             messages,
             prompt: message,

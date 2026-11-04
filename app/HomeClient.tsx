@@ -231,7 +231,7 @@ export default function HomeClient() {
 
         {/* Footer */}
         <footer className="mt-16 text-center text-sm text-muted-foreground">
-          <p>Powered by YouTube Data API & Google Gemini AI</p>
+          <p>Powered by YouTube Data API & OpenRouter</p>
         </footer>
       </div>
 

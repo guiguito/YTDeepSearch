@@ -19,7 +19,7 @@ An intelligent YouTube video learning application that helps users curate, analy
 - Firebase Authentication with Google Sign-In
 - Firestore database with cloud transcript caching
 - YouTube API integration
-- GenKit AI services (Gemini 2.0 Flash/Pro)
+- GenKit AI services via OpenRouter
 - All API routes implemented
 - Complete type system
 - Responsive UI with auth components
@@ -41,7 +41,7 @@ See **[prds.md](./prds.md)** for full product requirements.
 - Node.js 18+ 
 - Firebase account (free tier works)
 - YouTube Data API v3 key
-- Google AI (Gemini) API key
+- OpenRouter API key
 
 ### Installation
 
@@ -75,10 +75,9 @@ Follow **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for:
 3. Create API Key
 4. Add to `.env.local` as `YOUTUBE_API_KEY`
 
-**Google AI (Gemini)**
-1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey)
-2. Get API Key
-3. Add to `.env.local` as `GOOGLE_AI_API_KEY`
+**OpenRouter**
+1. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys)
+2. Add to `.env.local` as `OPENROUTER_API_KEY`, plus `OPENROUTER_MODEL` (text) and `OPENROUTER_MODEL_IMAGE` (illustrations)
 
 ## 🛠️ Tech Stack
 
@@ -88,7 +87,7 @@ Follow **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for:
 - **Backend**: Firebase App Hosting
 - **Database**: Cloud Firestore
 - **Authentication**: Firebase Auth (Google Sign-In)
-- **AI**: GenKit SDK with Google Gemini 2.0
+- **AI**: GenKit SDK (compat-oai plugin) on OpenRouter
 - **APIs**: YouTube Data API v3
 
 ## 📁 Project Structure

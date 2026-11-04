@@ -1,4 +1,4 @@
-import { ai, getModel, MODEL_CONFIGS } from './config';
+import { ai, MODEL, MODEL_CONFIGS } from './config';
 
 export interface GeneratedSearchQuery {
   query: string;
@@ -15,7 +15,6 @@ export interface SearchQueryResult {
 export async function generateSearchQueries(
   userInput: string
 ): Promise<SearchQueryResult> {
-  const model = getModel(undefined, true); // Force Flash for query generation
 
   const prompt = `You write YouTube search queries for someone who wants to learn something.
 
@@ -50,12 +49,9 @@ Example — input "learn photography":
 
   try {
     const response = await ai.generate({
-      model,
+      model: MODEL,
       prompt,
       config: MODEL_CONFIGS.recommendations,
-      output: {
-        format: 'json',
-      },
     });
 
     if (!response.text || response.text.trim() === '') {

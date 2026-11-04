@@ -6,8 +6,7 @@ import { Header } from '@/components/Header';
 import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Search, BarChart, MessageSquare, PenLine, FileText, Sparkles } from 'lucide-react';
-import { useApp, ModelId } from '@/lib/context/AppContext';
-import { ModelSelector } from '@/components/ModelSelector';
+import { useApp } from '@/lib/context/AppContext';
 import { Card } from '@/components/ui/card';
 
 // Tab components (will be created/imported)
@@ -16,7 +15,6 @@ import { InsightsTab } from '@/components/create/InsightsTab';
 import { ChatTab } from '@/components/create/ChatTab';
 import { WriteTab } from '@/components/workspace/WriteTab';
 import { ContentCreatedTab } from '@/components/workspace/ContentCreatedTab';
-import { useAuth } from '@/lib/context/AuthContext';
 
 type TabValue = 'selection' | 'insights' | 'chat' | 'write' | 'content';
 
@@ -27,14 +25,9 @@ function WorkspaceContent() {
     topic, 
     currentProjectId,
     currentProjectName,
-    selectedModel: globalModel, 
-    setSelectedModel,
     isSearching,
   } = useApp();
-  const { isAdmin } = useAuth();
-  
-  const [localModel, setLocalModel] = useState<ModelId>(globalModel);
-  
+    
   // Get tab from URL or default to 'selection'
   const initialTab = (searchParams.get('tab') as TabValue) || 'selection';
   const [activeTab, setActiveTab] = useState<TabValue>(initialTab);
@@ -46,11 +39,6 @@ function WorkspaceContent() {
       setActiveTab(tabFromUrl);
     }
   }, [searchParams, activeTab]);
-
-  // Sync localModel with globalModel
-  useEffect(() => {
-    setLocalModel(globalModel);
-  }, [globalModel]);
 
   // Update URL when tab changes
   const handleTabChange = (value: string) => {
@@ -77,7 +65,7 @@ function WorkspaceContent() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
       <Header />
       
-      {/* Top Bar with Breadcrumbs and Model Selector */}
+      {/* Top Bar with Breadcrumbs */}
       <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
         <div className="max-w-7xl mx-auto px-4 py-3">
           {/* Breadcrumbs */}
@@ -90,7 +78,7 @@ function WorkspaceContent() {
             />
           </div>
           
-          {/* Project Info and Model Selector */}
+          {/* Project Info */}
           <div className="flex items-center justify-between">
             <div>
               {topic && (
@@ -100,23 +88,6 @@ function WorkspaceContent() {
                     {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
                   </p>
                 </>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              {/* Model choice is admin-only; everyone else runs on Flash. The
-                  server enforces this independently — see lib/api/auth.ts. */}
-              {isAdmin && (
-                <div className="text-right">
-                  <div className="text-xs text-muted-foreground mb-1">AI Model</div>
-                  <ModelSelector 
-                    selectedModel={localModel}
-                    onModelChange={(model) => {
-                      setLocalModel(model);
-                      setSelectedModel(model);
-                    }}
-                    label="AI Model"
-                  />
-                </div>
               )}
             </div>
           </div>
@@ -179,7 +150,6 @@ function WorkspaceContent() {
                   key={currentProjectId || 'chat'}
                   selectedVideos={selectedVideos}
                   topic={topic}
-                  modelId={localModel}
                 />
               </div>
             ) : (
@@ -197,7 +167,6 @@ function WorkspaceContent() {
               <WriteTab 
                 selectedVideos={selectedVideos}
                 topic={topic}
-                modelId={localModel}
                 projectId={currentProjectId}
               />
             ) : (

@@ -1,6 +1,5 @@
 import { NextRequest } from 'next/server';
-import { getAdminAuth, getAdminFirestore } from '@/lib/firebase/admin';
-import { ModelId } from '@/lib/context/AppContext';
+import { getAdminAuth } from '@/lib/firebase/admin';
 
 export type AuthResult = { uid: string } | { error: Response };
 
@@ -37,41 +36,3 @@ export async function requireUser(request: NextRequest): Promise<AuthResult> {
 
 export const isDenied = (result: AuthResult): result is { error: Response } => 'error' in result;
 
-const FLASH: ModelId = 'gemini-3-flash-preview';
-
-/**
- * Mirrors the test getModel() uses to route a request to Pro
- * (lib/ai/config.ts), so authorisation and routing cannot disagree.
- */
-export const isProModel = (modelId?: string): boolean => !!modelId && modelId.includes('pro');
-
-/**
- * The model this user is actually allowed to use.
- *
- * Pro costs materially more per call, so it is limited to profiles carrying
- * `isAdmin: true`. Hiding the dropdown enforces nothing on its own — both stream
- * routes take `modelId` from the request body, so this is the only place the
- * limit is real.
- *
- * A non-admin asking for Pro is quietly served Flash rather than rejected: they
- * did not choose the model, and a 403 would turn a stale client-side selection
- * into a broken generation.
- *
- * Costs nothing on the default path — a non-Pro request never reads Firestore.
- */
-export async function resolveModelId(uid: string, requested?: ModelId): Promise<ModelId | undefined> {
-  if (!isProModel(requested)) return requested;
-
-  try {
-    // Admin SDK: bypasses firestore.rules, so this is unaffected by how the
-    // client-side write lock on isAdmin is expressed.
-    const snap = await getAdminFirestore().collection('users').doc(uid).get();
-    if (snap.data()?.isAdmin === true) return requested;
-  } catch (error) {
-    console.error('isAdmin lookup failed; falling back to Flash', error);
-    return FLASH;
-  }
-
-  console.warn(`Model downgraded to Flash: user ${uid} requested ${requested} without isAdmin`);
-  return FLASH;
-}

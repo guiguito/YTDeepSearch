@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import { ModelId } from '@/lib/context/AppContext';
 import { SelectedVideo, CreateGeneratedContentData, ContentVersion, Illustration } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -58,11 +57,10 @@ interface GeneratedContent {
 interface WriteTabProps {
   selectedVideos: SelectedVideo[];
   topic: string;
-  modelId: ModelId;
   projectId?: string | null;
 }
 
-export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTabProps) {
+export function WriteTab({ selectedVideos, topic, projectId }: WriteTabProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -278,7 +276,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           topic,
           format: 'markdown',
           contentType: contentType.id,
-          modelId,
           customInstructions,
           personalization: preferences?.identity || preferences?.writingStyle ? {
             identity: preferences.identity,
@@ -349,7 +346,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
       setError(errorMessage);
       console.error('Generation error:', err);
-      console.error('Error details:', { err, modelId, selectedVideos: selectedVideos.length });
+      console.error('Error details:', { err, selectedVideos: selectedVideos.length });
     } finally {
       setIsGenerating(false);
       setIsStreaming(false);
@@ -491,7 +488,6 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
           topic,
           format: 'markdown',
           contentType: activeContent.contentTypeId,
-          modelId,
           refineInstruction: instruction,
           currentContent: base,
           personalization: preferences?.identity || preferences?.writingStyle ? {
@@ -958,7 +954,7 @@ export function WriteTab({ selectedVideos, topic, modelId, projectId }: WriteTab
             <details className="text-sm text-muted-foreground">
               <summary className="cursor-pointer hover:underline">Troubleshooting tips</summary>
               <ul className="list-disc list-inside mt-2 space-y-1">
-                <li>Check that your GOOGLE_AI_API_KEY is set in .env.local</li>
+                <li>Check that your OPENROUTER_API_KEY is set in .env.local</li>
                 <li>Verify you have selected videos and entered a topic</li>
                 <li>Try using a different model (switch in header)</li>
                 <li>Check the browser console for detailed error messages</li>

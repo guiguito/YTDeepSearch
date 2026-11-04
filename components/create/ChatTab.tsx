@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { ModelId, useApp } from '@/lib/context/AppContext';
+import { useApp } from '@/lib/context/AppContext';
 import { ChatMessage as ChatMessageType, SelectedVideo } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,10 +22,9 @@ interface Icebreaker {
 interface ChatTabProps {
   selectedVideos: SelectedVideo[];
   topic: string;
-  modelId: ModelId;
 }
 
-export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
+export function ChatTab({ selectedVideos, topic }: ChatTabProps) {
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -205,7 +204,6 @@ export function ChatTab({ selectedVideos, topic, modelId }: ChatTabProps) {
             topic,
           },
           history: messages.slice(-5),
-          modelId,
           personalization: preferences?.identity || preferences?.writingStyle ? {
             identity: preferences.identity,
             writingStyle: preferences.writingStyle,

@@ -5,24 +5,6 @@ import { SelectedVideo, YouTubeVideo, VideoTranscript, SearchResultGroup, Search
 import { estimateTokenCount } from '@/lib/utils/tokenUtils';
 import { apiFetch } from '@/lib/api/client';
 
-// Available models
-export const AVAILABLE_MODELS = {
-  'gemini-3-flash-preview': {
-    id: 'gemini-3-flash-preview',
-    name: 'Gemini 3 Flash',
-    description: 'Fast and efficient model',
-    icon: '⚡',
-  },
-  'gemini-3.1-pro-preview': {
-    id: 'gemini-3.1-pro-preview',
-    name: 'Gemini 3.1 Pro',
-    description: 'More capable model with advanced reasoning',
-    icon: '🧠',
-  },
-} as const;
-
-export type ModelId = keyof typeof AVAILABLE_MODELS;
-
 interface AppContextType {
   selectedVideos: SelectedVideo[];
   addVideo: (video: YouTubeVideo, isAiSelected?: boolean, reason?: string, relevanceScore?: number, qualityScore?: number) => void;
@@ -32,9 +14,6 @@ interface AppContextType {
   isVideoSelected: (videoId: string) => boolean;
   topic: string;
   setTopic: (topic: string) => void;
-  // Model selection
-  selectedModel: ModelId;
-  setSelectedModel: (model: ModelId) => void;
   // Transcript and token tracking
   transcripts: Record<string, VideoTranscript>;
   transcriptErrors: Set<string>; // Track videos with no transcript
@@ -67,7 +46,6 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedVideos, setSelectedVideos] = useState<SelectedVideo[]>([]);
   const [topic, setTopic] = useState('');
-  const [selectedModel, setSelectedModel] = useState<ModelId>('gemini-3-flash-preview');
   const [transcripts, setTranscripts] = useState<Record<string, VideoTranscript>>({});
   const [transcriptErrors, setTranscriptErrors] = useState<Set<string>>(new Set());
   const [isLoadingTranscripts, setIsLoadingTranscripts] = useState(false);
@@ -204,8 +182,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isVideoSelected,
         topic,
         setTopic,
-        selectedModel,
-        setSelectedModel,
         transcripts,
         transcriptErrors,
         totalTokens,

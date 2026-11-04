@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ai, getModel } from '@/lib/ai/config';
+import { ai, MODEL, generateImage } from '@/lib/ai/config';
 import { uploadIllustration } from '@/lib/firebase/storage';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requireUser, isDenied } from '@/lib/api/auth';
 import { rateLimit } from '@/lib/api/rate-limit';
-
-const IMAGE_MODEL = 'googleai/gemini-2.5-flash-image';
 
 interface GenerateIllustrationRequest {
   contentId: string;
@@ -39,7 +37,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     // If no direct prompt provided, generate one from content
     if (!illustrationPrompt && content) {
       const promptGeneration = await ai.generate({
-        model: getModel(undefined, true),
+        model: MODEL,
         prompt: `Write one image-generation prompt for an editorial illustration that represents the content below.
 
 Content:
@@ -64,18 +62,10 @@ Output only the prompt.`,
       }, { status: 400 });
     }
 
-    // Generate image using Gemini 2.5 Flash Image
-    const imageResult = await ai.generate({
-      model: IMAGE_MODEL,
-      prompt: illustrationPrompt,
-    });
+    const imageUrl = await generateImage(illustrationPrompt);
 
-    if (!imageResult.media) {
-      throw new Error('No image data in response');
-    }
-
-    // media.url is a data: URL — fetch decodes it straight to a Blob
-    const imageBlob = await fetch(imageResult.media.url).then((r) => r.blob());
+    // imageUrl is a data: URL — fetch decodes it straight to a Blob
+    const imageBlob = await fetch(imageUrl).then((r) => r.blob());
 
     // Upload to Firebase Storage
     const { url, storagePath } = await uploadIllustration(userId, contentId, imageBlob);

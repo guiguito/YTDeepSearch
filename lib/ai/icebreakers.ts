@@ -1,4 +1,4 @@
-import { ai, getModel, MODEL_CONFIGS } from './config';
+import { ai, MODEL, MODEL_CONFIGS } from './config';
 import { SelectedVideo } from '@/types';
 
 export interface Icebreaker {
@@ -11,7 +11,6 @@ export async function generateIcebreakers(
   topic: string,
   videos: SelectedVideo[]
 ): Promise<Icebreaker[]> {
-  const model = getModel(undefined, true); // Force Flash for icebreakers
 
   const videoList = videos
     .map((v) => `- "${v.title}" (${v.channelName}) — ${(v.description || '').slice(0, 200)}`)
@@ -32,12 +31,9 @@ Output JSON: [ { "question": string, "category": "overview" | "specific" | "comp
 
   try {
     const response = await ai.generate({
-      model,
+      model: MODEL,
       prompt,
       config: MODEL_CONFIGS.recommendations,
-      output: {
-        format: 'json',
-      },
     });
 
     // The model occasionally wraps the array in prose or code fences; pull the

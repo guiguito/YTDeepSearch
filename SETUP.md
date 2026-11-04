@@ -33,7 +33,6 @@ We've successfully created the foundational infrastructure for your YouTube Deep
 
 #### 4. AI Services (GenKit SDK)
 - **Configuration** (`lib/ai/config.ts`)
-  - Gemini 2.5 Flash/Pro support
   - Model switching capability
   - Preset configurations
 
@@ -96,15 +95,14 @@ Edit `.env.local` and add your API keys:
 # Get from: https://console.cloud.google.com/
 YOUTUBE_API_KEY=your_youtube_api_key_here
 
-# Get from: https://aistudio.google.com/app/apikey
-GOOGLE_AI_API_KEY=your_google_ai_api_key_here
+# Get from: https://openrouter.ai/keys
+OPENROUTER_API_KEY=your_openrouter_key_here
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017
+OPENROUTER_MODEL_IMAGE=black-forest-labs/flux-3-image-klein
 
 # Database path (default is fine)
 DATABASE_PATH=./data/youtube-deep-search.db
 
-# Model selection
-GEMINI_MODEL=gemini-2.5-flash
-# OR use: gemini-2.5-pro (for better quality, higher cost)
 ```
 
 ### 3. Get API Keys
@@ -116,11 +114,9 @@ GEMINI_MODEL=gemini-2.5-flash
 4. Create credentials (API Key)
 5. Copy the API key to `.env.local`
 
-#### Google AI (Gemini)
-1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey)
-2. Click "Get API Key"
-3. Create or select a project
-4. Copy the API key to `.env.local`
+#### OpenRouter
+1. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys)
+2. Copy it to `.env.local` as `OPENROUTER_API_KEY`
 
 ### 4. Run Development Server
 ```bash
@@ -254,9 +250,9 @@ DELETE FROM transcripts;
 - Check API quotas in respective consoles
 
 ### GenKit Issues
-- Ensure `GOOGLE_AI_API_KEY` is set
+- Ensure `OPENROUTER_API_KEY` is set
 - Try switching between flash and pro models
-- Check Gemini API quotas
+- Check OpenRouter credits and rate limits
 
 ## Next: Building the Frontend
 

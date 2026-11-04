@@ -1,4 +1,4 @@
-import { ai, getModel, MODEL_CONFIGS } from './config';
+import { ai, MODEL, MODEL_CONFIGS } from './config';
 import { YouTubeVideo, VideoAnalysis, SmartSelectionResult, ChannelStats } from '@/types';
 
 // Analyze videos and select the best ones
@@ -24,7 +24,6 @@ export async function analyzeAndSelectVideos(
   channelStats?: Map<string, ChannelStats>,
   maxSelection: number = 5
 ): Promise<SmartSelectionResult> {
-  const model = getModel(undefined, true); // Force Flash for smart selection
 
   // Limit to top 20 videos to avoid overwhelming the AI with data
   const videosToAnalyze = videos.slice(0, 20);
@@ -76,12 +75,9 @@ Output: a JSON array with one object per input video:
 
   try {
     const response = await ai.generate({
-      model,
+      model: MODEL,
       prompt,
       config: MODEL_CONFIGS.smartSelection,
-      output: {
-        format: 'json',
-      },
     });
 
     // Check if response text is empty or invalid

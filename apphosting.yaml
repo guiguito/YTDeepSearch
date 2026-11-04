@@ -20,15 +20,16 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  - variable: GOOGLE_AI_API_KEY
-    secret: google-ai-api-key
-    availability:
-      - BUILD
-      - RUNTIME
+  - variable: OPENROUTER_API_KEY
+    secret: openrouter-api-key
 
-  # Gemini Model Selection
-  - variable: GEMINI_MODEL
-    value: gemini-3-flash-preview
+  # OpenRouter models
+  - variable: OPENROUTER_MODEL
+    value: deepseek/deepseek-v4.1-flash-1017
+    availability:
+      - RUNTIME
+  - variable: OPENROUTER_MODEL_IMAGE
+    value: black-forest-labs/flux-3-image-klein
     availability:
       - RUNTIME
 

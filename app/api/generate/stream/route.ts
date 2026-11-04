@@ -1,11 +1,10 @@
 import { NextRequest } from 'next/server';
-import { ai, getModel, MODEL_CONFIGS, GENERATE_TRANSCRIPT_CHARS } from '@/lib/ai/config';
+import { ai, MODEL, MODEL_CONFIGS, GENERATE_TRANSCRIPT_CHARS } from '@/lib/ai/config';
 import { getMultipleTranscripts } from '@/lib/services/transcript';
 import { buildSourceBlock, CITATION_RULES } from '@/lib/ai/sources';
 import { ContentGenerationRequest } from '@/types';
-import { ModelId } from '@/lib/context/AppContext';
 import { ContentType, getContentTypeById } from '@/lib/ai/contentTypes';
-import { requireUser, isDenied, resolveModelId } from '@/lib/api/auth';
+import { requireUser, isDenied } from '@/lib/api/auth';
 import { rateLimit } from '@/lib/api/rate-limit';
 
 const FORMAT_RULES: Record<ContentType['category'], string> = {
@@ -27,12 +26,11 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json() as ContentGenerationRequest & {
       contentType?: string;
-      modelId?: ModelId;
       customInstructions?: string;
       refineInstruction?: string;
       currentContent?: string;
     };
-    const { videos, topic, contentType: contentTypeId, modelId, personalization, customInstructions, refineInstruction, currentContent } = body;
+    const { videos, topic, contentType: contentTypeId, personalization, customInstructions, refineInstruction, currentContent } = body;
 
     // Refining rewrites an existing draft rather than writing from scratch.
     const isRefine = !!(refineInstruction && currentContent);
@@ -103,9 +101,6 @@ ${sources}`;
             : '',
         ].filter(Boolean).join('\n');
 
-    // Pro is admin-only; a non-admin asking for it is served Flash.
-    const model = getModel(await resolveModelId(auth.uid, modelId));
-
     // Create a streaming response
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
@@ -113,7 +108,7 @@ ${sources}`;
         try {
           // Use Genkit's streaming API
           const { stream: genkitStream, response } = await ai.generateStream({
-            model,
+            model: MODEL,
             system,
             prompt,
             config: isRefine ? MODEL_CONFIGS.contentRefine : MODEL_CONFIGS.contentGeneration,

@@ -8,7 +8,6 @@ import { formatTimestamp } from '../lib/ai/sources';
 import { parseDuration } from '../lib/utils/dateUtils';
 import { toProjectVideos } from '../lib/firebase/firestore';
 import { rateLimit } from '../lib/api/rate-limit';
-import { isProModel } from '../lib/api/auth';
 import type { CitationSource, SelectedVideo } from '../types';
 
 const sources: CitationSource[] = [
@@ -96,14 +95,6 @@ assert.equal(linkifyCitations('claim [1 @ 12:34].', []), 'claim [1 @ 12:34].');
   // Buckets and users are independent.
   assert.equal(rateLimit('uid-under', 'youtube'), null, 'a different bucket is unaffected');
   assert.equal(rateLimit('uid-other', 'ai-light'), null, 'a different user is unaffected');
-}
-
-// --- Pro detection must agree with getModel's routing test -----------------
-{
-  assert.equal(isProModel('gemini-3.1-pro-preview'), true);
-  assert.equal(isProModel('gemini-3-flash-preview'), false);
-  assert.equal(isProModel(undefined), false);
-  assert.equal(isProModel(''), false);
 }
 
 console.log('selfcheck: all assertions passed');
