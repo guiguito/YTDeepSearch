@@ -129,11 +129,26 @@ export async function getTranscript(
   }
 }
 
+// Every transcript route (/api/transcripts, chat, generate) takes the video list
+// from the client, and the rate limit counts requests, not videos. So the batch
+// is capped here, or one request could pull thousands of transcripts into the
+// shared cache. Extras are dropped rather than rejected so a legitimate oversized
+// selection degrades to "no transcript" instead of failing the whole request.
+const MAX_VIDEOS = 30;
+// The id becomes a Firestore doc path; a slash would write to a nested path.
+const VIDEO_ID = /^[\w-]{11}$/;
+
 // Fetch multiple transcripts
 export async function getMultipleTranscripts(
-  videos: YouTubeVideo[]
+  requested: YouTubeVideo[]
 ): Promise<Map<string, VideoTranscript>> {
   const transcripts = new Map<string, VideoTranscript>();
+  const videos = requested
+    .filter((v) => typeof v?.id === 'string' && VIDEO_ID.test(v.id))
+    .slice(0, MAX_VIDEOS);
+  if (videos.length < requested.length) {
+    console.warn(`Transcript batch trimmed: ${requested.length} requested, ${videos.length} fetched`);
+  }
 
   // Fetch transcripts in parallel with error handling
   const promises = videos.map(async (video) => {
