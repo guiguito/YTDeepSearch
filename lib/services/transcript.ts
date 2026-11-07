@@ -125,7 +125,48 @@ export async function getTranscript(
     return toVideoTranscript(videoId, segments, TRANSCRIPT_LANGUAGE, new Date());
   } catch (error) {
     console.error(`Error fetching transcript for video ${videoId}:`, error);
+    await probeInnerTube(videoId);
     return null;
+  }
+}
+
+// ponytail: TEMPORARY diagnostic — remove once we know whether Cloud Run can
+// still list caption tracks. youtube-transcript swallows the InnerTube result,
+// so log the raw status per client to see what YouTube returns from a
+// datacenter IP.
+const PROBE_CLIENTS = [
+  { clientName: 'ANDROID', clientVersion: '20.10.38', ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14)' },
+  { clientName: 'WEB', clientVersion: '2.20261101.00.00', ua: 'Mozilla/5.0' },
+  { clientName: 'IOS', clientVersion: '20.10.4', ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)' },
+  { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0', ua: 'Mozilla/5.0' },
+];
+
+async function probeInnerTube(videoId: string): Promise<void> {
+  for (const c of PROBE_CLIENTS) {
+    try {
+      const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': c.ua },
+        body: JSON.stringify({
+          context: { client: { clientName: c.clientName, clientVersion: c.clientVersion } },
+          videoId,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      const url: string | undefined = tracks?.[0]?.baseUrl;
+      console.warn('[transcript-probe]', JSON.stringify({
+        videoId,
+        client: c.clientName,
+        http: res.status,
+        playability: data?.playabilityStatus?.status,
+        reason: data?.playabilityStatus?.reason,
+        tracks: Array.isArray(tracks) ? tracks.length : 0,
+        ipBound: url ? !/[?&]ip=0\.0\.0\.0/.test(url) : undefined,
+      }));
+    } catch (e) {
+      console.warn('[transcript-probe]', JSON.stringify({ videoId, client: c.clientName, error: String(e) }));
+    }
   }
 }
 
