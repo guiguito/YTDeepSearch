@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { Check, FileText, Loader2, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
+import type { Video } from '@/types';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { count, hoursMinutes, parseDuration } from '@/lib/format';
 import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
 import { isVideoLink, SearchBox } from '../SearchBox';
-import { TranscriptDialog, type Moment } from '../TranscriptDialog';
+import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
 import { Busy, Notice } from '../ui/misc';
 import { Skeleton } from '../ui/skeleton';
@@ -25,6 +26,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
   const { key } = useApp();
   const [moment, setMoment] = useState<Moment | null>(null);
   const [adding, setAdding] = useState(false);
+  const play = (v: Video) => setMoment({ videoId: v.id, title: v.title });
 
   const search = async (text: string) => {
     if (!isVideoLink(text)) return ws.search(text);
@@ -56,7 +58,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
             </ul>
           </section>
         )}
-        {ws.groups.map((g) => <Results key={g.id} group={g} />)}
+        {ws.groups.map((g) => <Results key={g.id} group={g} onPlay={play} />)}
         {!ws.groups.length && ws.phase === 'idle' && ws.topic && (
           <p className="mt-6 text-muted-foreground">
             <button type="button" className="text-primary underline underline-offset-2" onClick={() => void ws.search(ws.topic)}>Search “{ws.topic}” again</button> to add more videos.
@@ -77,7 +79,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
             return (
               <li key={v.id} className="py-3">
                 <div className="flex gap-3">
-                  <Thumb video={v} className="w-24 self-start" />
+                  <Thumb video={v} onPlay={() => play(v)} className="w-24" />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 leading-snug font-medium"><span className="mr-1 text-moment">{i + 1}</span>{v.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{v.channelName}</p>
@@ -86,7 +88,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
                 </div>
                 {v.reason && <p className="mt-2 text-xs text-muted-foreground"><span className="font-medium text-foreground">Picked by AI.</span> {v.reason}</p>}
                 <div className="mt-2 text-xs">
-                  {t?.status === 'ready' && <button type="button" onClick={() => setMoment({ videoId: v.id, title: v.title })} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Read transcript</button>}
+                  {t?.status === 'ready' && <button type="button" onClick={() => play(v)} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Watch with transcript</button>}
                   {(!t || t.status === 'loading') && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />Reading captions</span>}
                   {t?.status === 'error' && (
                     <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
@@ -99,12 +101,12 @@ export function Sources({ onNext }: { onNext: () => void }) {
         {ws.selected.length > 0 && <Button className="mt-2 w-full" disabled={!key.present} onClick={onNext}>Ask about these videos</Button>}
         {ws.selected.length > 0 && !key.present && <p className="mt-2 text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
       </section>
-      <TranscriptDialog moment={moment} onClose={() => setMoment(null)} />
+      <VideoDialog moment={moment} onClose={() => setMoment(null)} />
     </div>
   );
 }
 
-function Results({ group }: { group: Group }) {
+function Results({ group, onPlay }: { group: Group; onPlay: (v: Video) => void }) {
   const ws = useWorkspace();
   const selected = new Set(ws.selected.map((v) => v.id));
   return (
@@ -116,6 +118,7 @@ function Results({ group }: { group: Group }) {
           <VideoRow
             key={v.id}
             video={v}
+            onPlay={() => onPlay(v)}
             action={selected.has(v.id)
               ? <Button size="sm" variant="secondary" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><Check />Added</Button>
               : <Button size="sm" variant="outline" aria-label={`Add ${v.title}`} onClick={() => ws.add(v)}><Plus />Add</Button>}

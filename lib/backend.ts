@@ -106,6 +106,8 @@ export const backend = {
     call<Video[]>('youtube_search', { query, offset, remember }),
   video: (input: string) => call<Video>('youtube_video', { input }),
   transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
+  /** Page that plays a video inside the app: add ?v=<id>&t=<seconds>. */
+  playerUrl: () => call<string | null>('player_url'),
   suggest: (query: string) => call<string[]>('youtube_suggest', { query }),
   ytdlpVersion: () => call<string>('ytdlp_version'),
   updateYtdlp: () => call<string>('ytdlp_update'),

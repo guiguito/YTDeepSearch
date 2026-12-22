@@ -263,6 +263,10 @@ pub async fn youtube_transcript(app: S<'_>, video_id: String) -> Result<Transcri
 }
 /// Suggestions are a nicety: any failure is an empty list.
 #[tauri::command]
+pub fn player_url(app: S) -> Option<String> {
+    app.player.clone()
+}
+#[tauri::command]
 pub async fn youtube_suggest(app: S<'_>, query: String) -> Result<Vec<String>> {
     if debug_env("YDS_DATA_DIR").is_some() {
         return Ok(vec![]);

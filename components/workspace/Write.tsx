@@ -7,18 +7,18 @@ import { draftRequest, estimateCost } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
 import { toSources } from '@/lib/citations';
-import { usd } from '@/lib/format';
+import { count, usd } from '@/lib/format';
 import { shortModel } from '@/lib/models';
-import { cn } from '@/lib/utils';
 import { useLoad } from '@/lib/useLoad';
 import { useWorkspace } from '@/lib/workspace';
 import { Cited } from '../Cited';
 import { DocumentList } from '../DocumentList';
 import { DocumentView } from '../DocumentView';
-import { TranscriptDialog, type Moment } from '../TranscriptDialog';
+import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
 import { Busy, Field, Notice } from '../ui/misc';
 import { Textarea } from '../ui/textarea';
+import { FormatArt } from './FormatArt';
 
 /** Typical answer length in tokens, for the price shown beforehand. */
 const LENGTH: Record<ContentType['category'], number> = { report: 6000, academic: 3000, article: 3000, social: 1000 };
@@ -47,7 +47,7 @@ export function Write() {
       <div className="mx-auto max-w-[72ch] space-y-6">
         <div className="sticky top-4 z-10"><Busy action={<Button size="sm" variant="outline" onClick={ws.stopWriting}>Stop and keep</Button>}>Writing your {ws.draft.type.name.toLowerCase()}</Busy></div>
         <Cited markdown={ws.draft.text} sources={toSources(selected)} onOpen={setMoment} />
-        <TranscriptDialog moment={moment} onClose={() => setMoment(null)} />
+        <VideoDialog moment={moment} onClose={() => setMoment(null)} />
       </div>
     );
   }
@@ -58,27 +58,41 @@ export function Write() {
   };
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <div className="space-y-6">
-        <div role="radiogroup" aria-label="What to write" className="space-y-6">
-          {CATEGORIES.map((c) => (
-            <section key={c.label}>
-              <h2 className="mb-2 text-base">{c.label}</h2>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {c.types.map((t) => (
-                  <label key={t.id} className={cn('cursor-pointer rounded-md border px-4 py-3 hover:border-input has-focus-visible:outline-2 has-focus-visible:outline-ring', t.id === type.id && 'border-primary bg-accent hover:border-primary')}>
-                    <input type="radio" name="type" className="sr-only" checked={t.id === type.id} onChange={() => setType(t)} />
-                    <span className="block font-medium">{t.name}</span>
-                    <span className="block text-xs text-muted-foreground">{t.description}</span>
-                  </label>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+      <div role="radiogroup" aria-label="What to write" className="space-y-8">
+        {CATEGORIES.map((c) => (
+          <section key={c.label}>
+            <h2 className="mb-3 text-base">{c.label}</h2>
+            <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4">
+              {c.types.map((t) => (
+                <label key={t.id} className="group relative cursor-pointer">
+                  <input type="radio" name="type" className="peer sr-only" checked={t.id === type.id} onChange={() => setType(t)} />
+                  <span className="block overflow-hidden rounded-lg bg-surface ring-1 ring-border transition-colors ring-inset group-hover:bg-accent peer-checked:bg-accent peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                    <span className="block translate-y-1 transition-transform group-hover:translate-y-0 group-has-checked:translate-y-0"><FormatArt id={t.id} /></span>
+                  </span>
+                  <span className="mt-2 block font-medium peer-checked:text-primary">{t.name}</span>
+                  <span className="block text-xs text-muted-foreground">{t.description}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
       <div className="space-y-8 lg:sticky lg:top-6">
         <section className="space-y-4 rounded-xl border bg-surface p-4">
-          <h2 className="text-base">{type.name}</h2>
+          <div>
+            <h2 className="text-base">{type.name}</h2>
+            <p className="text-muted-foreground">{type.description}, from {count(selected.length, 'video')}.</p>
+            <ul aria-label="Videos it draws on" className="mt-3 grid grid-cols-4 gap-1.5">
+              {(selected.length > 4 ? selected.slice(0, 3) : selected).map((v) => (
+                <li key={v.id}>
+                  <button type="button" title={v.title} aria-label={`Play ${v.title}`} onClick={() => setMoment({ videoId: v.id, title: v.title })} className="block aspect-video w-full overflow-hidden rounded bg-muted hover:opacity-80">
+                    <img src={v.thumbnail} alt="" className="size-full object-cover" />
+                  </button>
+                </li>
+              ))}
+              {selected.length > 4 && <li className="grid place-items-center rounded bg-muted text-xs text-muted-foreground">+{selected.length - 3}</li>}
+            </ul>
+          </div>
           <Field label="Instructions" htmlFor="instructions" hint="Optional. Your profile and writing style from Settings already apply.">
             <Textarea id="instructions" rows={4} className="bg-background" placeholder="Audience, angle, length" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
           </Field>
@@ -95,6 +109,7 @@ export function Write() {
           </section>
         )}
       </div>
+      <VideoDialog moment={moment} onClose={() => setMoment(null)} />
     </div>
   );
 }

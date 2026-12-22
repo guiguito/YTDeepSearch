@@ -58,14 +58,15 @@ try {
     await app.fill('[role=combobox]', 'alpha');
     await app.submit('[role=combobox]');
     await app.sees('3 selected videos');
-    await app.until('three transcripts', () => [...document.querySelectorAll('button')].filter((b) => b.innerText === 'Read transcript').length === 3);
+    await app.until('three transcripts', () => [...document.querySelectorAll('button')].filter((b) => b.innerText === 'Watch with transcript').length === 3);
   });
-  await step('chat streams, cites and opens the transcript', async () => {
+  await step('chat streams, cites and opens the video beside its transcript', async () => {
     await app.click('Chat');
     await app.click('What is alpha?');
     await app.sees('é ü 漢字');
     await app.click('Source 1 at 1:30');
     await app.sees('says line 18');
+    await app.until('the player page is allowed to load', () => /^http:\/\/127\.0\.0\.1:\d+\/player\?v=.*&t=90$/.test(document.querySelector('iframe')?.src ?? ''));
     await app.click('Close');
   });
   await step('write, illustrate, export', async () => {

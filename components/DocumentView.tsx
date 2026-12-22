@@ -13,7 +13,7 @@ import { ago, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Cited, SourceTimelines } from './Cited';
 import { Illustrations } from './Illustrations';
-import { TranscriptDialog, type Moment } from './TranscriptDialog';
+import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -182,7 +182,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
           )}
         </aside>
       </div>
-      <TranscriptDialog moment={moment} onClose={() => setMoment(null)} />
+      <VideoDialog moment={moment} onClose={() => setMoment(null)} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

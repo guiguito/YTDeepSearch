@@ -2,7 +2,7 @@
 
 # YouTube Deep Search
 
-A desktop app for learning from YouTube. Search a topic, let AI pick the best videos, then question them and write from what they say. Every answer links to the moment in the video it comes from.
+A desktop app for learning from YouTube. Search a topic, let AI pick the best videos, then question them and write from what they say. Every answer links to the moment in the video it comes from. Videos play inside the app, beside a transcript that follows along.
 
 Everything stays on your computer. There is no account and no server. AI runs through [OpenRouter](https://openrouter.ai) with your own key, and the app logs what each call cost.
 

@@ -10,7 +10,7 @@ import { shortModel } from '@/lib/models';
 import { useWorkspace } from '@/lib/workspace';
 import { toSources } from '@/lib/citations';
 import { Cited } from '../Cited';
-import { TranscriptDialog, type Moment } from '../TranscriptDialog';
+import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Notice } from '../ui/misc';
@@ -97,7 +97,7 @@ export function Chat() {
           {messages.length > 0 && !busy && <button type="button" className="hover:text-foreground" onClick={() => setClearing(true)}>Clear chat</button>}
         </div>
       </form>
-      <TranscriptDialog moment={moment} onClose={() => setMoment(null)} />
+      <VideoDialog moment={moment} onClose={() => setMoment(null)} />
       <ConfirmDialog open={clearing} onOpenChange={setClearing} title="Clear this chat?" description="All questions and answers in this project are deleted." confirmLabel="Clear" onConfirm={ws.clearChat} />
     </div>
   );

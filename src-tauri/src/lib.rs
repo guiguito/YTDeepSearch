@@ -3,6 +3,7 @@ mod commands;
 mod db;
 mod error;
 mod openrouter;
+mod player;
 mod secrets;
 mod ytdlp;
 
@@ -16,6 +17,8 @@ pub struct App {
     pub router: openrouter::OpenRouter,
     pub ytdlp: ytdlp::YtDlp,
     pub images: PathBuf,
+    /// Address of the page that plays videos. None if it could not start; videos then open in the browser.
+    pub player: Option<String>,
     pub running: Mutex<HashMap<String, CancellationToken>>,
 }
 
@@ -45,6 +48,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         router: openrouter::OpenRouter::new(&debug_env("YDS_OPENROUTER_URL").unwrap_or("https://openrouter.ai/api/v1".into()))?,
         ytdlp,
         images,
+        player: player::serve().ok(),
         running: Mutex::default(),
     });
     Ok(())
@@ -107,6 +111,7 @@ pub fn run() {
             commands::youtube_video,
             commands::youtube_transcript,
             commands::youtube_suggest,
+            commands::player_url,
             commands::ytdlp_version,
             commands::ytdlp_update,
             commands::save_file,

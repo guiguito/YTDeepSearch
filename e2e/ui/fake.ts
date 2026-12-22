@@ -159,6 +159,7 @@ function install(o: Options) {
     },
     youtube_video: ({ input }) => (/[\w-]{11}/.test(input) ? video(42, 'Linked video') : fail('bad_link', 'That is not a YouTube video link or id.')),
     youtube_transcript: ({ videoId }) => ({ videoId, language: 'en', auto: true, video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) }),
+    player_url: () => 'http://127.0.0.1:4173/player',
     youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
     ytdlp_version: () => '2026.12.12',
     ytdlp_update: () => '2026.12.12',
@@ -193,13 +194,30 @@ function install(o: Options) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const state = (page: Page): Promise<any> => page.evaluate(() => (window as any).fake);
 
+export const YOUTUBE_API = 'https://www.youtube.com/iframe_api';
+/** A stand-in for YouTube's player script: says what it plays, five seconds in, or fails with `error`. */
+export const youtube = (error?: number) => `
+  window.YT = { Player: class {
+    constructor(id, o) {
+      this.box = document.getElementById(id); this.id = o.videoId; this.seekTo(o.playerVars.start);
+      setTimeout(() => ${error ? `o.events.onError({ data: ${error} })` : 'o.events.onReady()'});
+    }
+    seekTo(at) { this.at = at; this.box.textContent = 'playing ' + this.id + ' at ' + at; }
+    getCurrentTime() { return this.at + 5; }
+    getPlayerState() { return 1; }
+    playVideo() {}
+    pauseVideo() {}
+  } };
+  onYouTubeIframeAPIReady();`;
+
 /** Opens the app, and fails the test on any uncaught error or unexpected console error. */
 export const test = base.extend<{ launch: (o?: Options, path?: string) => Promise<void> }>({
   launch: async ({ page }, run) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(String(e)));
-    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && m.location().url !== YOUTUBE_API && problems.push(m.text()));
     await run(async (o = {}, path = '/') => {
+      await page.route(YOUTUBE_API, (r) => r.fulfill({ contentType: 'text/javascript', body: youtube() }));
       await page.addInitScript(install, o);
       await page.goto(path);
     });
@@ -213,5 +231,5 @@ export async function searched(page: Page) {
   await page.getByRole('combobox', { name: 'Topic or YouTube link' }).fill('sourdough');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await base.expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
-  await base.expect(page.getByRole('button', { name: 'Read transcript' })).toHaveCount(3);
+  await base.expect(page.getByRole('button', { name: 'Watch with transcript' })).toHaveCount(3);
 }

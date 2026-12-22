@@ -6,12 +6,12 @@ import remarkGfm from 'remark-gfm';
 import type { Source } from '@/types';
 import { CITE, citedMoments, linkCitations } from '@/lib/citations';
 import { clock, parseDuration } from '@/lib/format';
-import type { Moment } from './TranscriptDialog';
+import type { Moment } from './VideoDialog';
 import { External } from './ui/misc';
 
 type Open = (moment: Moment) => void;
 
-/** Markdown whose [n @ m:ss] citations open the transcript at that moment. */
+/** Markdown whose [n @ m:ss] citations play the video from that moment. */
 export const Cited = memo(function Cited({ markdown, sources, onOpen }: { markdown: string; sources: Source[]; onOpen: Open }) {
   const linked = useMemo(() => linkCitations(markdown, sources), [markdown, sources]);
   return (

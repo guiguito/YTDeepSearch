@@ -1,4 +1,4 @@
-import { expect, searched, state, test } from './fake';
+import { expect, searched, state, test, youtube, YOUTUBE_API } from './fake';
 
 test.describe('setup', () => {
   test('refuses a bad key, accepts a good one, and is shown once', async ({ page, launch }) => {
@@ -114,7 +114,7 @@ test.describe('search', () => {
 });
 
 test.describe('chat', () => {
-  test('answers with citations that open the transcript at that moment', async ({ page, launch }) => {
+  test('answers with citations that play the video from that moment', async ({ page, launch }) => {
     await launch();
     await searched(page);
     await page.getByRole('button', { name: 'Ask about these videos' }).click();
@@ -126,8 +126,14 @@ test.describe('chat', () => {
     const line = page.getByRole('dialog').locator('[aria-current=true]');
     await expect(line).toContainText('feed the starter every day');
     await expect(line).toBeInViewport();
-    await line.click();
-    await expect.poll(async () => (await state(page)).opened[0]).toMatch(/watch\?v=.*&t=125s$/);
+    const player = page.frameLocator('iframe[title^="Video:"]');
+    await expect(player.getByText(/playing vid\d+ at 125/)).toBeVisible();
+    // The transcript follows the video, and a line moves the video.
+    await expect(line).toContainText('line 26');
+    await page.getByRole('dialog').getByRole('button', { name: /line 30$/ }).click();
+    await expect(player.getByText(/playing vid\d+ at 150/)).toBeVisible();
+    await page.getByRole('button', { name: 'Open on YouTube' }).click();
+    await expect.poll(async () => (await state(page)).opened[0]).toMatch(/watch\?v=vid\d+&t=15\ds$/);
     await page.keyboard.press('Escape');
 
     const request = (await state(page)).requests.find((r: { feature: string }) => r.feature === 'chat');
@@ -166,6 +172,36 @@ test.describe('chat', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     expect((await state(page)).messages).toHaveLength(0);
   });
+});
+
+test.describe('watching', () => {
+  test('plays a search result without adding it', async ({ page, launch }) => {
+    await launch({ key: false });
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /^Play knots/ }).first().click();
+    await expect(page.frameLocator('iframe').getByText(/playing vid\d+ at 0/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect((await state(page)).opened).toEqual([]);
+  });
+
+  for (const [name, script, says] of [
+    ['a video its creator keeps on YouTube', youtube(150), 'The creator only lets this video play on YouTube.'],
+    ['no connection', null, 'YouTube could not be reached.'],
+  ] as const) {
+    test(`${name} is explained, with a way to watch`, async ({ page, launch }) => {
+      await launch({ key: false });
+      await page.route(YOUTUBE_API, (r) => (script ? r.fulfill({ contentType: 'text/javascript', body: script }) : r.abort()));
+      await page.getByRole('combobox').fill('knots');
+      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: /^Play knots/ }).first().click();
+      await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
+      await page.getByRole('dialog').getByRole('button', { name: /line 3$/ }).click();
+      await page.getByRole('button', { name: 'Watch on YouTube' }).click();
+      await expect.poll(async () => (await state(page)).opened).toEqual([expect.stringMatching(/&t=15s$/), expect.stringMatching(/watch\?v=vid\d+$/)]);
+    });
+  }
 });
 
 test.describe('writing', () => {
