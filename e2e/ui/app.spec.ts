@@ -310,6 +310,9 @@ test('usage: totals, filters, details and CSV', async ({ page, launch }) => {
 
 test('settings: profile reaches the prompt, theme applies, key can be removed', async ({ page, launch }) => {
   await launch({}, '/settings');
+  await expect(page.getByText('Version 1.2.3')).toBeVisible();
+  await page.getByRole('button', { name: 'Open source licences' }).click();
+  await expect.poll(async () => (await state(page)).opened).toEqual(['LICENSES.txt']);
   await page.getByLabel('About you').fill('I teach biology');
   // Navigating by keyboard must not lose the field being edited.
   await page.keyboard.press('ControlOrMeta+1');

@@ -38,6 +38,7 @@ export default function Settings() {
   const [updating, setUpdating] = useState(false);
   const info = useLoad(() => (key.present ? backend.keyInfo() : Promise.resolve(null)), [key.present, key.hint]);
   const version = useLoad(() => backend.ytdlpVersion(), []);
+  const app = useLoad(() => backend.appVersion(), []);
 
   const change = async (patch: Partial<Values>) => {
     try {
@@ -128,6 +129,13 @@ export default function Settings() {
             <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted-foreground">{what}</dd></div>
           ))}
         </dl>
+      </Section>
+
+      <Section title="About" description="YouTube Deep Search is not affiliated with YouTube or Google.">
+        <div className="flex items-center gap-3">
+          <p className="flex-1">{app.data ? `Version ${app.data}` : ''}</p>
+          <Button variant="outline" size="sm" onClick={() => void run(async () => { await backend.openLicenses(); return false; }, 'The licences could not be opened')}>Open source licences</Button>
+        </div>
       </Section>
 
       <ConfirmDialog

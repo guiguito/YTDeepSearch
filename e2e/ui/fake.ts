@@ -213,6 +213,8 @@ function install(o: Options) {
     youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
     ytdlp_version: () => '2026.12.12',
     ytdlp_update: () => '2026.12.12',
+    'plugin:app|version': () => '1.2.3',
+    licenses_open: () => void db.opened.push('LICENSES.txt'),
     save_file: ({ name, base64 }) => { db.files.push({ name, text: atob(base64) }); return true; },
     print_page: () => void db.files.push({ name: 'print' }),
     backup_create: ({ name }) => { db.files.push({ name }); return true; },

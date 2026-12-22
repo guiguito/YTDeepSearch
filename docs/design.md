@@ -1,10 +1,10 @@
-# Local-first desktop app: design and plan
+# Design
 
-Status: built 2026-12-22. Replaces the Next.js + Firebase web app.
+How the app is built, and why. To work on it, see [developing.md](developing.md).
 
 ## Why
 YouTube blocks caption requests from datacentre IPs. On the user's own machine they
-work. Once the app is local, accounts, a hosted database and rate limits serve no purpose.
+work, so this is a desktop app. Being local, it needs no accounts, hosted database or rate limits.
 
 ## Goals
 - Search, curate, chat, write and illustrate from YouTube videos, with no account.
@@ -12,7 +12,7 @@ work. Once the app is local, accounts, a hosted database and rate limits serve n
 - Every AI call's real cost is logged, charted and exportable.
 - Saved work and cached transcripts are readable offline.
 
-Non-goals: sync, multi-user, Firebase import, video download, mobile.
+Non-goals: sync, multi-user, video download, mobile.
 
 ## Approaches considered
 1. **Tauri 2, Rust core, static Next UI (chosen).** Keeps the React code. The key, the
@@ -42,12 +42,13 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 - `lib/backend.ts` is the only file that calls `invoke`.
 
 ### Rust modules
-`db` (schema, queries) · `openrouter` (stream, image, models, key) · `ytdlp` (search,
-video, transcript, update) · `secrets` · `backup` · `commands` (thin wrappers).
+`db` (schema, queries), `openrouter` (stream, image, models, key), `ytdlp` (search, video,
+transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
+`player` (loopback page that plays videos), `secrets`, `backup`, `commands` (thin wrappers).
 
 ### Data
 `settings`, `projects`, `messages`, `contents`, `content_versions`, `images`,
-`transcripts`, `searches`, `usage`. Usage rows outlive the project they belong to.
+`transcripts`, `searches`, `usage`, plus passages, highlights and follows. Usage rows outlive the project they belong to.
 
 ### Security
 - The key is write-only from the UI: it can be set, tested and removed, never read back.
@@ -57,42 +58,19 @@ video, transcript, update) · `secrets` · `backup` · `commands` (thin wrappers
 - yt-dlp downloads are pinned at build time and checked against the release's SHA-256.
 - The MCP bridge and test overrides are compiled into debug builds only.
 
-## UX map
-| Before | After |
-| --- | --- |
-| Google sign-in, auth modal, user menu | Removed |
-| Env vars for keys and models | First-run setup, then Settings |
-| Header + breadcrumbs, five equal tabs | Sidebar (Home, Projects, Library, Usage, Settings); workspace steps Sources, Chat, Write |
-| Insights tab | Compact summary inside Sources |
-| "Content Created" tab and Archive | One Library, filterable by project |
-| Manual Save on generated content | Saved automatically, with version history |
-| Three export buttons, hover-only share menu | One Export menu |
-| Hard-coded slate/blue/yellow classes, emoji icons | Tokens derived from the logo, one icon set |
-| No cost visibility | Usage page, per-answer cost, monthly budget alert |
+## Decisions worth knowing
+- A claim's citation names a source and a second. Another AI pass compares each one with the
+  transcript, and only marks it: the answer is never rewritten silently.
+- Deep research prices each call at its worst before making it, so a budget is a ceiling.
+- Videos play from a page served on 127.0.0.1, because YouTube refuses to play in a page
+  without a web address.
+- Cyan always means a point in a video. Violet is for actions, amber for warnings.
 
-Shortcuts: Cmd/Ctrl+K search, Cmd/Ctrl+N new search, Cmd/Ctrl+1-4 sections, Cmd/Ctrl+, settings.
-
-### Recommended models
+## Recommended models
 Text: `mistralai/mistral-5-flash` (default), `deepseek/deepseek-v4.1-flash-1214`.
 Image: `black-forest-labs/flux-3-image-klein`.
 
-## Testing
-- Rust unit tests: database, caption parsing, track choice, SSE parsing, cost logging against a mock server.
-- Vitest: prompts, citations, JSON salvage, exports, formatting.
-- Playwright: every user flow in the UI against an in-memory backend.
-- Native end-to-end: the real app driven over the MCP bridge with a mock OpenRouter and a fake yt-dlp.
-- Live smoke test, by hand only: real YouTube and OpenRouter. Total spend cap 2 USD.
-
-## Plan
-1. Scaffold Tauri, fetch yt-dlp, remove Firebase/Genkit/API routes.
-2. Rust core with tests.
-3. `lib/backend.ts` and `lib/ai` port with tests.
-4. Design tokens, shell, setup, settings.
-5. Home, workspace, library, usage.
-6. Playwright suite, native suite, MCP config.
-7. Live test, visual review in both themes, release build, CI for three platforms, docs.
-
 ## Known limits
-- Windows and Linux are built in CI but untested by hand until a machine is available.
+- Windows and Linux are set up in CI, but the app has not been run on either yet.
 - Notarising for other Macs needs Apple credentials.
 - YouTube can change at any time; updating yt-dlp from Settings is the remedy.

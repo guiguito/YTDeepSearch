@@ -1,6 +1,6 @@
 [package]
 name = "youtube-deep-search"
-version = "1.0.0"
+version = "0.0.0" # The app version is in package.json.
 description = "Learn from YouTube, locally."
 edition = "2021"
 rust-version = "1.88"

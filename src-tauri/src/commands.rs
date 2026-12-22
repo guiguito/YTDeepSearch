@@ -14,7 +14,7 @@ use base64::Engine;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf, time::Duration};
-use tauri::{ipc::Channel, AppHandle, State};
+use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio_util::sync::CancellationToken;
 
@@ -306,6 +306,12 @@ pub async fn youtube_list(app: S<'_>, input: String) -> Result<VideoList> {
 }
 fn list_link(input: &str) -> Result<ListLink> {
     parse_list(input).ok_or_else(|| AppError::new("bad_link", "That is not a YouTube channel or playlist link."))
+}
+
+#[tauri::command]
+pub fn licenses_open(app: AppHandle) -> Result<()> {
+    let file = app.path().resource_dir().map(|d| d.join("LICENSES.txt")).map_err(|e| AppError::new("file", e.to_string()))?;
+    tauri_plugin_opener::open_path(file, None::<&str>).map_err(|e| AppError::new("file", e.to_string()))
 }
 
 // --- speech ---

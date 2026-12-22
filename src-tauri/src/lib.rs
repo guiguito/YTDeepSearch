@@ -134,6 +134,7 @@ pub fn run() {
             commands::follow_remove,
             commands::ytdlp_version,
             commands::ytdlp_update,
+            commands::licenses_open,
             commands::save_file,
             commands::print_page,
             commands::backup_create,

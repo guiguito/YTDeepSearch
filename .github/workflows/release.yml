@@ -1,0 +1,61 @@
+# A tag such as v1.2.0 runs every test, builds the installers and drafts a GitHub release.
+# Started by hand, it only builds the installers.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac-apple-silicon, target: aarch64-apple-darwin }
+          - { os: macos-latest, name: mac-intel, target: x86_64-apple-darwin }
+          - { os: windows-latest, name: windows-x64, target: x86_64-pc-windows-msvc }
+          - { os: ubuntu-22.04, name: linux-x64, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag and package.json must agree
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libdbus-1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils cmake libclang-dev
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: '${{ matrix.target }}' }
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run app:build -- --target ${{ matrix.target }}
+      - run: node scripts/collect-installers.mjs ${{ matrix.name }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with: { name: '${{ matrix.name }}', path: dist, if-no-files-found: error }
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { path: dist, merge-multiple: true }
+      - run: sha256sum * > SHA256SUMS.txt
+        working-directory: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --generate-notes --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

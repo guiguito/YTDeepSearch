@@ -146,6 +146,8 @@ export const backend = {
   suggest: (query: string) => call<string[]>('youtube_suggest', { query }),
   ytdlpVersion: () => call<string>('ytdlp_version'),
   updateYtdlp: () => call<string>('ytdlp_update'),
+  appVersion: () => call<string>('plugin:app|version'),
+  openLicenses: () => call<void>('licenses_open'),
 
   async saveFile(name: string, data: Blob): Promise<boolean> {
     const url = await new Promise<string>((resolve, reject) => {
