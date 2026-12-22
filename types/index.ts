@@ -25,9 +25,31 @@ export interface Transcript {
   videoId: string;
   language: string;
   auto: boolean;
+  /** Made by this app from the sound, because the video had no captions. */
+  local?: boolean;
   segments: Segment[];
   video: Video | null;
 }
+
+/** A half-minute of a transcript. Matched words sit between \u0002 and \u0003. */
+export interface Hit { videoId: string; start: number; text: string; video: Video }
+
+export interface Highlight { id: string; videoId: string; start: number; text: string; note: string; video: Video; createdAt: number }
+
+export interface Follow {
+  id: string;
+  kind: 'channel' | 'topic';
+  name: string;
+  source: string;
+  createdAt: number;
+  checkedAt: number | null;
+  error: string | null;
+  videos: (Video & { isNew: boolean })[];
+}
+
+export interface VideoList { title: string; videos: Video[]; total: number | null }
+
+export interface SpeechProgress { stage: 'model' | 'audio' | 'speech'; percent: number }
 
 /** One numbered source, in the order citations were numbered against. */
 export interface Source {
@@ -104,6 +126,10 @@ export interface Settings {
   /** USD. Zero or absent means no alert. */
   monthlyBudget?: number;
   setupDone?: boolean;
+  /** Compare each new answer's citations with the transcripts. On unless false. */
+  checkCitations?: boolean;
+  /** Write a brief whenever followed channels or topics have news. Off unless true. */
+  autoBrief?: boolean;
 }
 
 export interface Model {

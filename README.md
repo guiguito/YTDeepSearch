@@ -8,15 +8,21 @@ Everything stays on your computer. There is no account and no server. AI runs th
 
 ## What it does
 
-- **Sources**: AI plans the searches and picks videos, or you choose. Links work too. Captions are read in the spoken language and saved for offline use.
+- **Sources**: AI plans the searches and picks videos, or you choose. Links to videos, playlists and channels work too. Captions are read in the spoken language and saved for offline use.
 - **Chat**: answers cite the source and the second. Click a citation to open the transcript there.
+- **Claim check**: every citation is compared with its transcript, and the weak ones are marked. Can be switched off in Settings.
+- **Ask**: one search over every transcript you have saved. Exact words are free and offline; AI answers cite across projects.
+- **Deep research**: a question and a budget. AI searches, reads up to 30 videos, looks for gaps, searches again and writes a cited report. Each call is priced at its worst before it is made, so the budget holds.
+- **Following**: channels and topics are checked for new videos while the app is open. A brief says what is new, what contradicts what you have, and which minutes to watch.
+- **Watching**: key moments on a timeline, with a mode that plays only those. Mark lines of the transcript, add notes, and write from them.
+- **No captions?** Whisper writes them on your computer. The speech model is downloaded once (190 MB) and checked.
 - **Write**: reports, articles and posts, with revisions, version history and illustrations. Exports to Markdown, Word and PDF.
 - **Usage**: real cost by day, model, feature and project, a log of every call, CSV export and an optional monthly budget warning.
 - **Settings**: any OpenRouter text or image model, your profile and style, theme, backup and restore.
 
 ## Develop
 
-You need Node 22, Rust 1.88 or later, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu, also install `libdbus-1-dev`.
+You need Node 22, Rust 1.88 or later, CMake (for the speech engine), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu, also install `libdbus-1-dev`.
 
 ```bash
 npm install
@@ -56,9 +62,10 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | Path | Role |
 | --- | --- |
 | `app/`, `components/` | Screens |
-| `lib/ai/` | Prompts |
+| `lib/ai/` | Prompts, retrieval, research and its budget |
+| `lib/workspace.tsx`, `lib/jobs.tsx` | Work that keeps running while you change screens |
 | `lib/backend.ts` | The only file that calls Rust |
-| `src-tauri/src/` | Rust core: `db`, `openrouter`, `ytdlp`, `secrets`, `backup`, `commands` |
+| `src-tauri/src/` | Rust core: `db`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `secrets`, `backup`, `commands` |
 
 The design and the reasons behind it are in [docs/superpowers/specs](docs/superpowers/specs/2026-12-22-local-first-tauri-design.md). Other files in `docs/` describe the former web app.
 

@@ -10,11 +10,12 @@ import { ModelPicker } from '@/components/ModelPicker';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { Field, Page, Select } from '@/components/ui/misc';
+import { Check, Field, Page, Select } from '@/components/ui/misc';
 import { Textarea } from '@/components/ui/textarea';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { usd } from '@/lib/format';
+import { useJobs } from '@/lib/jobs';
 import { useLoad } from '@/lib/useLoad';
 import { useWorkspace } from '@/lib/workspace';
 
@@ -30,6 +31,7 @@ function Section({ title, description, children }: { title: string; description:
 export default function Settings() {
   const { settings, save, key, refreshKey, reload } = useApp();
   const ws = useWorkspace();
+  const { reloadFollows } = useJobs();
   const router = useRouter();
   const [replacing, setReplacing] = useState(false);
   const [confirm, setConfirm] = useState<'key' | 'restore' | null>(null);
@@ -74,6 +76,7 @@ export default function Settings() {
         )}
         <ModelPicker kind="text" label="Model for reading and writing" />
         <ModelPicker kind="image" label="Model for illustrations" />
+        <Check checked={settings.checkCitations !== false} onChange={(on) => void change({ checkCitations: on })} label="Check citations" hint="After each answer or document, compares every citation with its transcript and marks the weak ones. Usually costs less than the answer itself." />
         <Field label="Monthly budget in US dollars" htmlFor="budget" hint="You get a warning in the sidebar when it is reached. Nothing is blocked. Leave empty for none.">
           <Input id="budget" type="number" min="0" step="0.5" inputMode="decimal" className="w-32" defaultValue={settings.monthlyBudget || ''} onBlur={(e) => void change({ monthlyBudget: Math.max(0, Number(e.target.value) || 0) })} />
         </Field>
@@ -121,7 +124,7 @@ export default function Settings() {
 
       <Section title="Keyboard" description="Use Ctrl instead of Cmd on Windows and Linux.">
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2">
-          {[['Cmd K or Cmd N', 'New search'], ['Cmd 1 to Cmd 5', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question']].map(([k, what]) => (
+          {[['Cmd K or Cmd N', 'New search'], ['Cmd 1 to Cmd 7', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question']].map(([k, what]) => (
             <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted-foreground">{what}</dd></div>
           ))}
         </dl>
@@ -144,7 +147,7 @@ export default function Settings() {
         onConfirm={() => run(async () => {
           if (!(await backend.restoreBackup())) return false;
           ws.close();
-          await reload();
+          await Promise.all([reload(), reloadFollows()]);
           router.push('/');
           return 'Backup restored';
         }, 'Nothing was changed')}

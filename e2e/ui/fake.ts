@@ -12,6 +12,8 @@ export interface Options {
   pace?: number;
   truncate?: string[];
   spent?: number;
+  /** Videos have no captions until they are transcribed here. */
+  noCaptions?: boolean;
 }
 
 /** Runs inside the page. A small stand-in for the Rust core, kept across reloads in sessionStorage. */
@@ -20,6 +22,7 @@ function install(o: Options) {
   const fresh = {
     settings: { setupDone: o.setupDone ?? true, ...o.settings } as Row, key: o.key ?? true, projects: [] as Row[], messages: [] as Row[],
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
+    kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
   };
   const stored = sessionStorage.getItem('fake');
   const db: typeof fresh = stored ? JSON.parse(stored) : fresh;
@@ -57,6 +60,14 @@ function install(o: Options) {
     'opening questions': () => JSON.stringify([{ question: 'How do I keep a starter alive?', category: 'practical' }]),
     chat: () => 'Feed it **daily** [1 @ 2:05]. Bake it hot [2 @ 10:00]. This one is invented [9 @ 1:00].',
     writing: () => '# Sourdough\n\nFeed the starter daily [1 @ 2:05][1 @ 15:30].\n\n| Step | Time |\n| --- | --- |\n| Feed | 1 day |\n\n![x](https://evil.example/leak.png)\n',
+    'search terms': () => JSON.stringify([{ query: 'starter' }]),
+    'library question': () => 'Feed it every day [1 @ 2:05].',
+    'citation check': (r) => JSON.stringify([...r.messages[0].content.matchAll(/^#(\d+)\nClaim: (.*)$/gm)].map((m) => (m[2].includes('Bake') ? { i: +m[1], verdict: 'no', reason: 'It is about feeding' } : { i: +m[1], verdict: 'yes', reason: '' }))),
+    'key moments': () => JSON.stringify([{ start: '2:05', end: '3:05', title: 'Feeding the starter' }, { start: '10:00', end: '11:00', title: 'Into the oven' }]),
+    brief: () => '# Rye is back\n\nEveryone bakes rye now [1 @ 2:05].',
+    'research planning': (r) => JSON.stringify(r.messages[0].content.includes('Found so far') ? [] : [{ query: 'heat pump', reason: 'The basics' }, { query: 'heat pump problems', reason: 'The critics' }]),
+    'research reading': () => JSON.stringify([{ at: '2:05', point: 'It works at low temperature' }]),
+    'research report': () => '# It depends on the radiators\n\nLarge radiators help [1 @ 2:05].',
     refining: () => '# Sourdough, shorter\n\nFeed daily [1 @ 2:05].',
     'image prompt': () => 'A loaf of bread on a wooden table, soft light.',
   };
@@ -72,6 +83,7 @@ function install(o: Options) {
     return [...m.values()].sort((a, b) => b.cost - a.cost);
   };
   const projectName = (pid: string | null) => db.projects.find((p) => p.id === pid)?.name ?? null;
+  const saved = (): Row[] => [...new Map(db.projects.flatMap((p) => p.videos.map((v: Row) => [v.id, v] as const))).values()] as Row[];
   const full = (c: Row) => ({ ...c, projectName: projectName(c.projectId) });
 
   const commands: Record<string, (a: Row) => unknown> = {
@@ -158,7 +170,45 @@ function install(o: Options) {
       return offset >= 24 ? [] : Array.from({ length: 12 }, (_, i) => video(hash(query) + offset + i + 1, query));
     },
     youtube_video: ({ input }) => (/[\w-]{11}/.test(input) ? video(42, 'Linked video') : fail('bad_link', 'That is not a YouTube video link or id.')),
-    youtube_transcript: ({ videoId }) => ({ videoId, language: 'en', auto: true, video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) }),
+    youtube_transcript: ({ videoId }) => o.noCaptions && !db.local.includes(videoId) ? fail('no_captions', 'This video has no captions.') : ({ videoId, language: 'en', auto: true, local: db.local.includes(videoId), video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) }),
+    youtube_list: ({ input }) => (input.includes('empty') ? fail('not_found', 'This list is private or empty.') : { title: 'Bread school', total: 340, videos: Array.from({ length: 60 }, (_, i) => video(i + 1, 'lesson')) }),
+    speech_ready: () => false,
+    speech_transcribe: async ({ videoId, requestId, onProgress }) => {
+      const tell = callbacks.get(Number(String(onProgress.toJSON()).split(':')[1]));
+      for (const [index, message] of [{ stage: 'model', percent: 40 }, { stage: 'speech', percent: 70 }].entries()) {
+        tell?.({ index, message });
+        await sleep((o.pace ?? 1) * 10);
+        if (stopped.has(requestId)) fail('stopped', 'Stopped.');
+      }
+      db.local.push(videoId);
+      return commands.youtube_transcript({ videoId });
+    },
+    library_size: () => saved().length,
+    library_search: ({ query, videos }) => (/feed|starter/i.test(query) ? saved().filter((v) => !videos || videos.includes(v.id)).map((v) => ({ videoId: v.id, start: 125, text: 'please \u0002feed\u0003 the starter every day', video: v })) : []),
+    highlights_list: ({ videoId }) => db.highlights.filter((h) => !videoId || h.videoId === videoId),
+    highlight_add: ({ videoId, start, text }) => {
+      const h = { id: id(), videoId, start, text, note: '', createdAt: Date.now(), video: saved().find((v) => v.id === videoId) ?? video(+videoId.slice(3), 'Video') };
+      db.highlights.unshift(h);
+      return h;
+    },
+    highlight_note: ({ id: i, note }) => void (find(db.highlights, i).note = note),
+    highlight_delete: ({ id: i }) => void (db.highlights = db.highlights.filter((h) => h.id !== i)),
+    kept_get: ({ keys }) => Object.fromEntries(keys.filter((k: string) => k in db.kept).map((k: string) => [k, db.kept[k]])),
+    kept_set: ({ entries }) => void Object.assign(db.kept, entries),
+    follows_list: () => db.follows,
+    follow_add: ({ input }) => {
+      if (input.includes('nope')) fail('bad_link', 'That is not a YouTube channel link.');
+      const channel = input.startsWith('@');
+      db.follows.push({ id: id(), kind: channel ? 'channel' : 'topic', name: input, source: input, createdAt: Date.now(), checkedAt: Date.now(), error: null, videos: [1, 2, 3].map((n) => ({ ...video(hash(input) + n, input), isNew: n < 3 })) });
+    },
+    follow_check: ({ id: i }) => {
+      const f = find(db.follows, i);
+      f.checkedAt = Date.now();
+      f.videos.unshift({ ...video(hash(f.name) + 50 + f.videos.length, f.name), publishedAt: Date.now(), isNew: true });
+      return 1;
+    },
+    follow_seen: ({ videoIds }) => db.follows.forEach((f) => f.videos.forEach((v: Row) => { if (videoIds.includes(v.id)) v.isNew = false; })),
+    follow_remove: ({ id: i }) => void (db.follows = db.follows.filter((f) => f.id !== i)),
     player_url: () => 'http://127.0.0.1:4173/player',
     youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
     ytdlp_version: () => '2026.12.12',

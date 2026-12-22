@@ -8,12 +8,16 @@ import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { count, hoursMinutes, parseDuration } from '@/lib/format';
 import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
-import { isVideoLink, SearchBox } from '../SearchBox';
+import { SpeechButton } from '../SpeechButton';
+import { isListLink, isVideoLink, SearchBox } from '../SearchBox';
 import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
 import { Busy, Notice } from '../ui/misc';
 import { Skeleton } from '../ui/skeleton';
 import { Thumb, VideoRow } from '../VideoRow';
+
+/** Captions are read a few at a time, so a whole channel would keep YouTube busy for long. */
+const ADD_AT_ONCE = 50;
 
 const PHASES: Record<Exclude<Phase, 'idle'>, string> = {
   planning: 'Planning searches for your topic',
@@ -29,12 +33,14 @@ export function Sources({ onNext }: { onNext: () => void }) {
   const play = (v: Video) => setMoment({ videoId: v.id, title: v.title });
 
   const search = async (text: string) => {
-    if (!isVideoLink(text)) return ws.search(text);
+    const list = isListLink(text);
+    if (!list && !isVideoLink(text)) return ws.search(text);
     setAdding(true);
     try {
-      ws.add(await backend.video(text));
+      if (list) await ws.addList(text);
+      else ws.add(await backend.video(text));
     } catch (e) {
-      toast.error('The video was not added', { description: errorMessage(e) });
+      toast.error(list ? 'The list could not be opened' : 'The video was not added', { description: errorMessage(e) });
     }
     setAdding(false);
   };
@@ -43,7 +49,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0">
-        <SearchBox label="Search for more videos" placeholder="Search for more videos, or paste a link" action={adding ? 'Adding' : 'Search'} disabled={adding} onSearch={(t) => void search(t)} />
+        <SearchBox label="Search for more videos" placeholder="Search, or paste a video, playlist or channel link" action={adding ? 'Adding' : 'Search'} disabled={adding} onSearch={(t) => void search(t)} />
         {ws.phase !== 'idle' && (
           <div className="mt-4"><Busy action={<Button size="sm" variant="outline" onClick={ws.stopSearch}>Stop</Button>}>{PHASES[ws.phase]}</Busy></div>
         )}
@@ -93,6 +99,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
                   {t?.status === 'error' && (
                     <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
                   )}
+                  {t?.status === 'error' && t.code === 'no_captions' && <div className="mt-2"><SpeechButton videoId={v.id} onDone={() => ws.retryTranscript(v.id)} /></div>}
                 </div>
               </li>
             );
@@ -109,9 +116,13 @@ export function Sources({ onNext }: { onNext: () => void }) {
 function Results({ group, onPlay }: { group: Group; onPlay: (v: Video) => void }) {
   const ws = useWorkspace();
   const selected = new Set(ws.selected.map((v) => v.id));
+  const open = group.list ? group.videos.filter((v) => !selected.has(v.id)).slice(0, ADD_AT_ONCE) : [];
   return (
     <section className="mt-8">
-      <h2 className="text-lg">{group.query}</h2>
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="text-lg">{group.query}</h2>
+        {open.length > 1 && <Button size="sm" onClick={() => ws.add(...open)}><Plus />{open.length === group.videos.length ? `Add all ${open.length}` : `Add ${open.length} more`}</Button>}
+      </div>
       {group.reason && <p className="text-muted-foreground">{group.reason}</p>}
       <ul className="mt-2 divide-y">
         {group.videos.map((v) => (
@@ -129,7 +140,7 @@ function Results({ group, onPlay }: { group: Group; onPlay: (v: Video) => void }
       </ul>
       {group.status === 'loading' && <div aria-label="Loading results" className="space-y-4 py-3">{[0, 1, 2].map((i) => <div key={i} className="flex gap-4"><Skeleton className="aspect-video w-40" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>}
       {group.status === 'error' && <Notice tone="error" action={<Button size="sm" variant="outline" onClick={() => void ws.more(group.id)}>Try again</Button>}>{group.error}</Notice>}
-      {group.status === 'ready' && !group.videos.length && <p className="py-4 text-muted-foreground">YouTube found nothing for this. Try other words.</p>}
+      {group.status === 'ready' && !group.videos.length && <p className="py-4 text-muted-foreground">{group.list ? 'This list has no videos that can be watched.' : 'YouTube found nothing for this. Try other words.'}</p>}
       {group.status === 'ready' && group.videos.length > 0 && !group.exhausted && <Button className="mt-2" variant="outline" size="sm" onClick={() => void ws.more(group.id)}>Show more</Button>}
     </section>
   );

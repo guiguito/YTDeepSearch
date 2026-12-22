@@ -15,5 +15,7 @@ export function arrange(models: Model[], kind: Model['kind'], query: string) {
   const others = hits.filter((m) => !recommended.includes(m)).sort((a, b) => b.created - a.created);
   return { recommended, others };
 }
+/** "Mistral: Mistral 5 Flash" -> "Mistral 5 Flash" */
+export const modelName = (m: Pick<Model, 'name'>) => m.name.replace(/^[^:]+: /, '');
 /** "mistralai/mistral-5-flash" -> "mistral-5-flash" */
 export const shortModel = (id: string) => id.split('/').pop() ?? id;

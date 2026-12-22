@@ -8,9 +8,11 @@ import { typeName } from '@/lib/ai/contentTypes';
 import { REFINE_PRESETS, refineRequest } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
+import { useCheck } from '@/lib/checks';
 import { exportDocx, exportMarkdown, firstHeading, withSources } from '@/lib/export';
 import { ago, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
 import { Illustrations } from './Illustrations';
 import { VideoDialog, type Moment } from './VideoDialog';
@@ -22,6 +24,7 @@ import { Textarea } from './ui/textarea';
 
 export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: () => void; backLabel: string }) {
   const { settings, textModel, key, refreshCost } = useApp();
+  const { auto: check } = useCheck();
   const [doc, setDoc] = useState<Content | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moment, setMoment] = useState<Moment | null>(null);
@@ -83,6 +86,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
       else if (r.truncated) toast.error('The revision was cut off by the model’s length limit, so it was not saved.', { description: 'Ask for something shorter, or pick a model with a longer output.' });
       else if (r.text.trim()) {
         setChange('');
+        check(r.text, doc.sources, doc.projectId);
         await save(r.text, instruction.length > 60 ? `${instruction.slice(0, 57)}…` : instruction);
       }
     } catch (e) {
@@ -152,7 +156,9 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
             <>
               {busy && <Busy action={<Button size="sm" variant="outline" onClick={() => stop.current?.abort()}>Stop</Button>}>Revising. The current version stays until this is done.</Busy>}
               {cover && !busy && <img src={backend.imageUrl(cover)} alt="" className="mb-8 aspect-video w-full max-w-[72ch] rounded-lg object-cover" />}
-              <div className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}><Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} /></div>
+              <div className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}>{busy
+                ? <Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} />
+                : <Checked markdown={doc.content} sources={doc.sources} projectId={doc.projectId} onOpen={setMoment} />}</div>
               {!busy && <Illustrations content={doc} onChange={load} />}
             </>
           )}

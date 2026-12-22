@@ -130,7 +130,7 @@ test.describe('chat', () => {
     await expect(player.getByText(/playing vid\d+ at 125/)).toBeVisible();
     // The transcript follows the video, and a line moves the video.
     await expect(line).toContainText('line 26');
-    await page.getByRole('dialog').getByRole('button', { name: /line 30$/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /\d line 30$/ }).click();
     await expect(player.getByText(/playing vid\d+ at 150/)).toBeVisible();
     await page.getByRole('button', { name: 'Open on YouTube' }).click();
     await expect.poll(async () => (await state(page)).opened[0]).toMatch(/watch\?v=vid\d+&t=15\ds$/);
@@ -153,13 +153,13 @@ test.describe('chat', () => {
     await page.getByRole('link', { name: 'Projects' }).click();
     await page.getByRole('link', { name: 'sourdough' }).click();
     await page.getByRole('tab', { name: 'Chat' }).click();
-    await expect(page.getByText('Bake it hot')).toBeVisible();
+    await expect(page.getByText('Bake it hot').first()).toBeVisible();
 
     await page.getByRole('textbox', { name: 'Your question' }).fill('And then?');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Stop answering' }).click();
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
-    expect((await state(page)).usage[0].status).toBe('stopped');
+    expect((await state(page)).usage.filter((u: { status: string }) => u.status === 'stopped')).toHaveLength(1);
   });
 
   test('a failed answer can be retried and leaves nothing behind', async ({ page, launch }) => {
@@ -197,7 +197,7 @@ test.describe('watching', () => {
       await page.keyboard.press('Enter');
       await page.getByRole('button', { name: /^Play knots/ }).first().click();
       await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
-      await page.getByRole('dialog').getByRole('button', { name: /line 3$/ }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /\d line 3$/ }).click();
       await page.getByRole('button', { name: 'Watch on YouTube' }).click();
       await expect.poll(async () => (await state(page)).opened).toEqual([expect.stringMatching(/&t=15s$/), expect.stringMatching(/watch\?v=vid\d+$/)]);
     });
@@ -292,9 +292,10 @@ test('usage: totals, filters, details and CSV', async ({ page, launch }) => {
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.getByRole('button', { name: /starter alive/ }).click();
   await expect(page.getByText('Monthly budget reached')).toBeVisible();
+  await expect(page.getByText('1 of 2 citations may not hold up')).toBeVisible();
   await page.getByRole('link', { name: 'Usage', exact: true }).click();
   const rows = page.locator('tbody tr').filter({ hasText: 'mistral-5-flash' });
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await page.getByRole('combobox', { name: 'Feature' }).selectOption('chat');
   await expect(rows).toHaveCount(1);
   await rows.getByRole('button').click();
@@ -316,7 +317,7 @@ test('settings: profile reaches the prompt, theme applies, key can be removed', 
   await page.getByRole('tab', { name: 'Chat' }).click();
   await page.getByRole('button', { name: /starter alive/ }).click();
   await expect(page.getByText('mistral-5-flash, $0.0012')).toBeVisible();
-  expect((await state(page)).requests.at(-1).messages[0].content).toContain('I teach biology');
+  expect((await state(page)).requests.find((r: { feature: string }) => r.feature === 'chat').messages[0].content).toContain('I teach biology');
 
   await page.keyboard.press('ControlOrMeta+,');
   await page.getByLabel('Theme').selectOption('dark');

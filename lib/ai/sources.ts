@@ -1,4 +1,4 @@
-import type { Transcript, Segment, Video } from '@/types';
+import type { Hit, Transcript, Segment, Video } from '@/types';
 import { clock } from '../format';
 
 const MARKER_EVERY = 30;
@@ -8,25 +8,24 @@ const MARKER_EVERY = 30;
  * moment. Markers use (12:34): square brackets are the citation syntax, and the model
  * would echo them back as if they were sources.
  */
-function withMarkers(segments: Segment[], cap: number): string {
-  const out: string[] = [];
-  let used = 0;
+export function withMarkers(segments: Segment[], cap: number): string {
+  const pieces: string[] = [];
   let next = 0;
   for (const s of segments) {
-    let piece = s.text;
-    if (s.start >= next) {
-      piece = `(${clock(s.start)}) ${piece}`;
+    if (s.start >= next || !pieces.length) {
+      pieces.push(`(${clock(s.start)}) ${s.text}`);
       next = s.start + MARKER_EVERY;
-    }
-    if (used + piece.length + 1 > cap) {
-      out.push('(transcript shortened here)');
-      break;
-    }
-    out.push(piece);
-    used += piece.length + 1;
+    } else pieces[pieces.length - 1] += ` ${s.text}`;
   }
-  return out.join(' ');
+  const total = pieces.reduce((n, p) => n + p.length + 1, 0);
+  if (total <= cap) return pieces.join(' ');
+  // Too long: keep pieces from start to end, rather than only the beginning.
+  const keep = Math.max(1, Math.floor((pieces.length * cap) / total));
+  return `(transcript shortened: parts between these passages are left out)\n${Array.from({ length: keep }, (_, i) => pieces[Math.floor((i * pieces.length) / keep)]).join('\n')}`;
 }
+
+export const isCut = (transcripts: (Transcript | undefined)[], cap: number) =>
+  transcripts.some((t) => t && t.segments.reduce((n, s) => n + s.text.length + 1, 0) > cap);
 
 /** Position in `videos` is the number the model cites, so keep the order stable. */
 export function sourceBlock(videos: Video[], transcripts: Record<string, Transcript | undefined>, cap: number): string {
@@ -40,6 +39,17 @@ export function sourceBlock(videos: Video[], transcripts: Record<string, Transcr
     })
     .join('\n---\n');
 }
+
+/** Only the passages found for a question, under the same numbers as `sourceBlock`. */
+export const passageBlock = (videos: Video[], hits: Hit[], first = 1) =>
+  videos
+    .flatMap((v, i) => {
+      const mine = hits.filter((h) => h.videoId === v.id).sort((a, b) => a.start - b.start);
+      return mine.length ? `[${i + first}] "${v.title}" by ${v.channelName} (${v.duration})\n${mine.map((h) => `(${clock(h.start)}) ${plain(h.text)}`).join('\n')}` : [];
+    })
+    .join('\n---\n');
+/** A passage without its search marks. */
+export const plain = (text: string) => text.replace(/[\u0002\u0003]/g, '');
 
 /** Characters allowed per transcript so all of them fit in 60% of the model's context. */
 export const charCap = (context: number, videos: number, max: number) =>

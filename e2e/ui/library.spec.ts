@@ -1,0 +1,238 @@
+import type { Page } from '@playwright/test';
+import { expect, searched, state, test } from './fake';
+
+const features = async (page: Page) => (await state(page)).requests.map((r: { feature: string }) => r.feature);
+
+test.describe('ask the library', () => {
+  test('finds exact words for free and plays them, then answers with AI', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('link', { name: 'Ask', exact: true }).click();
+    await expect(page.getByText('Searches the 3 transcripts saved')).toBeVisible();
+    const before = (await features(page)).length;
+    await page.getByRole('textbox', { name: 'Question or words' }).fill('feed');
+    await expect(page.getByRole('heading', { name: '3 passages in 3 videos' })).toBeVisible();
+    await expect(page.locator('mark').first()).toHaveText('feed');
+    expect(await features(page)).toHaveLength(before);
+    await page.getByRole('button', { name: /please feed the starter/ }).first().click();
+    await expect(page.frameLocator('iframe').getByText(/playing vid\d+ at 125/)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('textbox', { name: 'Question or words' }).fill('How often do I feed it?');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/ask\/?\?doc=/);
+    await expect(page.getByRole('button', { name: /^Source 1 at 2:05/ })).toBeVisible();
+    await expect(page.getByText('1 citation checked against the transcripts')).toBeVisible();
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Past answers' })).toBeVisible();
+    // They are kept out of the documents.
+    await page.getByRole('link', { name: 'Library' }).click();
+    await expect(page.getByText('Nothing written yet')).toBeVisible();
+  });
+
+  test('says what to do when there is nothing, or no match', async ({ page, launch }) => {
+    await launch({}, '/ask');
+    await expect(page.getByText('Nothing to search yet')).toBeVisible();
+    await page.getByRole('link', { name: 'Home' }).click();
+    await searched(page);
+    await page.getByRole('link', { name: 'Ask', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Question or words' }).fill('zebra');
+    await expect(page.getByText('No transcript contains “zebra”')).toBeVisible();
+  });
+});
+
+test.describe('citations', () => {
+  test('weak ones are marked and explained, once', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await page.getByRole('button', { name: /starter alive/ }).click();
+    await page.getByText('1 of 2 citations may not hold up').click();
+    await expect(page.getByText('does not say this: It is about feeding')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Source 2 at 10:00.*May not hold up/ })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('1 of 2 citations may not hold up')).toBeVisible();
+    expect((await features(page)).filter((f: string) => f === 'citation check')).toHaveLength(1);
+  });
+
+  test('are only checked on request when switched off', async ({ page, launch }) => {
+    await launch({}, '/settings');
+    await page.getByRole('checkbox', { name: /Check citations/ }).click();
+    await expect.poll(async () => (await state(page)).settings.checkCitations).toBe(false);
+    await page.getByRole('link', { name: 'Home' }).click();
+    await searched(page);
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await page.getByRole('button', { name: /starter alive/ }).click();
+    await page.getByRole('button', { name: 'Check citations' }).click();
+    await expect(page.getByText('1 of 2 citations may not hold up')).toBeVisible();
+  });
+});
+
+test.describe('following', () => {
+  test('follow, brief, mark as seen, stop', async ({ page, launch }) => {
+    await launch({}, '/following');
+    const box = page.getByRole('textbox', { name: 'Channel or topic to follow' });
+    await box.fill('nope');
+    await page.getByRole('button', { name: 'Follow', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'not a YouTube channel link' })).toBeVisible();
+    await box.fill('@baker');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: '2 new videos' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Following New videos: 2' })).toBeVisible();
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await expect(page.getByRole('heading', { name: '3 new videos' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Brief me' }).click();
+    await expect(page).toHaveURL(/library\/?\?doc=/);
+    await expect(page.getByRole('heading', { name: 'Rye is back' })).toBeVisible();
+    await page.getByRole('link', { name: 'Following' }).click();
+    await expect(page.getByRole('heading', { name: 'Nothing new' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Rye is back/ })).toBeVisible();
+    await page.getByRole('button', { name: /^@baker/ }).click();
+    await expect(page.getByRole('button', { name: /^Study/ })).toHaveCount(4);
+
+    await page.getByRole('button', { name: 'Stop following @baker' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Stop following' }).click();
+    await expect(page.getByText('Follow a channel or a topic')).toBeVisible();
+  });
+
+  test('a brief finished elsewhere can be opened from there', async ({ page, launch }) => {
+    await launch({ pace: 60 }, '/following');
+    await page.getByRole('textbox', { name: 'Channel or topic to follow' }).fill('rye bread');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Brief me' }).click();
+    await page.getByRole('link', { name: 'Usage', exact: true }).click();
+    await expect(page.getByText('Your brief is ready')).toBeVisible();
+    await page.getByRole('button', { name: 'Open' }).click();
+    await expect(page.getByRole('heading', { name: 'Rye is back' })).toBeVisible();
+  });
+
+  test('briefs are only written by themselves when asked to', async ({ page, launch }) => {
+    await launch({}, '/following');
+    await page.getByRole('textbox', { name: 'Channel or topic to follow' }).fill('rye bread');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await expect(page.getByRole('heading', { name: '3 new videos' })).toBeVisible();
+    expect(await features(page)).toEqual([]);
+    await page.getByRole('checkbox', { name: /Write briefs automatically/ }).click();
+    await expect.poll(async () => (await state(page)).settings.autoBrief).toBe(true);
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await expect(page.getByRole('heading', { name: 'Rye is back' })).toBeVisible();
+  });
+});
+
+test.describe('deep research', () => {
+  test('searches, reads, writes a cited report and keeps its videos', async ({ page, launch }) => {
+    await launch();
+    await page.getByRole('link', { name: 'Start a deep research' }).click();
+    await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+    await expect(page.getByText(/Never exceeded\. Enough for all 30 videos/)).toBeVisible();
+    await page.getByRole('button', { name: 'Start research' }).click();
+    await expect(page.getByRole('heading', { name: 'It depends on the radiators' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Source 1 at 2:05/ })).toBeVisible();
+    const s = await state(page);
+    expect(s.projects).toHaveLength(1);
+    expect(s.projects[0].videos.length).toBeGreaterThan(2);
+    expect(s.requests.every((r: { projectId: string }) => r.projectId === s.projects[0].id)).toBe(true);
+    await page.goto('/research');
+    await expect(page.getByRole('heading', { name: 'Past research' })).toBeVisible();
+  });
+
+  test('cancelling leaves nothing behind', async ({ page, launch }) => {
+    await launch({ pace: 150 }, '/research');
+    await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+    await page.getByRole('button', { name: 'Start research' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Start research' })).toBeVisible();
+    await expect.poll(async () => (await state(page)).projects.length).toBe(0);
+    expect((await state(page)).contents).toHaveLength(0);
+  });
+
+  test('a failure says why and keeps the question', async ({ page, launch }) => {
+    await launch({ failFeature: { 'research planning': { code: 'no_credit', message: 'Your OpenRouter account is out of credit.' } } }, '/research');
+    await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+    await page.getByRole('button', { name: 'Start research' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'out of credit' })).toBeVisible();
+    await expect(page.getByLabel('Your question')).toHaveValue('Is a heat pump worth it?');
+  });
+});
+
+test.describe('watching what matters', () => {
+  test('key moments are found once, shown on the timeline, and can be played alone', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    const open = page.getByRole('button', { name: 'Watch with transcript' }).first();
+    await open.click();
+    await page.getByRole('button', { name: 'Find the key moments' }).click();
+    const player = page.frameLocator('iframe[title^="Video:"]');
+    await expect(page.getByRole('group', { name: 'Passages on the timeline' }).getByRole('button')).toHaveCount(2);
+    await page.getByRole('checkbox', { name: 'Play only the key moments (2m of 20m)' }).check();
+    await expect(player.getByText(/at 125/)).toBeVisible();
+    // Choosing a line outside them plays on from there.
+    await page.getByRole('dialog').getByRole('button', { name: /\d line 100$/ }).click();
+    await expect(page.getByRole('checkbox')).not.toBeChecked();
+    await expect(player.getByText(/at 500/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await open.click();
+    await expect(page.getByRole('region', { name: 'Key moments' })).toBeVisible();
+    expect((await features(page)).filter((f: string) => f === 'key moments')).toHaveLength(1);
+  });
+
+  test('highlights keep a note and become a document', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
+    await page.getByRole('button', { name: 'Highlight: feed the starter every day' }).click();
+    await page.getByRole('textbox', { name: 'Note on: feed the starter every day' }).fill('Try this');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await state(page)).highlights[0].note).toBe('Try this');
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('tab', { name: 'Highlights' }).click();
+    await expect(page.getByLabel('Note on: feed the starter every day')).toHaveValue('Try this');
+
+    await page.getByRole('button', { name: 'Delete highlight: feed the starter every day' }).click();
+    await expect(page.getByText('No highlights yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByLabel('Note on: feed the starter every day')).toHaveValue('Try this');
+
+    await page.getByLabel('Format').selectOption('blog-post');
+    await page.getByRole('button', { name: 'Write from 1 highlight' }).click();
+    await expect(page.getByRole('heading', { name: 'Sourdough', exact: true })).toBeVisible();
+    const request = (await state(page)).requests.find((r: { feature: string }) => r.feature === 'writing');
+    expect(request.messages[1].content).toContain('Their note: Try this');
+    // What is said around the highlight, not the whole video.
+    expect(request.messages[0].content).toContain('line 26');
+    expect(request.messages[0].content).not.toContain('line 60');
+  });
+
+  test('a video without captions can be transcribed here', async ({ page, launch }) => {
+    await launch({ key: false, noCaptions: true, pace: 30 });
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /^Add knots/ }).first().click();
+    await expect(page.getByText('downloads a 190 MB speech model')).toBeVisible();
+    const go = page.getByRole('button', { name: 'Transcribe on this computer' });
+    await go.click();
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(go).toBeVisible();
+    await go.click();
+    await page.getByRole('button', { name: 'Watch with transcript' }).click();
+    await expect(page.getByText('Captions in English, made on this computer')).toBeVisible();
+  });
+});
+
+test('a playlist or channel link adds its videos in one go', async ({ page, launch }) => {
+  await launch({ key: false });
+  await page.getByRole('combobox').fill('https://www.youtube.com/playlist?list=empty');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'private or empty' })).toBeVisible();
+  await page.getByRole('combobox').fill('@breadschool');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The first 60 of 340 videos')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 50 more' }).click();
+  await expect(page.getByRole('heading', { name: '50 selected videos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add 10 more' }).click();
+  await expect(page.getByRole('heading', { name: '60 selected videos' })).toBeVisible();
+  await expect.poll(async () => (await state(page)).projects.map((p: { name: string; videos: unknown[] }) => [p.name, p.videos.length])).toEqual([['Bread school', 60]]);
+});

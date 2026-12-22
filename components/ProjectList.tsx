@@ -71,22 +71,24 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Delete “${deleting?.name}”?`}
-        description="Its sources and chat are deleted. Documents you wrote stay in the Library, and its costs stay in Usage."
-        confirmLabel="Delete"
-        onConfirm={async () => {
-          try {
-            await backend.deleteProject(deleting!.id);
-            if (ws.projectId === deleting!.id) ws.close();
-            await onChange();
-          } catch (e) {
-            toast.error(errorMessage(e));
-          }
-        }}
-      />
+      {deleting && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setDeleting(null)}
+          title={`Delete “${deleting.name}”?`}
+          description="Its sources and chat are deleted. Documents you wrote stay in the Library, and its costs stay in Usage."
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            try {
+              await backend.deleteProject(deleting.id);
+              if (ws.projectId === deleting.id) ws.close();
+              await onChange();
+            } catch (e) {
+              toast.error(errorMessage(e));
+            }
+          }}
+        />
+      )}
     </>
   );
 }

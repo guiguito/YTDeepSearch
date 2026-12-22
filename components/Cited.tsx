@@ -4,15 +4,17 @@ import { memo, useMemo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Source } from '@/types';
+import type { Verdict } from '@/lib/ai/check';
 import { CITE, citedMoments, linkCitations } from '@/lib/citations';
 import { clock, parseDuration } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { Moment } from './VideoDialog';
 import { External } from './ui/misc';
 
 type Open = (moment: Moment) => void;
 
 /** Markdown whose [n @ m:ss] citations play the video from that moment. */
-export const Cited = memo(function Cited({ markdown, sources, onOpen }: { markdown: string; sources: Source[]; onOpen: Open }) {
+export const Cited = memo(function Cited({ markdown, sources, onOpen, verdicts }: { markdown: string; sources: Source[]; onOpen: Open; verdicts?: (Verdict | null)[] }) {
   const linked = useMemo(() => linkCitations(markdown, sources), [markdown, sources]);
   return (
     <div className="doc">
@@ -25,17 +27,20 @@ export const Cited = memo(function Cited({ markdown, sources, onOpen }: { markdo
           table: ({ children }) => <div className="table"><table>{children}</table></div>,
           a: ({ href = '', children }) => {
             if (!href.startsWith(CITE)) return /^https:/.test(href) ? <External href={href} className="link">{children}</External> : <>{children}</>;
-            const [n, t] = href.slice(CITE.length).split(':');
+            const [n, t, i] = href.slice(CITE.length).split(':');
             const source = sources[Number(n) - 1];
             if (!source) return <>{children}</>;
             const seconds = t === undefined ? undefined : Number(t);
+            const verdict = i === undefined ? null : verdicts?.[Number(i)];
+            const weak = !!verdict && verdict.verdict !== 'yes';
+            const doubt = weak ? `May not hold up. ${verdict.reason}` : '';
             return (
               <button
                 type="button"
-                title={source.title}
-                aria-label={`Source ${n}${seconds === undefined ? '' : ` at ${clock(seconds)}`}: ${source.title}`}
+                title={weak ? doubt : source.title}
+                aria-label={`Source ${n}${seconds === undefined ? '' : ` at ${clock(seconds)}`}: ${source.title}${weak ? `. ${doubt}` : ''}`}
                 onClick={() => onOpen({ videoId: source.videoId, title: source.title, seconds })}
-                className="mx-0.5 inline-flex items-baseline gap-1 rounded bg-moment-surface px-1.5 text-xs leading-5 font-medium text-moment hover:underline"
+                className={cn('mx-0.5 inline-flex items-baseline gap-1 rounded px-1.5 text-xs leading-5 font-medium hover:underline', weak ? 'bg-warning-surface text-warning underline decoration-dotted underline-offset-2' : 'bg-moment-surface text-moment')}
               >
                 <span>{n}</span>{seconds !== undefined && <span className="font-normal">{clock(seconds)}</span>}
               </button>

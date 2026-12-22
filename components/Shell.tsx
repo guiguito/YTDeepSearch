@@ -3,15 +3,18 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
-import { ChartColumn, FileText, FolderOpen, Home, Settings, type LucideIcon } from 'lucide-react';
+import { ChartColumn, FileText, FolderOpen, Home, MessageCircleQuestion, Loader2, Rss, Settings, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { usd } from '@/lib/format';
+import { newVideos, useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
 import { Setup } from './Setup';
 import { Logo, Notice } from './ui/misc';
 
 const NAV: [string, string, LucideIcon][] = [
   ['/', 'Home', Home],
+  ['/ask', 'Ask', MessageCircleQuestion],
+  ['/following', 'Following', Rss],
   ['/projects', 'Projects', FolderOpen],
   ['/library', 'Library', FileText],
   ['/usage', 'Usage', ChartColumn],
@@ -20,6 +23,9 @@ const NAV: [string, string, LucideIcon][] = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const { ready, fatal, settings, monthCost } = useApp();
+  const { follows, research, writing } = useJobs();
+  const news = newVideos(follows ?? []).length;
+  const busy: Record<string, boolean> = { '/': !!research?.running, '/ask': !!writing.answer, '/following': !!writing.brief, '/library': !!writing.highlights };
   const path = usePathname().replace(/\/$/, '') || '/';
   const router = useRouter();
 
@@ -45,7 +51,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const budget = settings.monthlyBudget ?? 0;
   const over = budget > 0 && monthCost >= budget;
   // An open project belongs to Projects.
-  const active = path === '/workspace' ? '/projects' : path;
+  const active = path === '/workspace' ? '/projects' : path === '/research' ? '/' : path;
   return (
     <div className="flex h-full print:block">
       <nav aria-label="Main" className="no-print flex w-52 shrink-0 flex-col border-r bg-surface p-3">
@@ -63,6 +69,8 @@ export function Shell({ children }: { children: ReactNode }) {
               >
                 <Icon className="size-4" aria-hidden />
                 {label}
+                {busy[href] ? <Loader2 className="ml-auto size-3.5 animate-spin text-primary" aria-label="Working" />
+                  : href === '/following' && news > 0 && <span className="ml-auto rounded-full bg-primary px-1.5 text-xs leading-5 text-primary-foreground"><span className="sr-only">New videos: </span>{news}</span>}
               </Link>
             </li>
           ))}

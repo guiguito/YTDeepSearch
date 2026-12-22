@@ -8,6 +8,9 @@ import { Button } from './ui/button';
 
 export const isVideoLink = (s: string) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(s.trim());
 
+/** A playlist, a channel or an @handle. */
+export const isListLink = (s: string) => /^@[\p{L}\p{N}._-]+$/u.test(s.trim()) || (isVideoLink(s) && /youtube\.com\/(playlist\?|@|channel\/|c\/|user\/)/i.test(s));
+
 interface Props {
   label: string;
   placeholder: string;
@@ -18,7 +21,7 @@ interface Props {
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
-/** Search field with YouTube's own suggestions. Also takes video links. */
+/** Search field with YouTube's own suggestions. Also takes video, playlist and channel links. */
 export function SearchBox({ label, placeholder, action, onSearch, large, disabled, inputRef }: Props) {
   const id = useId();
   const [text, setText] = useState('');
@@ -28,7 +31,7 @@ export function SearchBox({ label, placeholder, action, onSearch, large, disable
 
   useEffect(() => {
     const q = text.trim();
-    if (!open || q.length < 2 || isVideoLink(q)) return;
+    if (!open || q.length < 2 || isVideoLink(q) || isListLink(q)) return;
     let on = true;
     const timer = setTimeout(() => backend.suggest(q).then((s) => { if (on) { setFound(s); setActive(-1); } }, () => {}), 180);
     return () => { on = false; clearTimeout(timer); };

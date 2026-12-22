@@ -8,7 +8,7 @@ import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
 import { toSources } from '@/lib/citations';
 import { count, usd } from '@/lib/format';
-import { shortModel } from '@/lib/models';
+import { modelName, shortModel } from '@/lib/models';
 import { useLoad } from '@/lib/useLoad';
 import { useWorkspace } from '@/lib/workspace';
 import { Cited } from '../Cited';
@@ -99,7 +99,7 @@ export function Write() {
           {missing > 0 && <Notice>{missing === 1 ? 'One video has' : `${missing} videos have`} no transcript, so only its title and description will be used.</Notice>}
           <Button className="w-full" disabled={!key.present || reading} onClick={() => void write()}>{reading ? 'Waiting for the captions' : `Write ${type.name.toLowerCase().replace(/^x /, 'X ').replace(/^linkedin/, 'LinkedIn').replace(/^instagram/, 'Instagram')}`}</Button>
           <p className="text-xs text-muted-foreground">
-            {key.present ? <>With {textModel?.name ?? shortModel(textModelId)}{estimate !== null && <>, about {usd(estimate)}</>}</> : 'Needs an OpenRouter key, in Settings.'}
+            {key.present ? <>With {textModel ? modelName(textModel) : shortModel(textModelId)}{estimate !== null && <>, about {usd(estimate)}</>}</> : 'Needs an OpenRouter key, in Settings.'}
           </p>
         </section>
         {!!docs.data?.length && (

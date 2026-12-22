@@ -1,8 +1,8 @@
 // The only file that talks to the Rust core.
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type {
-  Content, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
-  Settings, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video,
+  Content, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList,
 } from '@/types';
 
 export class BackendError extends Error {
@@ -106,6 +106,41 @@ export const backend = {
     call<Video[]>('youtube_search', { query, offset, remember }),
   video: (input: string) => call<Video>('youtube_video', { input }),
   transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
+  /** The videos behind a playlist link, a channel link or an @handle. At most 100. */
+  list: (input: string) => call<VideoList>('youtube_list', { input }),
+
+  speechReady: () => call<boolean>('speech_ready'),
+  async transcribe(videoId: string, onProgress: (p: SpeechProgress) => void, signal: AbortSignal): Promise<Transcript> {
+    const requestId = crypto.randomUUID();
+    const channel = new Channel<SpeechProgress>();
+    channel.onmessage = onProgress;
+    const stop = () => void call('text_stop', { requestId });
+    signal.addEventListener('abort', stop);
+    try {
+      return await call<Transcript>('speech_transcribe', { videoId, requestId, onProgress: channel });
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  },
+
+  /** Best passages first. `any`: a passage need not contain every word. */
+  searchLibrary: (query: string, { any = false, videos, limit = 60 }: { any?: boolean; videos?: string[]; limit?: number } = {}) =>
+    call<Hit[]>('library_search', { query, any, videos, limit }),
+  librarySize: () => call<number>('library_size'),
+  highlights: (videoId?: string) => call<Highlight[]>('highlights_list', { videoId }),
+  addHighlight: (videoId: string, start: number, text: string) => call<Highlight>('highlight_add', { videoId, start, text }),
+  noteHighlight: (id: string, note: string) => call<void>('highlight_note', { id, note }),
+  deleteHighlight: (id: string) => call<void>('highlight_delete', { id }),
+  /** Paid answers worth reusing. */
+  kept: <T>(keys: string[]) => call<Record<string, T | undefined>>('kept_get', { keys }),
+  keep: (entries: Record<string, unknown>) => call<void>('kept_set', { entries }),
+
+  follows: () => call<Follow[]>('follows_list'),
+  addFollow: (input: string) => call<void>('follow_add', { input }),
+  checkFollow: (id: string) => call<number>('follow_check', { id }),
+  followSeen: (videoIds: string[]) => call<void>('follow_seen', { videoIds }),
+  removeFollow: (id: string) => call<void>('follow_remove', { id }),
+
   /** Page that plays a video inside the app: add ?v=<id>&t=<seconds>. */
   playerUrl: () => call<string | null>('player_url'),
   suggest: (query: string) => call<string[]>('youtube_suggest', { query }),

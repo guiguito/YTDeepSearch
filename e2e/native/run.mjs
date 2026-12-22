@@ -86,6 +86,43 @@ try {
     assert.match(file('.md').toString(), /## Sources/);
     assert.equal(file('.docx').subarray(0, 2).toString(), 'PK');
   });
+  await step('ask the library: exact words, then AI', async () => {
+    await app.click('Ask', 'nav');
+    await app.sees('Searches the 3 transcripts');
+    await app.fill('[aria-label="Question or words"]', 'line 18');
+    await app.sees('3 videos');
+    await app.submit('[aria-label="Question or words"]');
+    await app.sees('It is on line 18');
+    await app.sees('1 citation checked against the transcripts');
+  });
+  await step('follow a channel and get a brief', async () => {
+    await app.click('Following', 'nav');
+    await app.fill('[aria-label="Channel or topic to follow"]', '@someone');
+    await app.submit('[aria-label="Channel or topic to follow"]');
+    await app.sees('3 new videos');
+    await app.click('Brief me');
+    await app.sees('Fresh uploads');
+  });
+  await step('deep research, start to finish', async () => {
+    await app.click('Home', 'nav');
+    await app.click('Start a deep research');
+    await app.fill('#question', 'What is delta?');
+    await app.click('Start research');
+    // Its own page, not the text while it is being written.
+    await app.sees('Version 1');
+    await app.sees('Delta explained');
+  });
+  await step('key moments and highlights', async () => {
+    await app.click('Source 1 at 1:30');
+    await app.click('Find the key moments');
+    await app.sees('The first point');
+    await app.until('the line can be marked', () => { const b = [...document.querySelectorAll('[aria-pressed]')].find((x) => /line 18$/.test(x.ariaLabel ?? '')); b?.click(); return !!b; });
+    await app.until('it is marked', () => !!document.querySelector('[aria-pressed=true]'));
+    await app.click('Close');
+    await app.click('Library', 'nav');
+    await app.click('Highlights');
+    await app.sees('Write from 1 highlight');
+  });
   await step('usage matches what was billed', async () => {
     await app.click('Usage');
     await app.sees('Every call');
@@ -106,7 +143,7 @@ try {
     await app.click('Options for alpha');
     await app.click('Delete');
     await app.click('Delete', '[role=dialog]');
-    await app.sees('No projects yet');
+    await app.until('alpha is gone', () => !document.querySelector('[aria-label="Options for alpha"], [role=dialog]'));
   });
   await clean();
   await app.close();

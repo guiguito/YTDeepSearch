@@ -6,12 +6,16 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { toast } from 'sonner';
 import type { Content, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
 import { openingQuestions, pickVideos, planSearches, relatedSearches, type SearchQuery } from './ai/tasks';
-import { chatRequest, draftRequest, type Context } from './ai/write';
+import { chatRequest, draftRequest, tooLongToChat, type Context } from './ai/write';
+import { findPassages } from './ai/retrieve';
+import { passageBlock } from './ai/sources';
 import type { ContentType } from './ai/contentTypes';
 import { useApp } from './app';
-import { backend, errorMessage } from './backend';
+import { backend, errorCode, errorMessage } from './backend';
+import { useCheck } from './checks';
 import { toSources } from './citations';
 import { firstHeading } from './export';
+import { count } from './format';
 
 export interface Group {
   id: string;
@@ -21,8 +25,10 @@ export interface Group {
   status: 'loading' | 'ready' | 'error';
   error?: string;
   exhausted?: boolean;
+  /** A playlist or a channel, rather than a search. */
+  list?: boolean;
 }
-export type TranscriptState = { status: 'loading' } | { status: 'ready'; data: Transcript } | { status: 'error'; message: string };
+export type TranscriptState = { status: 'loading' } | { status: 'ready'; data: Transcript } | { status: 'error'; code: string; message: string };
 export type Phase = 'idle' | 'planning' | 'searching' | 'choosing';
 const PAGE = 12;
 
@@ -50,7 +56,9 @@ interface WorkspaceState {
   stopSearch: () => void;
   search: (query: string, reason?: string) => Promise<void>;
   more: (groupId: string) => Promise<void>;
-  add: (video: SelectedVideo) => void;
+  /** Opens a playlist or channel link as a list to pick from. */
+  addList: (link: string) => Promise<void>;
+  add: (...videos: SelectedVideo[]) => void;
   remove: (videoId: string) => void;
   retryTranscript: (videoId: string) => void;
   rename: (name: string) => Promise<void>;
@@ -81,6 +89,7 @@ type Data = typeof EMPTY;
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { settings, key, textModel, refreshCost } = useApp();
+  const { auto: check } = useCheck();
   const [data, setData] = useState<Data>(EMPTY);
   // The latest data, readable from async code without waiting for a render.
   const live = useRef<Data>(EMPTY);
@@ -109,7 +118,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       set({ status: 'ready', data: await backend.transcript(id) });
     } catch (e) {
-      set({ status: 'error', message: errorMessage(e) });
+      set({ status: 'error', code: errorCode(e), message: errorMessage(e) });
     }
   }, [patch]);
 
@@ -227,13 +236,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const abort = (aborts.current.chat = new AbortController());
     const current = () => session.current === s;
     const sources = toSources(selected);
-    const request = chatRequest(context(), history, question);
+    const c = context();
     patch({ answer: '', chatError: null });
     const push = (m: Message) => current() && patch((d) => ({ messages: [...d.messages, m] }));
     try {
-      const r = await backend.generate(request, { signal: abort.signal, onText: (answer) => current() && patch({ answer }) });
+      let found: string | undefined;
+      if (tooLongToChat(c)) {
+        // "And why?" only makes sense with the question before it.
+        const asked = [history.findLast((m) => m.role === 'user')?.content, question].filter(Boolean).join('\n');
+        const hits = await findPassages(asked, { videos: c.videos, maxChars: 40_000, projectId, signal: abort.signal });
+        if (abort.signal.aborted) {
+          if (current()) patch({ answer: null });
+          return;
+        }
+        found = passageBlock(c.videos, hits) || undefined;
+      }
+      const r = await backend.generate(chatRequest(c, history, question, found), { signal: abort.signal, onText: (answer) => current() && patch({ answer }) });
       // Question and answer are saved together, so a failed answer never leaves a question without a reply.
       if (r.text) {
+        if (!r.cancelled) check(r.text, sources, projectId);
         push(await backend.addMessage({ projectId, role: 'user', content: question, sources: [], cost: null, model: null }));
         push(await backend.addMessage({ projectId, role: 'assistant', content: r.text, sources, cost: r.cost, model: r.model }));
       }
@@ -243,7 +264,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     if (current()) patch({ answer: null });
     void refreshCost();
-  }, [context, patch, refreshCost]);
+  }, [check, context, patch, refreshCost]);
 
   const write = useCallback(async (type: ContentType, instructions?: string) => {
     await saving.current;
@@ -258,6 +279,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const r = await backend.generate(request, { signal: abort.signal, onText: (text) => current() && patch({ draft: { type, text } }) });
       if (!r.text.trim()) return null;
       const saved = await backend.createContent({ projectId, typeId: type.id, title: firstHeading(r.text) || `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
+      if (!r.cancelled) check(r.text, saved.sources, projectId);
       if (r.cancelled) toast.info('Stopped. What was written so far is saved.');
       if (r.truncated) toast.warning('The document hit the model’s length limit and may end early.');
       return current() ? saved : null;
@@ -268,7 +290,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (current()) patch({ draft: null });
       void refreshCost();
     }
-  }, [context, patch, refreshCost]);
+  }, [check, context, patch, refreshCost]);
 
   const loadingQuestions = useRef(-1);
   const loadQuestions = useCallback(async () => {
@@ -303,7 +325,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       // Pages are fixed size, but unusable entries are dropped, so round the count up to a full page.
       if (g) await runGroup(g, Math.ceil(g.videos.length / PAGE) * PAGE);
     },
-    add: (v) => select([v]),
+    addList: async (link) => {
+      const s = session.current;
+      const { title, videos, total } = await backend.list(link);
+      if (session.current !== s) return;
+      const reason = total && total > videos.length ? `The first ${videos.length} of ${total.toLocaleString('en')} videos` : count(videos.length, 'video');
+      patch((d) => ({ groups: [{ ...newGroup(title, reason), videos, status: 'ready', exhausted: true, list: true }, ...d.groups], topic: d.topic || title, name: d.name || title }));
+    },
+    add: (...videos) => select(videos),
     remove: (id) => {
       patch((d) => ({ selected: d.selected.filter((v) => v.id !== id) }));
       persist();

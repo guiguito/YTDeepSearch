@@ -13,6 +13,15 @@ function answer(prompt) {
   }
   if (prompt.includes('opening questions')) return '[{"question":"What is alpha?","category":"overview"}]';
   if (prompt.includes('image-generation prompt')) return 'A quiet library at dusk.';
+  if (prompt.includes('Write search phrases')) return '[{"query":"line 18"}]';
+  if (prompt.includes('Check citations')) return JSON.stringify([...prompt.matchAll(/^#(\d+)$/gm)].map((m) => ({ i: +m[1], verdict: 'yes', reason: '' })));
+  if (prompt.includes('Pick the passages')) return '[{"start":"1:30","end":"2:30","title":"The first point"}]';
+  if (prompt.includes('personal library of YouTube transcripts')) return 'It is on line 18 [1 @ 1:30].';
+  if (prompt.includes('You brief someone')) return '# Fresh uploads\n\nThey say line 18 [1 @ 1:30].';
+  if (prompt.includes('You plan YouTube searches')) return '[{"query":"delta","reason":"d"}]';
+  if (prompt.includes('decide what to look for next')) return '[]';
+  if (prompt.includes('Take notes from one video')) return '[{"at":"1:30","point":"Line 18 matters"}]';
+  if (prompt.includes('You write a research report')) return '# Delta explained\n\nLine 18 matters most here [1 @ 1:30].';
   if (prompt.includes('You are a study assistant')) return 'Alpha comes first [1 @ 1:30], é ü 漢字.';
   return '# Findings\n\nAlpha comes first [1 @ 1:30].';
 }

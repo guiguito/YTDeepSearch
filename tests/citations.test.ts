@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { citedMoments, linkCitations, videoUrl } from '@/lib/citations';
+import { citedClaims, citedMoments, onlyCited, linkCitations, videoUrl } from '@/lib/citations';
 
 const s = (videoId: string, duration: string) => ({ videoId, title: videoId, channelName: 'c', url: '', duration });
 const sources = [s('aaa', '20:00'), s('bbb', '1:30:00')];
@@ -7,9 +7,9 @@ const link = (t: string) => linkCitations(t, sources);
 
 describe('linkCitations', () => {
   it('links times, long times, lists and bare numbers', () => {
-    expect(link('a [1 @ 12:34].')).toBe('a [1 @ 12:34](cite:1:754).');
-    expect(link('a [2 @ 1:02:03]')).toBe('a [2 @ 1:02:03](cite:2:3723)');
-    expect(link('a [1, 2 @ 3:40]')).toBe('a [1 @ 3:40](cite:1:220)[2 @ 3:40](cite:2:220)');
+    expect(link('a [1 @ 12:34].')).toBe('a [1 @ 12:34](cite:1:754:0).');
+    expect(link('a [2 @ 1:02:03]')).toBe('a [2 @ 1:02:03](cite:2:3723:0)');
+    expect(link('a [1, 2 @ 3:40]')).toBe('a [1 @ 3:40](cite:1:220:0)[2 @ 3:40](cite:2:220:1)');
     expect(link('a [2]')).toBe('a [2](cite:2)');
   });
   it.each([
@@ -21,6 +21,25 @@ describe('linkCitations', () => {
     ['a half-written citation', 'a [1 @ 12:'],
   ])('leaves %s alone', (_, text) => expect(link(text)).toBe(text));
   it('is safe to run twice', () => expect(link(link('a [1 @ 12:34] [2]'))).toBe(link('a [1 @ 12:34] [2]')));
+});
+
+it('finds what each citation supports, numbered like the links', () => {
+  const text = '## Bread\n- Salt slows it a little. **Feed** the starter daily [1 @ 2:05][2 @ 1:00]. Yes. [1 @ 3:00] Bake it in a very hot oven [1 @ 4:00] [9 @ 1:00]\n`[1 @ 1:00]`';
+  const fed = 'Salt slows it a little. Feed the starter daily';
+  expect(citedClaims(text, sources)).toEqual([
+    { videoId: 'aaa', seconds: 125, text: fed },
+    { videoId: 'bbb', seconds: 60, text: fed },
+    { videoId: 'aaa', seconds: 180, text: `${fed}. Yes.` },
+    { videoId: 'aaa', seconds: 240, text: 'Bake it in a very hot oven' },
+  ]);
+  expect(link(text).match(/cite:[\d:]+/g)).toEqual(['cite:1:125:0', 'cite:2:60:1', 'cite:1:180:2', 'cite:1:240:3']);
+});
+
+it('drops sources never cited and renumbers the rest', () => {
+  const r = onlyCited('B [2 @ 1:00]. Code `[2]`. Gone [9 @ 1:00]. Again [2].', sources);
+  expect(r.text).toBe('B [1 @ 1:00]. Code `[2]`. Gone [9 @ 1:00]. Again [1].');
+  expect(r.sources.map((s) => s.videoId)).toEqual(['bbb']);
+  expect(onlyCited('Nothing cited', sources).sources).toBe(sources);
 });
 
 it('collects cited moments per source', () => {

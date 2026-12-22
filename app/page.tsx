@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ProjectList } from '@/components/ProjectList';
-import { isVideoLink, SearchBox } from '@/components/SearchBox';
+import { isListLink, isVideoLink, SearchBox } from '@/components/SearchBox';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/misc';
 import { useApp } from '@/lib/app';
@@ -31,15 +31,21 @@ export default function Home() {
 
   const go = async (text: string) => {
     setError(null);
-    if (!isVideoLink(text)) {
+    const list = isListLink(text);
+    if (!list && !isVideoLink(text)) {
       ws.start(text);
       return router.push('/workspace');
     }
     setAdding(true);
     try {
-      const video = await backend.video(text);
-      ws.close();
-      ws.add(video);
+      if (list) {
+        ws.close();
+        await ws.addList(text);
+      } else {
+        const video = await backend.video(text);
+        ws.close();
+        ws.add(video);
+      }
       router.push('/workspace');
     } catch (e) {
       setError(errorMessage(e));
@@ -49,7 +55,12 @@ export default function Home() {
   return (
     <div className="mx-auto w-full max-w-4xl px-8 pt-20 pb-12">
       <h1 className="mb-6 text-3xl">What do you want to learn?</h1>
-      <SearchBox large label="Topic or YouTube link" placeholder="A topic, a question or a YouTube link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={(t) => void go(t)} inputRef={input} />
+      <SearchBox large label="Topic or YouTube link" placeholder="A topic, or a video, playlist or channel link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={(t) => void go(t)} inputRef={input} />
+      {key.present && (
+        <p className="mt-3 text-muted-foreground">
+          Got a hard question? <Link href="/research" className="font-medium text-primary hover:underline">Start a deep research</Link>: AI reads up to 30 videos and writes a report, within a budget you set.
+        </p>
+      )}
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
       {!key.present && (
         <Notice className="mt-3" action={<Button asChild size="sm" variant="outline"><Link href="/settings">Add key</Link></Button>}>

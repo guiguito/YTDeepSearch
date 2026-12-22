@@ -10,7 +10,15 @@ const info = (n, topic = 'Topic') => ({
 });
 if (args.includes('--version')) console.log('2026.01.01');
 else if (args.includes('--flat-playlist')) {
-  const [, topic] = last.match(/^ytsearch\d+:(.*)$/);
+  const [, topic] = last.match(/^ytsearch\d+:(.*)$/) ?? [];
+  // Channels, playlists and "this week" results come as pages.
+  if (!topic) {
+    const { pathname, searchParams } = new URL(last);
+    const name = searchParams.get('search_query') ?? (pathname.startsWith('/playlist') ? 'Listed' : 'Channel upload');
+    const entries = Array.from({ length: 3 }, (_, i) => ({ ...info(500 + i, name), timestamp: Math.floor(Date.now() / 1000) - 3600 }));
+    console.log(JSON.stringify({ title: name, channel: 'Channel 500', channel_id: 'c500', playlist_count: 3, entries }));
+    process.exit();
+  }
   const [from, to] = after('--playlist-items').split('-').map(Number);
   console.log(JSON.stringify({ entries: Array.from({ length: to - from + 1 }, (_, i) => info(from + i, topic)) }));
 } else if (args.includes('--load-info-json')) {

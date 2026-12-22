@@ -27,6 +27,7 @@ const numbers = (list: string) => list.split(',').map((n) => parseInt(n, 10));
 /** Turns citations into markdown links the renderer can style. Invalid ones stay plain text. */
 export function linkCitations(markdown: string, sources: Source[]): string {
   if (!sources.length) return markdown;
+  let nth = 0;
   return markdown
     .split(CODE)
     .map((chunk, i) =>
@@ -36,11 +37,59 @@ export function linkCitations(markdown: string, sources: Source[]): string {
             .replace(TIMED, (match, list: string, stamp: string) => {
               const t = parseDuration(stamp);
               const ns = numbers(list);
-              return ns.every((n) => valid(sources, n, t)) ? ns.map((n) => `[${n} @ ${stamp}](${CITE}${n}:${t})`).join('') : match;
+              return ns.every((n) => valid(sources, n, t)) ? ns.map((n) => `[${n} @ ${stamp}](${CITE}${n}:${t}:${nth++})`).join('') : match;
             })
             .replace(BARE, (match, n: string) => (valid(sources, +n) ? `[${n}](${CITE}${n})` : match)),
     )
     .join('');
+}
+
+export interface Claim { videoId: string; seconds: number; text: string }
+
+const spoken = (s: string) => s.replace(TIMED, '').replace(BARE, '').replace(/[*_#>|`]+/g, ' ').replace(/\s+/g, ' ').replace(/ (?=[.,;:!?])/g, '').replace(/^[\s.,;:!?-]+/, '').trim();
+
+/**
+ * What each timed citation is there to support: the text since the citation before it, on the same line.
+ * Citations side by side share it. In the order `linkCitations` numbers them.
+ */
+export function citedClaims(markdown: string, sources: Source[]): Claim[] {
+  const claims: Claim[] = [];
+  for (const [i, chunk] of markdown.split(CODE).entries()) {
+    if (i % 2) continue;
+    let from = 0;
+    let text = '';
+    for (const m of chunk.matchAll(TIMED)) {
+      const seconds = parseDuration(m[2]);
+      const ns = numbers(m[1]);
+      if (!ns.every((n) => valid(sources, n, seconds))) continue;
+      const line = chunk.lastIndexOf('\n', m.index) + 1;
+      const since = spoken(chunk.slice(Math.max(line, from), m.index));
+      // "Yes." says nothing alone, so it is read with what comes before it.
+      if (since) text = since.length < 25 ? spoken(chunk.slice(line, m.index)).slice(-300) : since.slice(-700);
+      else if (line > from) text = '';
+      from = m.index + m[0].length;
+      for (const n of ns) claims.push({ videoId: sources[n - 1].videoId, seconds, text });
+    }
+  }
+  return claims;
+}
+
+/** Drops the sources a text never cites, and renumbers the rest in the order they first appear. */
+export function onlyCited(markdown: string, sources: Source[]): { text: string; sources: Source[] } {
+  const chunks = markdown.split(CODE);
+  const order: number[] = [];
+  const renumber = (n: number) => {
+    if (!sources[n - 1]) return n;
+    if (!order.includes(n)) order.push(n);
+    return order.indexOf(n) + 1;
+  };
+  const text = chunks
+    .map((chunk, i) => (i % 2 ? chunk : chunk.replace(/\[(\d+(?:\s*,\s*\d+)*)(\s*@\s*\d{1,3}(?::\d{2}){1,2})?\](?![(:])/g, (match, list: string, at = '') => {
+      const ns = numbers(list);
+      return ns.every((n) => sources[n - 1]) ? `[${ns.map(renumber).join(', ')}${at}]` : match;
+    })))
+    .join('');
+  return order.length ? { text, sources: order.map((n) => sources[n - 1]) } : { text: markdown, sources };
 }
 
 /** For each source, the distinct moments cited, in time order. */

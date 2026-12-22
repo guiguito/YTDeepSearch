@@ -1,16 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
-import type { Transcript } from '@/types';
-import { backend, errorMessage } from '@/lib/backend';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bookmark, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import type { Highlight, Transcript } from '@/types';
+import { findMoments, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
+import { useApp } from '@/lib/app';
+import { backend, errorCode, errorMessage } from '@/lib/backend';
 import { videoUrl } from '@/lib/citations';
-import { clock } from '@/lib/format';
+import { clock, hoursMinutes } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { SpeechButton } from './SpeechButton';
+import { Timeline } from './Timeline';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
-import { Busy, Notice } from './ui/misc';
+import { Busy, Check, Notice } from './ui/misc';
 
 const language = (code: string) => {
   try {
@@ -36,7 +41,7 @@ export function VideoDialog({ moment, onClose }: { moment: Moment | null; onClos
       <DialogContent
         // Not the player: keys pressed there never reach the app, so Escape would not close the dialog.
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
-        className="h-[min(34rem,88vh,calc(36vw+7rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
+        className="h-[min(37rem,88vh,calc(36vw+10rem))] has-[[aria-label='Key moments']]:h-[min(46rem,90vh,calc(36vw+17rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
       >
         {moment && <Body key={`${moment.videoId}:${moment.seconds}`} {...moment} />}
       </DialogContent>
@@ -46,7 +51,7 @@ export function VideoDialog({ moment, onClose }: { moment: Moment | null; onClos
 
 function Body({ videoId, title, seconds }: Moment) {
   const [data, setData] = useState<Transcript | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [query, setQuery] = useState('');
   const [player, setPlayer] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -54,24 +59,65 @@ function Body({ videoId, title, seconds }: Moment) {
   const frame = useRef<HTMLIFrameElement>(null);
   const here = useRef<HTMLLIElement>(null);
   const reading = useRef(false);
+  const { key, refreshCost } = useApp();
+  const [moments, setMoments] = useState<KeyMoment[]>([]);
+  const [finding, setFinding] = useState(false);
+  const [onlyKey, setOnlyKey] = useState(false);
+  const [marks, setMarks] = useState<Highlight[]>([]);
+  // Where the video was last sent. Until it gets there, the times it reports are old news.
+  const sent = useRef<{ to: number; at: number } | null>(null);
+  const asking = useRef(new AbortController());
 
+  const load = useCallback(async () => {
+    try {
+      setData(await backend.transcript(videoId));
+      setError(null);
+    } catch (e) {
+      setError({ code: errorCode(e), message: errorMessage(e) });
+    }
+  }, [videoId]);
   useEffect(() => {
     let on = true;
-    backend.transcript(videoId).then((t) => on && setData(t), (e) => on && setError(errorMessage(e)));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the transcript
+    void load();
+    savedMoments(videoId).then((m) => on && m && setMoments(m), () => {});
+    backend.highlights(videoId).then((h) => on && setMarks(h), () => {});
     backend.playerUrl().then((url) => on && (url ? setPlayer(url) : setFailed(playerError(null))), () => on && setFailed(playerError(null)));
     return () => { on = false; };
-  }, [videoId]);
+  }, [videoId, load]);
+  useEffect(() => {
+    const abort = (asking.current = new AbortController());
+    return () => abort.abort();
+  }, []);
 
+  const tell = useCallback((message: { seek: number } | { pause: true }) => frame.current?.contentWindow?.postMessage(message, '*'), []);
+  const seek = useCallback((to: number) => {
+    sent.current = { to, at: Date.now() };
+    setNow(to);
+    tell({ seek: to });
+  }, [tell]);
   useEffect(() => {
     const hear = ({ source, data: message }: MessageEvent) => {
       if (!frame.current || source !== frame.current.contentWindow) return;
-      if (typeof message?.time === 'number') setNow(message.time);
+      if (typeof message?.time === 'number') {
+        const time: number = message.time;
+        const s = sent.current;
+        if (s && Math.abs(time - s.to) > 8 && Date.now() - s.at < 6000) return;
+        sent.current = null;
+        setNow(time);
+        if (onlyKey) {
+          const next = nextStop(moments, time);
+          if (next === 'end') {
+            tell({ pause: true });
+            setOnlyKey(false);
+          } else if (next !== null) seek(next);
+        }
+      }
       if (message?.error !== undefined) setFailed(playerError(message.error));
     };
     window.addEventListener('message', hear);
     return () => window.removeEventListener('message', hear);
-  }, []);
-  const tell = (message: { seek: number } | { pause: true }) => frame.current?.contentWindow?.postMessage(message, '*');
+  }, [moments, onlyKey, seek, tell]);
 
   const openOnYouTube = (at = now) => {
     tell({ pause: true });
@@ -79,9 +125,49 @@ function Body({ videoId, title, seconds }: Moment) {
   };
   const watchFrom = (start: number) => {
     if (failed) return openOnYouTube(start);
-    setNow(start);
-    tell({ seek: start });
+    // Going somewhere else by hand means wanting to watch there.
+    if (onlyKey && nextStop(moments, start) !== null) setOnlyKey(false);
+    seek(start);
   };
+  const find = async () => {
+    if (!data) return;
+    const { signal } = asking.current;
+    setFinding(true);
+    try {
+      const found = await findMoments(data, title, signal);
+      if (!signal.aborted) setMoments(found);
+    } catch (e) {
+      if (!signal.aborted) toast.error('No key moments', { description: errorMessage(e) });
+    }
+    setFinding(false);
+    void refreshCost();
+  };
+  const mark = async (s: { start: number; text: string }) => {
+    const old = marks.find((m) => m.start === s.start);
+    try {
+      if (!old) {
+        const added = await backend.addHighlight(videoId, s.start, s.text);
+        setMarks((all) => [added, ...all]);
+      } else if (old.note) toast.info('This highlight has a note, so it is kept.', { description: 'Clear the note first, or delete it in the Library.' });
+      else {
+        await backend.deleteHighlight(old.id);
+        setMarks((all) => all.filter((m) => m.id !== old.id));
+      }
+    } catch (e) {
+      toast.error('The highlight was not changed', { description: errorMessage(e) });
+    }
+  };
+  const note = async (id: string, text: string) => {
+    if (marks.find((m) => m.id === id)?.note === text) return;
+    try {
+      await backend.noteHighlight(id, text);
+      setMarks((all) => all.map((m) => (m.id === id ? { ...m, note: text } : m)));
+    } catch (e) {
+      toast.error('The note was not saved', { description: errorMessage(e) });
+    }
+  };
+  const end = data?.segments.at(-1);
+  const length = end ? end.start + end.duration : 0;
 
   // The last line that starts at or before the current second.
   const current = data && now !== undefined ? data.segments.findLastIndex((s) => Math.floor(s.start) <= now) : -1;
@@ -115,16 +201,37 @@ function Body({ videoId, title, seconds }: Moment) {
           <div className="min-w-0 flex-1">
             <DialogTitle className="line-clamp-3 text-lg leading-snug">{title}</DialogTitle>
             <DialogDescription className="mt-1">
-              {data ? `Captions in ${language(data.language)}, ${data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
+              {data ? `Captions in ${language(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
             </DialogDescription>
           </div>
           {!failed && <Button variant="outline" size="sm" onClick={() => openOnYouTube()}><ExternalLink />Open on YouTube</Button>}
         </div>
+        {length > 0 && (moments.length > 0 || marks.length > 0) && (
+          <div className="px-5 pb-3"><Timeline length={length} moments={moments} highlights={marks} now={now} onSeek={watchFrom} /></div>
+        )}
+        {moments.length > 0 ? (
+          <section aria-label="Key moments" className="px-5 pb-5">
+            {!failed && <Check label={`Play only the key moments (${hoursMinutes(moments.reduce((n, m) => n + m.end - m.start, 0))} of ${hoursMinutes(length)})`} checked={onlyKey} onChange={(on) => { setOnlyKey(on); if (on) { const next = nextStop(moments, now ?? 0); if (next !== null) seek(next === 'end' ? moments[0].start : next); } }} />}
+            <ol className="mt-2 -ml-2">
+              {moments.map((m) => (
+                <li key={m.start}>
+                  <button type="button" onClick={() => watchFrom(m.start)} className="flex w-full gap-3 rounded-md px-2 py-1 text-left hover:bg-accent">
+                    <span className="w-11 shrink-0 text-right text-moment">{clock(m.start)}</span><span className="min-w-0">{m.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : data && key.present && length > 180 && (
+          <div className="px-5 pb-5">
+            <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
+          </div>
+        )}
       </div>
       <section aria-label="Transcript" className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
         <h3 className="px-4 text-base">Transcript</h3>
         {data && <div className="px-4"><Input className="bg-background" placeholder="Search in this transcript" aria-label="Search in this transcript" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
-        {error && <div className="px-4"><Notice>{error}</Notice></div>}
+        {error && <div className="space-y-4 px-4 text-xs"><Notice className="text-sm">{error.message}</Notice>{error.code === 'no_captions' && <SpeechButton videoId={videoId} onDone={() => void load()} />}</div>}
         {!data && !error && <div className="px-4"><Busy>Reading captions</Busy></div>}
         {data && (
           <ol
@@ -133,22 +240,51 @@ function Body({ videoId, title, seconds }: Moment) {
             onPointerLeave={() => { reading.current = false; }}
           >
             {lines.map((s) => (
-              <li key={s.i} ref={s.i === current ? here : undefined}>
+              <li key={s.i} ref={s.i === current ? here : undefined} className="group relative">
                 <button
                   type="button"
                   aria-current={s.i === current || undefined}
                   onClick={() => watchFrom(s.start)}
-                  className={cn('flex w-full gap-3 rounded-md px-2 py-1 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface hover:bg-moment-surface')}
+                  className={cn('flex w-full gap-3 rounded-md px-2 py-1 pr-8 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface hover:bg-moment-surface')}
                 >
                   <span className="w-11 shrink-0 text-right text-moment">{clock(s.start)}</span>
                   <span className="min-w-0">{s.text}</span>
                 </button>
+                <MarkButton text={s.text} mark={marks.find((m) => m.start === s.start)} onMark={() => void mark(s)} onNote={note} />
               </li>
             ))}
             {words && !lines.length && <li className="px-2 py-6 text-center text-muted-foreground">No line contains “{query}”.</li>}
           </ol>
         )}
       </section>
+    </>
+  );
+}
+
+function MarkButton({ text, mark, onMark, onNote }: { text: string; mark?: Highlight; onMark: () => void; onNote: (id: string, note: string) => Promise<void> }) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={!!mark}
+        aria-label={`Highlight: ${text}`}
+        title={mark ? 'Remove highlight' : 'Highlight this line'}
+        onClick={onMark}
+        className={cn('absolute top-1 right-1 grid size-6 place-items-center rounded text-muted-foreground hover:text-primary focus-visible:opacity-100', mark ? 'text-primary' : 'opacity-0 group-hover:opacity-100')}
+      >
+        <Bookmark className={cn('size-3.5', mark && 'fill-current')} aria-hidden />
+      </button>
+      {mark && (
+        <input
+          aria-label={`Note on: ${text}`}
+          placeholder="Add a note"
+          defaultValue={mark.note}
+          maxLength={2000}
+          onBlur={(e) => void onNote(mark.id, e.target.value.trim())}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
+          className="mb-1 ml-16 w-[calc(100%-5rem)] border-b border-input bg-transparent py-0.5 text-xs outline-none focus:border-ring"
+        />
+      )}
     </>
   );
 }

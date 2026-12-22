@@ -8,7 +8,7 @@ import { imagePrompt } from '@/lib/ai/tasks';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { fileName } from '@/lib/export';
-import { shortModel } from '@/lib/models';
+import { modelName, shortModel } from '@/lib/models';
 import { Price } from './ModelPicker';
 import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
@@ -91,7 +91,7 @@ function Create({ open, onClose, content, onCreated }: { open: boolean; onClose:
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New illustration</DialogTitle>
-          <DialogDescription>{imageModel?.name ?? shortModel(imageModelId)}. {imageModel && <Price model={imageModel} />}</DialogDescription>
+          <DialogDescription>{imageModel ? modelName(imageModel) : shortModel(imageModelId)}. {imageModel && <Price model={imageModel} />}</DialogDescription>
         </DialogHeader>
         <Field label="What the image should show" htmlFor="image-prompt">
           <Textarea id="image-prompt" rows={6} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="A subject, a setting, a style" />

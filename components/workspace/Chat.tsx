@@ -9,6 +9,7 @@ import { usd } from '@/lib/format';
 import { shortModel } from '@/lib/models';
 import { useWorkspace } from '@/lib/workspace';
 import { toSources } from '@/lib/citations';
+import { Checked } from '../Checked';
 import { Cited } from '../Cited';
 import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
@@ -56,7 +57,7 @@ export function Chat() {
         )}
         {messages.map((m) => m.role === 'user' ? <Question key={m.id}>{m.content}</Question> : (
           <div key={m.id}>
-            <Cited markdown={m.content} sources={m.sources} onOpen={setMoment} />
+            <Checked markdown={m.content} sources={m.sources} projectId={m.projectId} onOpen={setMoment} />
             <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <span>{m.model && shortModel(m.model)}{m.cost !== null && `, ${usd(m.cost)}`}</span>
               <Button size="icon" variant="ghost" className="size-7" aria-label="Copy answer" onClick={() => void navigator.clipboard.writeText(withSources(m)).then(() => toast.success('Copied'), () => toast.error('Copying was refused'))}><Copy /></Button>
