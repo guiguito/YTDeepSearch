@@ -76,6 +76,12 @@ pub fn index(c: &Connection, video_id: &str, segments: &[Segment]) -> rusqlite::
     Ok(())
 }
 
+/// Key moments and verdicts say something about the old words, not the new ones.
+pub fn forget_derived(c: &Connection, video_id: &str) -> rusqlite::Result<()> {
+    c.execute("DELETE FROM kept WHERE key = 'moments:' || ?1 OR substr(key, 1, length(?1) + 7) = 'check:' || ?1 || ':'", [video_id])?;
+    Ok(())
+}
+
 /// Transcripts saved before the index existed, or restored from an older backup.
 pub fn index_missing(c: &mut Connection) -> Result<()> {
     let tx = c.transaction()?;
@@ -308,6 +314,19 @@ mod tests {
         assert_eq!(db.search_library("fasting insulin", true, None, 10).unwrap().len(), 2);
         assert_eq!(ids(db.search_library("bre", false, None, 10).unwrap()), [("a".into(), 40.0)]);
         assert_eq!(ids(db.search_library("fasting", false, Some(&["b".into()]), 10).unwrap()), [("b".into(), 0.0)]);
+    }
+
+    #[test]
+    fn a_new_transcript_drops_what_was_made_from_the_old_one() {
+        let db = Db::memory();
+        save(&db, "a_1", &["onzin"]);
+        db.add_highlight("a_1", 0.0, "onzin").unwrap();
+        let keys = ["moments:a_1", "check:a_1:5:x", "moments:ab1", "check:a_12:5:x"].map(String::from);
+        db.keep(&keys.iter().map(|k| (k.clone(), json!(1))).collect()).unwrap();
+        save(&db, "a_1", &["sense"]);
+        assert_eq!(db.kept(&keys).unwrap().keys().cloned().collect::<Vec<_>>(), ["check:a_12:5:x", "moments:ab1"]);
+        assert!(db.search_library("onzin", false, None, 10).unwrap().is_empty());
+        assert_eq!(db.highlights(None).unwrap().len(), 1);
     }
 
     #[test]

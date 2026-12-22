@@ -279,6 +279,41 @@ test.describe('watching what matters', () => {
   });
 });
 
+test.describe('captions that are wrong', () => {
+  test('a misheard language is pointed out, and the video can be transcribed again', async ({ page, launch }) => {
+    await launch({ misheard: true, pace: 20 });
+    await searched(page);
+    await expect(page.getByText('The captions are in Dutch, which looks wrong.')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Check them' }).first().click();
+    await expect(page.getByText('These captions are in Dutch, but the video is described in English.')).toBeVisible();
+    await page.getByRole('button', { name: 'Transcribe on this computer' }).click();
+    // Closing the window does not stop it, and the new words are there when it is done.
+    await expect(page.getByText(/Listening/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('The captions are in Dutch, which looks wrong.')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
+    await expect(page.getByText('Captions in English, made on this computer')).toBeVisible();
+    await expect(page.getByText(/described in English/)).toBeHidden();
+    // And back.
+    await page.getByRole('button', { name: 'Not right?' }).click();
+    await page.getByRole('button', { name: 'Use YouTube’s captions' }).click();
+    await expect(page.getByText('Captions in Dutch, made by YouTube')).toBeVisible();
+  });
+
+  test('any captions can be replaced by hand', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
+    await page.getByRole('button', { name: 'Find the key moments' }).click();
+    await page.getByRole('button', { name: 'Wrong captions?' }).click();
+    await expect(page.getByText(/your highlights stay/)).toBeVisible();
+    await page.getByRole('button', { name: 'Transcribe on this computer' }).click();
+    await expect(page.getByText('Captions in English, made on this computer')).toBeVisible();
+    // They were found in the old words.
+    await expect(page.getByRole('button', { name: 'Find the key moments' })).toBeVisible();
+  });
+});
+
 test('a playlist or channel link adds its videos in one go', async ({ page, launch }) => {
   await launch({ key: false });
   await page.getByRole('combobox').fill('https://www.youtube.com/playlist?list=empty');

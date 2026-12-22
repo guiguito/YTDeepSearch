@@ -81,11 +81,11 @@ describe('citation checks', () => {
   });
   it('shows the model what is said there, and pays only for what changed', async () => {
     const generate = vi.spyOn(backend, 'generate')
-      .mockResolvedValueOnce(reply('[{"i":0,"verdict":"yes","reason":""},{"i":1,"verdict":"no","reason":"off"},{"i":7,"verdict":"no","reason":"?"}]'))
-      .mockResolvedValueOnce(reply('[{"i":0,"verdict":"partly","reason":"more"}]'));
+      .mockResolvedValueOnce(reply('[{"i":0,"passages":["yes"],"missing":""},{"i":1,"passages":["no"],"missing":"off"},{"i":7,"passages":["no"],"missing":"?"}]'))
+      .mockResolvedValueOnce(reply('[{"i":0,"passages":["partly"],"missing":"more"}]'));
     const first = await checkCitations('The first claim of the text [1 @ 1:00].\nThe second claim of the text [1 @ 2:00].', sources);
     expect(first.verdicts.map((v) => v?.verdict)).toEqual(['yes', 'no']);
-    expect(generate.mock.calls[0][0].messages[0].content).toContain('Said: line10 line11 line12');
+    expect(generate.mock.calls[0][0].messages[0].content).toContain('Passage 1, from "A" by a: line8 line9 line10');
     const next = await checkCitations('The first claim of the text [1 @ 1:00].\nA brand new claim of the text [1 @ 3:00].', sources);
     expect(next.verdicts.map((v) => v?.verdict)).toEqual(['yes', 'partly']);
     expect(generate.mock.calls[1][0].messages[0].content).not.toContain('first claim');
@@ -95,7 +95,7 @@ describe('citation checks', () => {
     const text = Array.from({ length: 12 }, (_, i) => `Statement number ${i} of the document [1 @ ${i + 1}:00].`).join('\n');
     const generate = vi.spyOn(backend, 'generate').mockImplementation(async (r) => {
       if (r.messages[0].content.includes('number 11')) throw new BackendError('empty', 'The model returned nothing.');
-      return reply(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i, verdict: 'yes', reason: '' }))));
+      return reply(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i, passages: ['yes'], missing: '' }))));
     });
     expect((await checkCitations(text, sources)).verdicts.map((v) => v?.verdict ?? null)).toEqual([...Array(10).fill('yes'), null, null]);
     expect(generate).toHaveBeenCalledTimes(2);
@@ -103,13 +103,27 @@ describe('citation checks', () => {
     await expect(checkCitations(text, sources)).rejects.toThrow('returned nothing');
     expect(generate).toHaveBeenCalledTimes(3);
   });
+  it('judges citations side by side together, and marks a sentence once when it claims more than all of them say', async () => {
+    const generate = vi.spyOn(backend, 'generate').mockResolvedValue(reply('[{"i":0,"passages":["yes","yes"],"missing":"the 40 percent"},{"i":1,"passages":["partly"],"missing":""},{"i":2,"passages":["yes","no"],"missing":""}]'));
+    const text = 'Sleep loss cuts memory by 40 percent [1 @ 1:00][1 @ 5:00]. It is a matter of taste how to say it [1 @ 7:00]. Naps are said to help as well [1 @ 9:00][1 @ 11:00].';
+    const { verdicts } = await checkCitations(text, sources);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(verdicts.map((v) => v?.verdict)).toEqual(['yes', 'partly', 'yes', 'yes', 'no']);
+    expect(verdicts[1]?.reason).toBe('Not said there: the 40 percent');
+  });
+  it('does not call something missing when one of the passages could not be read', async () => {
+    vi.spyOn(backend, 'transcript').mockImplementation(async (id) => { if (id === 'b') throw new Error('gone'); return transcript(id); });
+    vi.spyOn(backend, 'generate').mockResolvedValue(reply('[{"i":0,"passages":["yes"],"missing":"half of it"}]'));
+    const two = [...sources, { ...sources[0], videoId: 'b', title: 'B' }];
+    expect((await checkCitations('The first claim of the text [1 @ 1:00][2 @ 1:00].', two)).verdicts.map((v) => v?.verdict ?? null)).toEqual(['yes', null]);
+  });
   it('leaves a claim open when its transcript cannot be read', async () => {
     vi.spyOn(backend, 'transcript').mockRejectedValue(new Error('gone'));
     const generate = vi.spyOn(backend, 'generate');
     expect((await checkCitations('The first claim of the text [1 @ 1:00].', sources)).verdicts).toEqual([null]);
     expect(generate).not.toHaveBeenCalled();
   });
-  it('looks a little before and well after the mark', () => expect(excerpt(transcript('a'), 60).split(' ')).toEqual(Array.from({ length: 15 }, (_, i) => `line${i + 10}`)));
+  it('looks a little before and well after the mark', () => expect(excerpt(transcript('a'), 60).split(' ')).toEqual(Array.from({ length: 22 }, (_, i) => `line${i + 8}`)));
 });
 
 describe('key moments', () => {

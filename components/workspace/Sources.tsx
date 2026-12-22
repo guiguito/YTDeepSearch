@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type { Video } from '@/types';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
+import { languageName, misheard } from '@/lib/captions';
 import { count, hoursMinutes, parseDuration } from '@/lib/format';
 import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
 import { SpeechButton } from '../SpeechButton';
@@ -95,6 +96,7 @@ export function Sources({ onNext }: { onNext: () => void }) {
                 {v.reason && <p className="mt-2 text-xs text-muted-foreground"><span className="font-medium text-foreground">Picked by AI.</span> {v.reason}</p>}
                 <div className="mt-2 text-xs">
                   {t?.status === 'ready' && <button type="button" onClick={() => play(v)} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Watch with transcript</button>}
+                  {t?.status === 'ready' && misheard(t.data) && <p className="mt-1 text-warning">The captions are in {languageName(t.data.language)}, which looks wrong. <button type="button" className="font-medium underline" onClick={() => play(v)}>Check them</button></p>}
                   {(!t || t.status === 'loading') && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />Reading captions</span>}
                   {t?.status === 'error' && (
                     <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>

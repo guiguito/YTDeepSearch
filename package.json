@@ -19,7 +19,7 @@
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:e2e": "next build && playwright test",
     "test:native": "node e2e/native/run.mjs",
-    "eval": "vitest run --config eval/vitest.config.ts",
+    "eval": "vitest run --config eval/vitest.config.ts --no-file-parallelism",
     "check": "npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {

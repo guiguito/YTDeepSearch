@@ -14,7 +14,7 @@ function answer(prompt) {
   if (prompt.includes('opening questions')) return '[{"question":"What is alpha?","category":"overview"}]';
   if (prompt.includes('image-generation prompt')) return 'A quiet library at dusk.';
   if (prompt.includes('Write search phrases')) return '[{"query":"line 18"}]';
-  if (prompt.includes('Check citations')) return JSON.stringify([...prompt.matchAll(/^#(\d+)$/gm)].map((m) => ({ i: +m[1], verdict: 'yes', reason: '' })));
+  if (prompt.includes('Check the citations')) return JSON.stringify(prompt.split(/^#(?=\d+$)/m).slice(1).map((item) => ({ i: parseInt(item, 10), passages: item.match(/^Passage \d/gm).map(() => 'yes'), missing: '' })));
   if (prompt.includes('Pick the passages')) return '[{"start":"1:30","end":"2:30","title":"The first point"}]';
   if (prompt.includes('personal library of YouTube transcripts')) return 'It is on line 18 [1 @ 1:30].';
   if (prompt.includes('You brief someone')) return '# Fresh uploads\n\nThey say line 18 [1 @ 1:30].';

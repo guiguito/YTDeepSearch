@@ -7,23 +7,18 @@ import type { Highlight, Transcript } from '@/types';
 import { findMoments, neighbour, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
 import { useApp } from '@/lib/app';
 import { backend, errorCode, errorMessage } from '@/lib/backend';
+import { languageName, misheard } from '@/lib/captions';
 import { videoUrl } from '@/lib/citations';
 import { clock, hoursMinutes } from '@/lib/format';
+import { useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
+import { useWorkspace } from '@/lib/workspace';
 import { SpeechButton } from './SpeechButton';
 import { Timeline } from './Timeline';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Busy, Check, Notice } from './ui/misc';
-
-const language = (code: string) => {
-  try {
-    return new Intl.DisplayNames('en', { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code; // YouTube has a few codes of its own.
-  }
-};
 
 /** YouTube's player error codes, and our own 'offline'. */
 const playerError = (code: unknown) =>
@@ -53,6 +48,9 @@ function Body({ videoId, title, seconds }: Moment) {
   const [data, setData] = useState<Transcript | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [query, setQuery] = useState('');
+  const [replacing, setReplacing] = useState(false);
+  const busy = useJobs().speech[videoId] !== undefined;
+  const ws = useWorkspace();
   const [player, setPlayer] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [now, setNow] = useState(seconds);
@@ -90,6 +88,29 @@ function Body({ videoId, title, seconds }: Moment) {
     backend.playerUrl().then((url) => on && (url ? setPlayer(url) : setFailed(playerError(null))), () => on && setFailed(playerError(null)));
     return () => { on = false; };
   }, [videoId, load]);
+  // Everything derived from the old words went with them.
+  const replaced = () => {
+    setReplacing(false);
+    setMoments([]);
+    setOnlyKey(false);
+    setChosen('transcript');
+    void load();
+    if (ws.selected.some((v) => v.id === videoId)) ws.retryTranscript(videoId);
+  };
+  // Transcribing goes on when this window is closed, so it may finish after it was opened again.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current && !busy) void load();
+    wasBusy.current = busy;
+  }, [busy, load]);
+  const restore = async () => {
+    try {
+      await backend.freshTranscript(videoId);
+      replaced();
+    } catch (e) {
+      toast.error('The transcript is unchanged', { description: errorMessage(e) });
+    }
+  };
   useEffect(() => {
     const abort = (asking.current = new AbortController());
     return () => abort.abort();
@@ -223,6 +244,7 @@ function Body({ videoId, title, seconds }: Moment) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const other = data && misheard(data);
   const words = query.trim().toLowerCase();
   const lines = data?.segments.map((s, i) => ({ ...s, i })).filter((s) => !words || s.text.toLowerCase().includes(words)) ?? [];
   return (
@@ -254,8 +276,11 @@ function Body({ videoId, title, seconds }: Moment) {
           <div className="min-w-0 flex-1">
             <DialogTitle className="line-clamp-3 text-lg leading-snug">{title}</DialogTitle>
             <DialogDescription className="mt-1">
-              {data ? `Captions in ${language(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
+              {data ? `Captions in ${languageName(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
             </DialogDescription>
+            {data && !busy && !replacing && !other && (
+              <button type="button" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => { setReplacing(true); setChosen('transcript'); }}>{data.local ? 'Not right?' : 'Wrong captions?'}</button>
+            )}
           </div>
           {!failed && <Button variant="outline" size="sm" onClick={() => openOnYouTube()}><ExternalLink />Open on YouTube</Button>}
         </div>
@@ -308,6 +333,15 @@ function Body({ videoId, title, seconds }: Moment) {
           </>
         ) : (
           <>
+            {data && (busy || replacing || other) && (
+              <div className="space-y-3 px-4 text-xs">
+                {other && !busy && <Notice className="text-sm">These captions are in {languageName(data.language)}, but the video is described in {languageName(other)}. If they make no sense, YouTube misheard it.</Notice>}
+                {!other && !busy && <p className="text-muted-foreground">{data.local ? 'Replaces this transcript with the captions YouTube has, if any.' : 'Writes a new transcript from the sound and replaces these captions. Key moments and citation checks made from them are dropped; your highlights stay.'}</p>}
+                {data.local && !busy
+                  ? <Button size="sm" variant="outline" onClick={() => void restore()}>Use YouTube’s captions</Button>
+                  : <SpeechButton videoId={videoId} onDone={replaced} />}
+              </div>
+            )}
             {data && <div className="px-4"><Input ref={search} className="bg-background" placeholder="Search in this transcript" aria-label="Search in this transcript" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
             {error && <div className="space-y-4 px-4 text-xs"><Notice className="text-sm">{error.message}</Notice>{error.code === 'no_captions' && <SpeechButton videoId={videoId} onDone={() => void load()} />}</div>}
             {!data && !error && <div className="px-4"><Busy>Reading captions</Busy></div>}

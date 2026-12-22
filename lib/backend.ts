@@ -112,6 +112,8 @@ export const backend = {
     call<Video[]>('youtube_search', { query, offset, remember }),
   video: (input: string) => call<Video>('youtube_video', { input }),
   transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
+  /** Reads YouTube's captions again, in place of what is saved. */
+  freshTranscript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId, fresh: true }),
   /** The videos behind a playlist link, a channel link or an @handle. At most 100. */
   list: (input: string) => call<VideoList>('youtube_list', { input }),
 

@@ -49,3 +49,12 @@ it('builds YouTube links', () => {
   expect(videoUrl('x')).toBe('https://www.youtube.com/watch?v=x');
   expect(videoUrl('x', 0)).toBe('https://www.youtube.com/watch?v=x&t=0s');
 });
+
+it('keeps inline code in a claim, but takes no citation from code', () => {
+  const s = [{ videoId: 'v', title: '', channelName: '', url: '', duration: '10:00' }];
+  const text = 'Assigning a `String` moves it, so `a[1 @ 0:05]` is gone [1 @ 1:00].\n\n```\nlet b = a; [1 @ 2:00]\n```\nPassing `&vec` only borrows the vector [1 @ 3:00].';
+  expect(citedClaims(text, s)).toEqual([
+    { videoId: 'v', seconds: 60, text: 'Assigning a String moves it, so a 1 @ 0:05 is gone' },
+    { videoId: 'v', seconds: 180, text: 'Passing &vec only borrows the vector' },
+  ]);
+});

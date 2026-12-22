@@ -14,6 +14,8 @@ export interface Options {
   spent?: number;
   /** Videos have no captions until they are transcribed here. */
   noCaptions?: boolean;
+  /** YouTube took the English of every video for Dutch. */
+  misheard?: boolean;
 }
 
 /** Runs inside the page. A small stand-in for the Rust core, kept across reloads in sessionStorage. */
@@ -63,7 +65,10 @@ function install(o: Options) {
     writing: () => '# Sourdough\n\nFeed the starter daily [1 @ 2:05][1 @ 15:30].\n\n| Step | Time |\n| --- | --- |\n| Feed | 1 day |\n\n![x](https://evil.example/leak.png)\n',
     'search terms': () => JSON.stringify([{ query: 'starter' }]),
     'library question': () => 'Feed it every day [1 @ 2:05].',
-    'citation check': (r) => JSON.stringify([...r.messages[0].content.matchAll(/^#(\d+)\nClaim: (.*)$/gm)].map((m) => (m[2].includes('Bake') ? { i: +m[1], verdict: 'no', reason: 'It is about feeding' } : { i: +m[1], verdict: 'yes', reason: '' }))),
+    'citation check': (r) => JSON.stringify([...r.messages[0].content.matchAll(/^#(\d+)\nClaim: (.*)\n((?:Passage \d.*\n?)+)/gm)].map((m) => {
+      const passages = m[3].trim().split('\n').map(() => (m[2].includes('Bake') ? 'no' : 'yes'));
+      return { i: +m[1], passages, missing: passages[0] === 'no' ? 'It is about feeding' : '' };
+    })),
     'key moments': () => JSON.stringify([{ start: '2:05', end: '3:05', title: 'Feeding the starter' }, { start: '10:00', end: '11:00', title: 'Into the oven' }]),
     brief: () => '# Rye is back\n\nEveryone bakes rye now [1 @ 2:05].',
     'research planning': (r) => JSON.stringify(r.messages[0].content.includes('Found so far') ? [] : [{ query: 'heat pump', reason: 'The basics' }, { query: 'heat pump problems', reason: 'The critics' }]),
@@ -87,6 +92,7 @@ function install(o: Options) {
   const saved = (): Row[] => [...new Map(db.projects.flatMap((p) => p.videos.map((v: Row) => [v.id, v] as const))).values()] as Row[];
   const full = (c: Row) => ({ ...c, projectName: projectName(c.projectId) });
 
+  const captions = (videoId: string): Row => o.noCaptions && !db.local.includes(videoId) ? fail('no_captions', 'This video has no captions.') : ({ videoId, language: 'en', auto: true, local: db.local.includes(videoId), video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) });
   const commands: Record<string, (a: Row) => unknown> = {
     settings_get: () => db.settings,
     settings_set: ({ settings }) => void (db.settings = settings),
@@ -182,7 +188,12 @@ function install(o: Options) {
       return offset >= 24 ? [] : Array.from({ length: 12 }, (_, i) => video(hash(query) + offset + i + 1, query));
     },
     youtube_video: ({ input }) => (/[\w-]{11}/.test(input) ? video(42, 'Linked video') : fail('bad_link', 'That is not a YouTube video link or id.')),
-    youtube_transcript: ({ videoId }) => o.noCaptions && !db.local.includes(videoId) ? fail('no_captions', 'This video has no captions.') : ({ videoId, language: 'en', auto: true, local: db.local.includes(videoId), video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) }),
+    youtube_transcript: ({ videoId, fresh }) => {
+      if (fresh) db.local = db.local.filter((v) => v !== videoId);
+      const local = db.local.includes(videoId);
+      if (!o.misheard) return captions(videoId);
+      return { ...captions(videoId), language: local ? 'en' : 'nl', video: { ...video(1, 'How to feed a sourdough starter'), description: 'This is what you have to do, and how to know that it is ready for the oven. We bake with it.' } };
+    },
     youtube_list: ({ input }) => (input.includes('empty') ? fail('not_found', 'This list is private or empty.') : { title: 'Bread school', total: 340, videos: Array.from({ length: 60 }, (_, i) => video(i + 1, 'lesson')) }),
     speech_ready: () => false,
     speech_transcribe: async ({ videoId, requestId, onProgress }) => {

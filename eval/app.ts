@@ -30,12 +30,8 @@ export async function openApp(data: string): Promise<{ invoke: Invoke; close: ()
       return true;
     }, id, command, JSON.stringify(args, (_, v) => (typeof v === 'string' && v.startsWith('__CHANNEL__:') ? '__CHANNEL__' : v)));
     for (;;) {
-      const r = await app.run((n: number) => {
-        const answers = (window as unknown as { answers: Record<number, unknown> }).answers;
-        const got = answers[n] ?? null;
-        delete answers[n];
-        return got;
-      }, id) as { ok?: unknown; error?: unknown } | null;
+      // A busy computer may miss a question. The answer stays there, so it is asked again.
+      const r = await app.run((n: number) => (window as unknown as { answers: Record<number, unknown> }).answers[n] ?? null, id).catch(() => null) as { ok?: unknown; error?: unknown } | null;
       if (r && 'error' in r) throw r.error;
       if (r) return r.ok;
       await sleep(150);

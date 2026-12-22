@@ -1,10 +1,10 @@
 // How often a citation holds up, and how well the app's own check finds the ones that do not.
 // Every answer and check comes from the code the app runs. A stronger, unrelated model is the referee.
 //   npm run app:debug && npm run eval
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, it } from 'vitest';
-import type { Source, Transcript, Video } from '@/types';
+import type { Source, Video } from '@/types';
 import { checkCitations } from '@/lib/ai/check';
 import { findPassages, libraryRequest, videosOf } from '@/lib/ai/retrieve';
 import { passageBlock } from '@/lib/ai/sources';
@@ -15,30 +15,17 @@ import { citedClaims, onlyCited, toSources, type Claim } from '@/lib/citations';
 import { clock } from '@/lib/format';
 import { sleep } from '../e2e/native/app.mjs';
 import { openApp, pool, connect, type Invoke } from './app';
+import { DATA, heard, once, REFEREE, rule, some, type Grade } from './referee';
 import questions from './questions.json';
 
 const WRITERS = (process.env.EVAL_MODELS ?? 'mistralai/mistral-5-flash,deepseek/deepseek-v4.1-flash-1214').split(',');
-const REFEREE = process.env.EVAL_REFEREE ?? 'anthropic/claude-sonnet-5.6';
 const PER_ANSWER = 5;
 const SPOILED = 40;
-
-const DATA = join(import.meta.dirname, '.data');
-mkdirSync(DATA, { recursive: true });
-/** Paid work is kept, so a run that stops half-way goes on from there. Delete eval/.data to start over. */
-async function once<T>(name: string, work: () => Promise<T>): Promise<T> {
-  const file = join(DATA, `${name.replace(/[^\w.-]+/g, '-')}.json`);
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as T;
-  const out = await work();
-  writeFileSync(file, JSON.stringify(out, null, 1));
-  return out;
-}
 
 type App = { invoke: Invoke; close: () => Promise<void> };
 type Kind = 'project' | 'library' | 'unanswerable';
 interface Answer { model: string; kind: Kind; question: string; text: string; sources: Source[]; cost: number }
 interface Item extends Claim { id: string; model: string; origin: 'answer' | 'moved' | 'altered' }
-type Grade = 'yes' | 'partly' | 'no';
-interface Ruling { grade: Grade; reason: string }
 
 const apps: App[] = [];
 afterAll(() => Promise.all(apps.map((a) => a.close())));
@@ -68,33 +55,8 @@ async function answer(model: string, kind: Kind, question: string, c?: Context):
   return { model, kind, question, ...onlyCited(r.text, toSources(videos)), cost: r.cost };
 }
 
-/** Evenly spread, so long answers do not outweigh short ones. */
-const some = <T>(all: T[], n: number) => (all.length <= n ? all : Array.from({ length: n }, (_, i) => all[Math.floor((i * all.length) / n)]));
 /** The same "random" choice every run. */
 const seeded = (s: string) => [...s].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
-
-const heard = (t: Transcript, seconds: number, before = 30, after = 90) =>
-  t.segments.filter((s) => s.start + s.duration > seconds - before && s.start < seconds + after).map((s) => s.text).join(' ');
-
-async function rule(items: Item[], transcripts: Map<string, Transcript>): Promise<Record<string, Ruling>> {
-  const batches = Array.from({ length: Math.ceil(items.length / 10) }, (_, i) => items.slice(i * 10, i * 10 + 10));
-  const all = await pool(batches, 5, async (batch) => {
-    const prompt = `You are the referee in a test of citations. A sentence cites a moment in a video. A reader clicks and hears what follows. Decide, strictly and only from the words heard, whether they back up the sentence. Transcripts are machine-made: allow for misheard words.
-
-${batch.map((c, i) => `#${i}\nSentence: ${c.text}\nHeard from ${clock(Math.max(0, c.seconds - 30))}: ${heard(transcripts.get(c.videoId)!, c.seconds)}`).join('\n\n')}
-
-grade:
-- "yes": a careful reader would accept this passage as the source. When a sentence makes several points with several citations, the passage has to back up at least one of them clearly and contradict none.
-- "partly": related, but the sentence adds, exaggerates or changes a fact.
-- "no": the passage does not back it up, or says otherwise.
-reason: at most 20 words.
-
-Output JSON only: [ { "i": number, "grade": "yes" | "partly" | "no", "reason": string } ]`;
-    const got = await list<Ruling & { i: number }>('referee', prompt, (x) => typeof x.i === 'number' && ['yes', 'partly', 'no'].includes(x.grade ?? ''), { maxTokens: 4000 });
-    return got.flatMap((g) => (batch[g.i] ? [[batch[g.i].id, { grade: g.grade, reason: g.reason }] as const] : []));
-  });
-  return Object.fromEntries(all.flat());
-}
 
 /** What the app's own check says about these sentences. */
 async function check(items: Item[], sources: Source[]): Promise<Record<string, Grade>> {

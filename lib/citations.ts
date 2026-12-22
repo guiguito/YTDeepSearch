@@ -54,22 +54,21 @@ const spoken = (s: string) => s.replace(TIMED, '').replace(BARE, '').replace(/[*
  */
 export function citedClaims(markdown: string, sources: Source[]): Claim[] {
   const claims: Claim[] = [];
-  for (const [i, chunk] of markdown.split(CODE).entries()) {
-    if (i % 2) continue;
-    let from = 0;
-    let text = '';
-    for (const m of chunk.matchAll(TIMED)) {
-      const seconds = parseDuration(m[2]);
-      const ns = numbers(m[1]);
-      if (!ns.every((n) => valid(sources, n, seconds))) continue;
-      const line = chunk.lastIndexOf('\n', m.index) + 1;
-      const since = spoken(chunk.slice(Math.max(line, from), m.index));
-      // "Yes." says nothing alone, so it is read with what comes before it.
-      if (since) text = since.length < 25 ? spoken(chunk.slice(line, m.index)).slice(-300) : since.slice(-700);
-      else if (line > from) text = '';
-      from = m.index + m[0].length;
-      for (const n of ns) claims.push({ videoId: sources[n - 1].videoId, seconds, text });
-    }
+  // Inline code is part of its sentence, but holds no citations. A block of code is not text at all.
+  const text = markdown.split(CODE).map((chunk, i) => (i % 2 === 0 ? chunk : chunk.startsWith('```') ? '\n' : chunk.replace(/[[\]]/g, ' '))).join('');
+  let from = 0;
+  let words = '';
+  for (const m of text.matchAll(TIMED)) {
+    const seconds = parseDuration(m[2]);
+    const ns = numbers(m[1]);
+    if (!ns.every((n) => valid(sources, n, seconds))) continue;
+    const line = text.lastIndexOf('\n', m.index) + 1;
+    const since = spoken(text.slice(Math.max(line, from), m.index));
+    // "Yes." says nothing alone, so it is read with what comes before it.
+    if (since) words = since.length < 25 ? spoken(text.slice(line, m.index)).slice(-300) : since.slice(-700);
+    else if (line > from) words = '';
+    from = m.index + m[0].length;
+    for (const n of ns) claims.push({ videoId: sources[n - 1].videoId, seconds, text: words });
   }
   return claims;
 }

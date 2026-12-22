@@ -543,6 +543,7 @@ impl Db {
             "INSERT OR REPLACE INTO transcripts (video_id, language, auto, segments, video, fetched_at, local) VALUES (?1,?2,?3,?4,?5,?6,?7)",
             params![t.video_id, t.language, t.auto, serde_json::to_string(&t.segments)?, t.video.to_string(), now(), t.local],
         )?;
+        crate::library::forget_derived(&tx, &t.video_id)?;
         crate::library::index(&tx, &t.video_id, &t.segments)?;
         tx.commit()?;
         Ok(())

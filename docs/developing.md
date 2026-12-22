@@ -22,7 +22,7 @@ On a Mac, `app:build` asks Finder to arrange the disk image window. If that step
 | `npm run test:e2e` | Every screen in WebKit and Chromium, with an in-memory backend |
 | `npm run app:debug && npm run test:native` | The real app, with only OpenRouter and yt-dlp replaced |
 
-None of them use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. See [quality.md](quality.md).
+None of them use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. After changing the check, `npm run eval -- check` says whether it got better. See [quality.md](quality.md).
 
 The example project for people without a key is `src-tauri/src/example.json`. To make it again with the app itself, run `EXAMPLE=1 npm run eval -- example`. Only use videos that are free to share.
 

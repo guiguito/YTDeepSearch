@@ -16,35 +16,58 @@ Measured on 22 December 2026 with the code the app runs, on real videos and live
 
 Mistral stays the default. The gap between the two is small enough to be chance.
 
+## Reports and deep research
+
+Only with Mistral 5 Flash: a full report on each of the 5 topics, and 2 deep research runs that used 18 and 19 videos. 12 citations per report and 20 per research run were judged the same way.
+
+| | Reports | Deep research |
+| --- | --- | --- |
+| The passage backs up the sentence | **92%** (55 of 60) | **93%** (37 of 40) |
+| It backs up only part of it | 5% (3) | 8% (3) |
+| It does not back it up | 3% (2) | 0 |
+| Citations in one text | 161 to 252 | 70 and 82 |
+| Cost of one | under $0.01 | under $0.04 |
+
+A long report has many citations, so expect a handful of weak ones in each.
+
 ## The check that turns citations amber
 
-To see whether it works, 74 correct citations were spoiled on purpose: 35 now point to another part of the video, and 39 had one fact changed.
+74 correct citations were spoiled on purpose: 35 now point to another part of the video, and 39 had one fact changed. The models had also written 22 weak ones by themselves.
 
 | | Mistral 5 Flash | DeepSeek V4.1 Flash |
 | --- | --- | --- |
-| Finds a citation that points elsewhere | 91% (32 of 35) | 94% (33 of 35) |
-| Finds a changed fact | 97% (38 of 39) | 92% (36 of 39) |
-| Finds the partly right ones the models wrote themselves | 57% (8 of 14) | 57% (8 of 14) |
-| Flags a citation that is fine | 2% (5 of 219) | 5% (10 of 219) |
+| Finds a citation that points elsewhere | 91% (32 of 35) | 86% (30 of 35) |
+| Finds a changed fact | 97% (38 of 39) | 100% (39 of 39) |
+| Finds the weak ones the models wrote | 64% (14 of 22) | 55% (12 of 22) |
+| Flags a sentence that is fine | 8% (10 of 120) | 8% to 12% |
 
-So it is good at catching what is wrong, and lets about half of the small overstatements through. No amber means "probably right", not "proven".
+It is good at catching what is wrong, and lets about a third of the small overstatements through. No amber means "probably right", not "proven".
 
 ## What it changed
 
-The check used to send 25 citations at a time. One request in eight ran out of room before it answered, and its citations stayed unchecked. It now sends 10 at a time: none of the 48 requests since has failed. One failed request no longer hides what the others found.
+- **Citations are judged together.** The check used to look at one passage at a time, so it had to excuse whatever that passage did not say. It now reads every passage behind a sentence and names what none of them says. On the 22 weak citations, that took Mistral from 5 found to 14. 14 of the 22 were read while tuning it; of the 8 that were kept aside, it went from 2 to 7.
+- **It hears more and knows which video it is.** 110 seconds instead of 75, with the title and channel. That cut false alarms from 13% to 8%.
+- **It no longer runs out of room.** It sent 25 citations at a time, and one request in eight came back empty or cut off. It now sends about 10, and one failed request no longer hides what the others found.
+- **Sentences with inline code are read whole.** They used to reach the check without their beginning.
+- **No separate model for the check.** Claude Haiku 5.5 found fewer than Mistral did, at twice the price.
 
 ## Limits
 
 - The referee is a model too. All 14 of its "partly" rulings and 14 of its approvals were read by the AI agent that ran the test: the rulings were fair, and one approval was generous. No person has reviewed them.
-- 20 videos and one run. Expect a few points either way.
+- 20 videos, 2 research questions and one run. Expect a few points either way.
 - It measures whether citations hold up. It does not measure whether an answer leaves something out, or whether the speaker is right.
-- Written reports and deep research were not measured.
+- The 22 weak citations are few, so read those percentages as rough.
+- A sentence the check flagged was judged once more by the referee, with all its passages. For DeepSeek, 5 flagged sentences were left unjudged, hence the range.
 
 ## Run it again
 
 ```bash
 npm run app:debug
-npm run eval
+npm run eval -- quality   # answers: about 6 minutes, $1.05
+npm run eval -- reports   # reports and research: about 10 minutes, $0.43
+npm run eval -- check     # only the check, against the rulings above: a minute, a few cents
 ```
 
-It needs an OpenRouter key in `OPENROUTER_API_KEY` or `.env`, takes about 6 minutes, and cost $1.05, nearly all of it for the referee. `EVAL_MODELS` and `EVAL_REFEREE` choose other models. Paid results are kept in `eval/.data`, so a run that stops goes on from there. Delete that folder to start over. The questions are in [questions.json](../eval/questions.json).
+They need an OpenRouter key in `OPENROUTER_API_KEY` or `.env`, and must first run in this order. Nearly all of the cost is the referee. `EVAL_MODELS` and `EVAL_REFEREE` choose other models. Paid results are kept in `eval/.data`, so a run that stops goes on from there. Delete that folder to start over. The questions are in [questions.json](../eval/questions.json).
+
+After changing `lib/ai/check.ts`, run the last one: it replays what the referee already judged.

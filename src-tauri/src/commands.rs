@@ -271,11 +271,11 @@ pub async fn youtube_video(app: S<'_>, input: String) -> Result<Value> {
     app.ytdlp.video(&id).await
 }
 #[tauri::command]
-pub async fn youtube_transcript(app: S<'_>, video_id: String) -> Result<Transcript> {
+pub async fn youtube_transcript(app: S<'_>, video_id: String, fresh: Option<bool>) -> Result<Transcript> {
     if !valid_id(&video_id) {
         return Err(AppError::new("bad_link", "That is not a YouTube video id."));
     }
-    if let Some(t) = app.db.transcript(&video_id)? {
+    if let Some(t) = app.db.transcript(&video_id)?.filter(|_| fresh != Some(true)) {
         return Ok(t);
     }
     let t = app.ytdlp.transcript(&video_id).await?;

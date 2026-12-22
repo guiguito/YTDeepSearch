@@ -19,7 +19,7 @@ No account. No server. No subscription. Your library stays on your computer.
 
 **Every claim has a timestamp.** Click a citation and you land on that second of the video, next to the transcript.
 
-**It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why. In [our test](docs/quality.md), 96% of citations held up, and the check found 95% of the ones we broke on purpose.
+**It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why. In [our tests](docs/quality.md), 92 to 96% of citations held up, and the check found 95% of the ones we broke on purpose.
 
 **It respects your wallet.** You bring your own [OpenRouter](https://openrouter.ai) key and pay what the models cost. In a real run, deep research read 30 videos for 3 cents.
 
@@ -52,7 +52,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Write from your sources.** Reports, articles and posts with citations, versions and illustrations.
 - **Take it with you.** Save documents and highlights to your Obsidian vault, paste them into Notion or Google Docs, or share a report as one web page. Every citation stays a link to that second. Word, PDF and Markdown too.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
-- **No captions? No problem.** Whisper transcribes the video on your computer.
+- **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
 - **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
 
 ## What leaves your computer
