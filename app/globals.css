@@ -1,218 +1,135 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/schibsted-grotesk";
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-}
-
+/* Every colour in the app is one of these. Neutrals lean to the logo's violet ink.
+   `moment` is the logo's cyan and means one thing only: a point in a video. */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --surface: #f4f3fa;
+  --foreground: #17142e;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #5a22d8;
+  --primary-foreground: #ffffff;
+  --secondary: #eae8f5;
+  --muted: #efedf7;
+  --muted-foreground: #5f5b7a;
+  --accent: #eae8f5;
+  --border: #dfddeb;
+  --input: #c9c6db;
+  --ring: #5a22d8;
+  --destructive: #c42b3a;
+  --good: #1b7f4b;
+  --warning: #8f5400;
+  --warning-surface: #fff3dc;
+  --moment: #006f87;
+  --moment-surface: #dcf6fb;
+  --moment-dot: #00a9c7;
+}
+.dark {
+  color-scheme: dark;
+  --background: #17152b;
+  --surface: #110f22;
+  --foreground: #efedfa;
+  --card: #1f1d38;
+  --popover: #24213f;
+  --primary: #a98cff;
+  --primary-foreground: #150b33;
+  --secondary: #2c2a4a;
+  --muted: #26233f;
+  --muted-foreground: #aba7c8;
+  --accent: #2c2a4a;
+  --border: #35325a;
+  --input: #4a4672;
+  --ring: #a98cff;
+  --destructive: #ff8089;
+  --good: #5fd39a;
+  --warning: #ffc46b;
+  --warning-surface: #3a2c12;
+  --moment: #6fe3f7;
+  --moment-surface: #0f3b4a;
+  --moment-dot: #22d3ee;
 }
 
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-moment: var(--moment);
+  --color-moment-surface: var(--moment-surface);
+  --color-moment-dot: var(--moment-dot);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
+  * { @apply border-border; }
+  html, body { @apply h-full; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  h1, h2, h3 { @apply font-semibold tracking-tight text-balance; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
 }
 
-/* Markdown Content Styles */
-.markdown-content {
-  @apply text-base leading-7 text-slate-900 dark:text-slate-100;
-}
+/* Written documents and answers */
+.doc { @apply text-[0.95rem] leading-7 max-w-[72ch] break-words; }
+.doc > :first-child { margin-top: 0; }
+.doc h1 { @apply text-2xl mt-8 mb-4 font-bold; }
+.doc h2 { @apply text-xl mt-8 mb-3; }
+.doc h3 { @apply text-base mt-6 mb-2; }
+.doc h4 { @apply font-semibold mt-4 mb-1; }
+.doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table { @apply mb-4; }
+.doc ul { @apply list-disc pl-6; }
+.doc ol { @apply list-decimal pl-6; }
+.doc li { @apply mb-1; }
+.doc li > p { @apply mb-1; }
+.doc blockquote { @apply border-l-2 border-input pl-4 text-muted-foreground; }
+.doc code { @apply bg-muted rounded px-1 py-0.5 text-[0.85em] font-mono; }
+.doc pre { @apply bg-muted rounded-md p-4 overflow-x-auto; }
+.doc pre code { @apply bg-transparent p-0; }
+.doc hr { @apply my-6; }
+.doc .link { @apply text-primary underline underline-offset-2; }
+.doc .table { @apply overflow-x-auto mb-4; }
+.doc table { @apply w-full text-sm mb-0; }
+.doc th, .doc td { @apply border px-3 py-2 text-left align-top; }
+.doc th { @apply bg-muted font-semibold; }
 
-.markdown-content h1 {
-  @apply text-3xl font-bold text-slate-900 dark:text-slate-100 mt-8 mb-4 first:mt-0;
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-
-.markdown-content h2 {
-  @apply text-2xl font-bold text-slate-900 dark:text-slate-100 mt-6 mb-3 pb-2 border-b-2 border-slate-300 dark:border-slate-700;
-}
-
-.markdown-content h3 {
-  @apply text-xl font-bold text-slate-900 dark:text-slate-100 mt-5 mb-2;
-}
-
-.markdown-content h4 {
-  @apply text-lg font-semibold text-slate-900 dark:text-slate-100 mt-4 mb-2;
-}
-
-.markdown-content p {
-  @apply mb-4 text-slate-700 dark:text-slate-300;
-}
-
-.markdown-content strong {
-  @apply font-bold text-slate-900 dark:text-slate-100;
-}
-
-.markdown-content em {
-  @apply italic text-slate-700 dark:text-slate-300;
-}
-
-.markdown-content ul,
-.markdown-content ol {
-  @apply mb-4 ml-6;
-}
-
-.markdown-content ul {
-  @apply list-disc;
-}
-
-.markdown-content ol {
-  @apply list-decimal;
-}
-
-.markdown-content li {
-  @apply mb-1 text-slate-700 dark:text-slate-300;
-}
-
-.markdown-content code {
-  @apply bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-sm font-mono text-slate-900 dark:text-slate-100;
-}
-
-.markdown-content pre {
-  @apply bg-slate-100 dark:bg-slate-800 p-4 rounded-lg mb-4 overflow-x-auto;
-}
-
-.markdown-content pre code {
-  @apply bg-transparent p-0;
-}
-
-.markdown-content blockquote {
-  @apply border-l-4 border-blue-500 pl-4 italic text-slate-600 dark:text-slate-400 mb-4;
-}
-
-.markdown-content a {
-  @apply text-blue-600 dark:text-blue-400 hover:underline;
-}
-
-.markdown-content hr {
-  @apply border-slate-300 dark:border-slate-700 my-6;
-}
-
-/* Table Styles with Explicit Borders */
-.markdown-content table {
-  border-collapse: collapse !important;
-  width: 100% !important;
-  margin: 1.5rem 0 !important;
-  border: 1px solid #cbd5e1 !important; /* slate-300 */
-}
-
-.dark .markdown-content table {
-  border-color: #475569 !important; /* slate-600 */
-}
-
-.markdown-content th,
-.markdown-content td {
-  border: 1px solid #cbd5e1 !important; /* slate-300 */
-  padding: 0.75rem 1rem !important;
-  text-align: left !important;
-}
-
-.dark .markdown-content th,
-.dark .markdown-content td {
-  border-color: #475569 !important; /* slate-600 */
-}
-
-.markdown-content th {
-  background-color: #f1f5f9 !important; /* slate-100 */
-  font-weight: 600 !important;
-  border-bottom: 2px solid #94a3b8 !important; /* slate-400 */
-}
-
-.dark .markdown-content th {
-  background-color: #1e293b !important; /* slate-800 */
-  border-bottom-color: #64748b !important; /* slate-500 */
-}
-
-.markdown-content thead {
-  border-bottom: 2px solid #94a3b8 !important; /* slate-400 */
-}
-
-.dark .markdown-content thead {
-  border-bottom-color: #64748b !important; /* slate-500 */
-}
-
-/* Ensure table rows have visible borders */
-.markdown-content tbody tr {
-  border-bottom: 1px solid #e2e8f0 !important; /* slate-200 */
-}
-
-.dark .markdown-content tbody tr {
-  border-bottom-color: #334155 !important; /* slate-700 */
-}
-
-/* Alternate row colors for better readability */
-.markdown-content tbody tr:nth-child(even) {
-  background-color: #f8fafc !important; /* slate-50 */
-}
-
-.dark .markdown-content tbody tr:nth-child(even) {
-  background-color: #0f172a !important; /* slate-950 */
+/* "PDF or print" prints the open document and nothing around it. */
+@media print {
+  /* Ink on paper, whatever the theme. */
+  .dark { color-scheme: light; --background: #fff; --foreground: #17142e; --muted: #efedf7; --muted-foreground: #5f5b7a; --border: #dfddeb; --input: #c9c6db; --primary: #5a22d8; --moment: #006f87; --moment-surface: #dcf6fb; }
+  .no-print { display: none !important; }
+  html, body, main { height: auto !important; overflow: visible !important; background: white !important; }
+  .doc { max-width: none; }
+  .doc h2, .doc h3 { break-after: avoid; }
 }

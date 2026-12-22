@@ -1,53 +1,24 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { AppProvider } from "@/lib/context/AppContext";
-import { AuthProvider } from "@/lib/context/AuthContext";
-import { ThemeProvider } from "@/lib/context/ThemeContext";
+import type { Metadata } from 'next';
 import { Toaster } from 'sonner';
+import { Shell } from '@/components/Shell';
+import { AppProvider } from '@/lib/app';
+import { WorkspaceProvider } from '@/lib/workspace';
+import './globals.css';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+export const metadata: Metadata = { title: 'YouTube Deep Search' };
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Runs before first paint so a dark theme never flashes white. Mirrors applyTheme in lib/app.tsx.
+const THEME = `(function(){var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches))})()`;
 
-export const metadata: Metadata = {
-  title: "YouTube Deep Search - AI-Powered Video Learning",
-  description: "Learn smarter with AI-powered video curation, content generation, and interactive chat",
-};
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        {/* Applies the stored theme before first paint so there is no flash of
-            the wrong palette. Mirrors lib/context/ThemeContext.tsx. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('yds-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
-          }}
-        />
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <ThemeProvider>
-          <AuthProvider>
-            <AppProvider>
-              {children}
-            </AppProvider>
-          </AuthProvider>
-        </ThemeProvider>
-        <Toaster position="top-right" />
+      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
+      <body>
+        <AppProvider>
+          <WorkspaceProvider><Shell>{children}</Shell></WorkspaceProvider>
+        </AppProvider>
+        <Toaster position="bottom-right" toastOptions={{ style: { background: 'var(--popover)', color: 'var(--foreground)', borderColor: 'var(--border)' } }} />
       </body>
     </html>
   );

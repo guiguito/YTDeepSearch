@@ -313,6 +313,10 @@ pub async fn image_export(handle: AppHandle, app: S<'_>, id: String, name: Strin
     Ok(true)
 }
 #[tauri::command]
+pub fn print_page(window: tauri::WebviewWindow) -> Result<()> {
+    window.print().map_err(|e| AppError::new("print", format!("Printing failed: {e}")))
+}
+#[tauri::command]
 pub async fn backup_create(handle: AppHandle, app: S<'_>, name: String) -> Result<bool> {
     let Some(path) = ask_save(&handle, &name).await else { return Ok(false) };
     backup::create(&app.db, &app.images, &path)?;

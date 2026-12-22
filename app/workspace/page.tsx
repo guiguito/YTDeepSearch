@@ -1,244 +1,95 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Header } from '@/components/Header';
-import { Breadcrumbs } from '@/components/ui/breadcrumbs';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Search, BarChart, MessageSquare, PenLine, FileText, Sparkles } from 'lucide-react';
-import { useApp } from '@/lib/context/AppContext';
-import { Card } from '@/components/ui/card';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { FolderOpen } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Empty, Notice } from '@/components/ui/misc';
+import { Chat } from '@/components/workspace/Chat';
+import { Sources } from '@/components/workspace/Sources';
+import { Write } from '@/components/workspace/Write';
+import { errorMessage } from '@/lib/backend';
+import { cn } from '@/lib/utils';
+import { useWorkspace } from '@/lib/workspace';
 
-// Tab components (will be created/imported)
-import { SelectionTab } from '@/components/workspace/SelectionTab';
-import { InsightsTab } from '@/components/create/InsightsTab';
-import { ChatTab } from '@/components/create/ChatTab';
-import { WriteTab } from '@/components/workspace/WriteTab';
-import { ContentCreatedTab } from '@/components/workspace/ContentCreatedTab';
+const TABS = [['sources', 'Sources'], ['chat', 'Chat'], ['write', 'Write']] as const;
 
-type TabValue = 'selection' | 'insights' | 'chat' | 'write' | 'content';
+function Workspace() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const ws = useWorkspace();
+  const wanted = params.get('project');
+  const tab = params.get('tab') ?? 'sources';
+  const { open, projectId } = ws;
 
-function WorkspaceContent() {
-  const searchParams = useSearchParams();
-  const { 
-    selectedVideos, 
-    topic, 
-    currentProjectId,
-    currentProjectName,
-    isSearching,
-  } = useApp();
-    
-  // Get tab from URL or default to 'selection'
-  const initialTab = (searchParams.get('tab') as TabValue) || 'selection';
-  const [activeTab, setActiveTab] = useState<TabValue>(initialTab);
-
-  // Sync activeTab with URL changes (for when navigating from Edit button)
   useEffect(() => {
-    const tabFromUrl = (searchParams.get('tab') as TabValue) || 'selection';
-    if (tabFromUrl !== activeTab) {
-      setActiveTab(tabFromUrl);
-    }
-  }, [searchParams, activeTab]);
+    if (wanted) void open(wanted);
+  }, [wanted, open]);
+  // Once saved, the address names the project, so a reload brings it back.
+  useEffect(() => {
+    if (!wanted && projectId) router.replace(`/workspace?project=${projectId}&tab=${tab}`);
+  }, [wanted, projectId, tab, router]);
 
-  // Update URL when tab changes
-  const handleTabChange = (value: string) => {
-    const tab = value as TabValue;
-    setActiveTab(tab);
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', tab);
-    window.history.pushState({}, '', url.toString());
-  };
-
-  // Only lock other tabs while an initial search is running and there is
-  // no selection yet. Once any videos are selected, tabs stay enabled.
-  const lockTabs = isSearching && selectedVideos.length === 0;
-
-  const tabConfig = [
-    { value: 'selection', label: 'Selection', icon: Search, disabled: false },
-    { value: 'insights', label: 'Insights', icon: BarChart, disabled: lockTabs },
-    { value: 'chat', label: 'Chat', icon: MessageSquare, disabled: lockTabs },
-    { value: 'write', label: 'Write', icon: PenLine, disabled: lockTabs },
-    { value: 'content', label: 'Content Created', icon: FileText, disabled: lockTabs },
-  ] as const;
-
+  if (ws.error) return <div className="p-8"><Notice tone="error" action={<Button asChild size="sm" variant="outline"><Link href="/projects">All projects</Link></Button>}>{ws.error}</Notice></div>;
+  if (ws.loading || (wanted && projectId !== wanted && !ws.topic)) return null;
+  if (!ws.topic) {
+    return <div className="p-8"><Empty icon={FolderOpen} title="Nothing open" action={<Button asChild><Link href="/">Search a topic</Link></Button>}>Start a search or open one of your projects.</Empty></div>;
+  }
+  const go = (t: string) => router.replace(`/workspace?${projectId ? `project=${projectId}&` : ''}tab=${t}`);
+  const locked = !ws.selected.length;
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
-      <Header />
-      
-      {/* Top Bar with Breadcrumbs */}
-      <div className="border-b bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm sticky top-16 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          {/* Breadcrumbs */}
-          <div className="mb-3">
-            <Breadcrumbs
-              items={[
-                { label: 'Home', href: '/' },
-                { label: currentProjectName || topic || 'Workspace' },
-              ]}
-            />
-          </div>
-          
-          {/* Project Info */}
-          <div className="flex items-center justify-between">
-            <div>
-              {topic && (
-                <>
-                  <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">{topic}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {selectedVideos.length} video{selectedVideos.length !== 1 ? 's' : ''} selected
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
+    <div className="mx-auto w-full max-w-6xl px-8">
+      <header className="no-print pt-6 pb-6">
+        <ProjectName key={projectId ?? ws.topic} />
+        <div role="tablist" aria-label="Project" className="mt-3 flex gap-6 border-b">
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              disabled={id !== 'sources' && locked}
+              title={id !== 'sources' && locked ? 'Select a video first' : undefined}
+              onClick={() => go(id)}
+              className={cn('-mb-px border-b-2 border-transparent pb-2.5 font-medium text-muted-foreground hover:text-foreground disabled:opacity-50', tab === id && 'border-primary text-foreground')}
+            >
+              {label}
+              {id === 'sources' && ws.selected.length > 0 && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{ws.selected.length}</span>}
+            </button>
+          ))}
         </div>
-      </div>
-
-      {/* Main Content with Tabs */}
-      <div className="flex-1 max-w-7xl mx-auto w-full px-4 py-6">
-        {/* Search In Progress Notice */}
-        {isSearching && (
-          <Card className="mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border-blue-200">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600 animate-pulse" />
-              <span className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                Search in progress... Other tabs will be available once the search completes.
-              </span>
-            </div>
-          </Card>
-        )}
-        
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="h-full flex flex-col">
-          {/* Tab Navigation */}
-          <TabsList className="grid w-full grid-cols-5 mb-6 h-auto">
-            {tabConfig.map(({ value, label, icon: Icon, disabled }) => (
-              <TabsTrigger 
-                key={value} 
-                value={value}
-                disabled={disabled}
-                className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed"
-                title={disabled ? 'Available after search completes' : ''}
-              >
-                <Icon className="w-4 h-4" strokeWidth={1.5} />
-                <span className="hidden sm:inline">{label}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          {/* Tab Content */}
-          <TabsContent value="selection" className="flex-1 mt-0">
-            <SelectionTab />
-          </TabsContent>
-
-          <TabsContent value="insights" className="flex-1 mt-0">
-            {selectedVideos.length > 0 ? (
-              <InsightsTab selectedVideos={selectedVideos} topic={topic} />
-            ) : (
-              <EmptyState 
-                icon={BarChart}
-                title="No Videos Selected"
-                description="Select videos in the Selection tab first to view insights."
-                action={{ label: 'Go to Selection', onClick: () => handleTabChange('selection') }}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="chat" className="flex-1 mt-0">
-            {selectedVideos.length > 0 ? (
-              <div className="h-[calc(100vh-320px)]">
-                <ChatTab 
-                  key={currentProjectId || 'chat'}
-                  selectedVideos={selectedVideos}
-                  topic={topic}
-                />
-              </div>
-            ) : (
-              <EmptyState 
-                icon={MessageSquare}
-                title="No Videos Selected"
-                description="Select videos in the Selection tab first to start chatting."
-                action={{ label: 'Go to Selection', onClick: () => handleTabChange('selection') }}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="write" className="flex-1 mt-0">
-            {selectedVideos.length > 0 || searchParams.get('editContentId') ? (
-              <WriteTab 
-                selectedVideos={selectedVideos}
-                topic={topic}
-                projectId={currentProjectId}
-              />
-            ) : (
-              <EmptyState 
-                icon={PenLine}
-                title="No Videos Selected"
-                description="Select videos in the Selection tab first to generate content."
-                action={{ label: 'Go to Selection', onClick: () => handleTabChange('selection') }}
-              />
-            )}
-          </TabsContent>
-
-          <TabsContent value="content" className="flex-1 mt-0">
-            {currentProjectId ? (
-              <ContentCreatedTab projectId={currentProjectId} />
-            ) : (
-              <EmptyState 
-                icon={FileText}
-                title="No Project Yet"
-                description="Select videos to create a project, then generate content to see it here."
-                action={{ label: 'Go to Selection', onClick: () => handleTabChange('selection') }}
-              />
-            )}
-          </TabsContent>
-        </Tabs>
+      </header>
+      <div role="tabpanel" className="pb-10">
+        {tab === 'chat' && !locked ? <Chat key={projectId} /> : tab === 'write' && !locked ? <Write key={projectId} /> : <Sources onNext={() => go('chat')} />}
       </div>
     </div>
   );
 }
 
-// Empty state component
-function EmptyState({ 
-  icon: Icon, 
-  title, 
-  description, 
-  action 
-}: { 
-  icon: React.ElementType; 
-  title: string; 
-  description: string;
-  action?: { label: string; onClick: () => void };
-}) {
+function ProjectName() {
+  const ws = useWorkspace();
+  const [name, setName] = useState(ws.name || ws.topic);
+  const commit = () => {
+    const next = name.trim();
+    if (!next) return setName(ws.name);
+    if (next !== ws.name) ws.rename(next).catch((e) => toast.error(errorMessage(e)));
+  };
   return (
-    <Card className="p-12 text-center border-dashed border-muted-foreground/30 bg-muted/30">
-      <div className="text-center space-y-4">
-        <Icon className="w-16 h-16 mx-auto text-muted-foreground" strokeWidth={1.5} />
-        <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
-        <p className="text-muted-foreground max-w-md mx-auto">{description}</p>
-        {action && (
-          <button 
-            onClick={action.onClick}
-            className="mt-4 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-          >
-            {action.label}
-          </button>
-        )}
-      </div>
-    </Card>
+    <Input
+      aria-label="Project name"
+      value={name}
+      maxLength={200}
+      onChange={(e) => setName(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      className="-ml-3 h-auto border-transparent bg-transparent py-1 text-2xl font-semibold tracking-tight shadow-none hover:border-input md:text-2xl dark:bg-transparent"
+    />
   );
 }
 
-export default function WorkspacePage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
-        <div className="text-center space-y-4">
-          <Sparkles className="w-12 h-12 mx-auto text-primary animate-pulse" strokeWidth={1.5} />
-          <p className="text-muted-foreground">Loading workspace...</p>
-        </div>
-      </div>
-    }>
-      <WorkspaceContent />
-    </Suspense>
-  );
+export default function Page() {
+  return <Suspense><Workspace /></Suspense>;
 }

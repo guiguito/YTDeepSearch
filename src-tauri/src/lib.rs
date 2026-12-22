@@ -110,6 +110,7 @@ pub fn run() {
             commands::ytdlp_version,
             commands::ytdlp_update,
             commands::save_file,
+            commands::print_page,
             commands::backup_create,
             commands::backup_restore,
         ])

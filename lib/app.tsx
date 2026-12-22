@@ -1,0 +1,120 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { KeyStatus, Model, Settings } from '@/types';
+import { backend, errorMessage } from './backend';
+import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './models';
+
+interface AppState {
+  ready: boolean;
+  /** Set when local data could not be opened. */
+  fatal: string | null;
+  settings: Settings;
+  save: (patch: Partial<Settings>) => Promise<void>;
+  key: KeyStatus;
+  refreshKey: () => Promise<void>;
+  models: Model[];
+  modelsError: string | null;
+  loadModels: (refresh?: boolean) => Promise<void>;
+  textModelId: string;
+  imageModelId: string;
+  textModel?: Model;
+  imageModel?: Model;
+  /** Spent since the first of this month, in USD. */
+  monthCost: number;
+  refreshCost: () => Promise<void>;
+  reload: () => Promise<void>;
+}
+
+const Ctx = createContext<AppState | null>(null);
+export const useApp = () => {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useApp needs AppProvider');
+  return c;
+};
+
+export const monthStart = () => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+};
+
+function applyTheme(theme: Settings['theme'] = 'system') {
+  const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  // Read by the inline script in layout.tsx, so the next launch starts in the right colours.
+  localStorage.setItem('theme', theme);
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [fatal, setFatal] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings>({});
+  const [key, setKey] = useState<KeyStatus>({ present: false, hint: null });
+  const [models, setModels] = useState<Model[]>([]);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [monthCost, setMonthCost] = useState(0);
+
+  const refreshKey = useCallback(async () => setKey(await backend.keyStatus()), []);
+  const refreshCost = useCallback(async () => setMonthCost((await backend.usageSummary({ from: monthStart() })).cost), []);
+  const loadModels = useCallback(async (refresh = false) => {
+    try {
+      setModels(await backend.models(refresh));
+      setModelsError(null);
+    } catch (e) {
+      setModelsError(errorMessage(e));
+    }
+  }, []);
+  const reload = useCallback(async () => {
+    try {
+      const s = await backend.settings();
+      setSettings(s);
+      await Promise.all([refreshKey(), refreshCost()]);
+    } catch (e) {
+      setFatal(errorMessage(e));
+    }
+    setReady(true);
+  }, [refreshKey, refreshCost]);
+
+  useEffect(() => {
+    // Loading saved state from the Rust core is exactly the external sync effects are for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload();
+    void loadModels();
+  }, [reload, loadModels]);
+
+  useEffect(() => {
+    if (!ready) return;
+    applyTheme(settings.theme);
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const follow = () => applyTheme(settings.theme);
+    mq.addEventListener('change', follow);
+    return () => mq.removeEventListener('change', follow);
+  }, [ready, settings.theme]);
+
+  // A ref, so two saves in a row (leaving one field for another) both survive.
+  const latest = useRef(settings);
+  useEffect(() => { latest.current = settings; }, [settings]);
+  const save = useCallback(async (patch: Partial<Settings>) => {
+    const before = latest.current;
+    latest.current = { ...before, ...patch };
+    try {
+      await backend.saveSettings(latest.current);
+    } catch (e) {
+      latest.current = before;
+      throw e;
+    }
+    setSettings(latest.current);
+  }, []);
+
+  const value = useMemo<AppState>(() => {
+    const textModelId = settings.textModel || DEFAULT_TEXT_MODEL;
+    const imageModelId = settings.imageModel || DEFAULT_IMAGE_MODEL;
+    return {
+      ready, fatal, settings, save, key, refreshKey, models, modelsError, loadModels, monthCost, refreshCost, reload,
+      textModelId, imageModelId,
+      textModel: models.find((m) => m.id === textModelId && m.kind === 'text'),
+      imageModel: models.find((m) => m.id === imageModelId && m.kind === 'image'),
+    };
+  }, [ready, fatal, settings, save, key, refreshKey, models, modelsError, loadModels, monthCost, refreshCost, reload]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

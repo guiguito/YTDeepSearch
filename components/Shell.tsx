@@ -1,0 +1,83 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+import { ChartColumn, FileText, FolderOpen, Home, Settings, type LucideIcon } from 'lucide-react';
+import { useApp } from '@/lib/app';
+import { usd } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { Setup } from './Setup';
+import { Notice } from './ui/misc';
+
+const NAV: [string, string, LucideIcon][] = [
+  ['/', 'Home', Home],
+  ['/projects', 'Projects', FolderOpen],
+  ['/library', 'Library', FileText],
+  ['/usage', 'Usage', ChartColumn],
+  ['/settings', 'Settings', Settings],
+];
+
+export function Shell({ children }: { children: ReactNode }) {
+  const { ready, fatal, settings, monthCost } = useApp();
+  const path = usePathname().replace(/\/$/, '') || '/';
+  const router = useRouter();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const target = e.key === ',' ? '/settings' : e.key === 'n' || e.key === 'k' ? '/' : NAV[Number(e.key) - 1]?.[0];
+      if (!target) return;
+      e.preventDefault();
+      // Fields save when left, and navigating away does not count as leaving.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      router.push(target);
+      if (target === '/') window.dispatchEvent(new Event('focus-search'));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [router]);
+
+  if (fatal) return <div className="p-10"><Notice tone="error">Your local data could not be opened. {fatal}</Notice></div>;
+  if (!ready) return null;
+  if (!settings.setupDone) return <Setup />;
+
+  const budget = settings.monthlyBudget ?? 0;
+  const over = budget > 0 && monthCost >= budget;
+  // An open project belongs to Projects.
+  const active = path === '/workspace' ? '/projects' : path;
+  return (
+    <div className="flex h-full print:block">
+      <nav aria-label="Main" className="no-print flex w-52 shrink-0 flex-col border-r bg-surface p-3">
+        <Link href="/" className="mb-5 flex items-center gap-2.5 rounded-md px-2 py-1.5">
+          <img src="/logo.svg" alt="" className="size-9" />
+          <span className="text-[0.95rem] leading-tight font-semibold tracking-tight">YouTube<br />Deep Search</span>
+        </Link>
+        <ul className="space-y-0.5">
+          {NAV.map(([href, label, Icon]) => (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active === href ? 'page' : undefined}
+                className={cn('flex items-center gap-2.5 rounded-md px-3 py-2 font-medium text-muted-foreground hover:bg-accent hover:text-foreground', active === href && 'bg-accent text-foreground [&_svg]:text-primary')}
+              >
+                <Icon className="size-4" aria-hidden />
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link href="/usage" className={cn('mt-auto rounded-md px-3 py-2 text-xs hover:bg-accent', over ? 'text-warning' : 'text-muted-foreground')}>
+          <span className="block font-medium tabular-nums">{usd(monthCost)}{budget > 0 && ` of ${usd(budget)}`}</span>
+          {over ? 'Monthly budget reached' : 'AI cost this month'}
+          {budget > 0 && (
+            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-border">
+              <span className={cn('block h-full rounded-full', over ? 'bg-warning' : 'bg-primary')} style={{ width: `${Math.min(100, (monthCost / budget) * 100)}%` }} />
+            </span>
+          )}
+        </Link>
+      </nav>
+      <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+    </div>
+  );
+}

@@ -1,0 +1,126 @@
+// The only file that talks to the Rust core.
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
+import type {
+  Content, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Settings, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video,
+} from '@/types';
+
+export class BackendError extends Error {
+  constructor(public code: string, message: string) {
+    super(message);
+  }
+}
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (e) {
+    const { code, message } = (e ?? {}) as { code?: string; message?: string };
+    throw new BackendError(code ?? 'unknown', message ?? String(e));
+  }
+}
+
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const errorCode = (e: unknown) => (e instanceof BackendError ? e.code : 'unknown');
+
+export interface TextRequest {
+  feature: string;
+  projectId?: string | null;
+  messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+  temperature?: number;
+  maxTokens: number;
+  reasoningEffort?: 'low' | 'medium' | 'high';
+}
+
+export interface TextOptions {
+  /** Called with everything written so far. */
+  onText?: (soFar: string) => void;
+  signal?: AbortSignal;
+}
+
+type Delta = { type: 'text'; text: string } | { type: 'thinking' };
+
+export const backend = {
+  settings: () => call<Settings>('settings_get'),
+  saveSettings: (settings: Settings) => call<void>('settings_set', { settings }),
+
+  keyStatus: () => call<KeyStatus>('key_status'),
+  setKey: (key: string) => call<KeyInfo>('key_set', { key }),
+  removeKey: () => call<void>('key_remove'),
+  keyInfo: () => call<KeyInfo>('key_info'),
+
+  models: (refresh = false) => call<Model[]>('models_list', { refresh }),
+  imagePrice: (model: string) => call<number | null>('image_price', { model }),
+
+  async generate(request: TextRequest, { onText, signal }: TextOptions = {}): Promise<TextResult> {
+    const requestId = crypto.randomUUID();
+    const onDelta = new Channel<Delta>();
+    let soFar = '';
+    onDelta.onmessage = (d) => {
+      if (d.type !== 'text') return;
+      soFar += d.text;
+      onText?.(soFar);
+    };
+    const stop = () => void call('text_stop', { requestId });
+    signal?.addEventListener('abort', stop);
+    try {
+      return await call<TextResult>('text_generate', { request: { ...request, requestId }, onDelta });
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+  },
+  generateImage: (contentId: string, prompt: string, aspect?: string) =>
+    call<Illustration>('image_generate', { contentId, prompt, aspect }),
+
+  projects: () => call<Project[]>('projects_list'),
+  openProject: (id: string) => call<Project>('project_open', { id }),
+  createProject: (name: string, topic: string, videos: SelectedVideo[]) =>
+    call<Project>('project_create', { name, topic, videos }),
+  updateProject: (id: string, patch: { name?: string; videos?: SelectedVideo[]; icebreakers?: Icebreaker[] }) =>
+    call<void>('project_update', { id, patch }),
+  deleteProject: (id: string) => call<void>('project_delete', { id }),
+
+  messages: (projectId: string) => call<Message[]>('messages_list', { projectId }),
+  addMessage: (message: Omit<Message, 'id' | 'createdAt'>) => call<Message>('message_add', { message }),
+  clearMessages: (projectId: string) => call<void>('messages_clear', { projectId }),
+
+  contents: (projectId?: string) => call<Content[]>('contents_list', { projectId }),
+  content: (id: string) => call<Content>('content_get', { id }),
+  createContent: (content: NewContent) => call<Content>('content_create', { content }),
+  saveContent: (id: string, content: string, note: string) => call<Content>('content_save', { id, content, note }),
+  renameContent: (id: string, title: string) => call<void>('content_rename', { id, title }),
+  deleteContent: (id: string) => call<void>('content_delete', { id }),
+  setCover: (contentId: string, imageId: string) => call<void>('image_set_cover', { contentId, imageId }),
+  deleteImage: (id: string) => call<void>('image_delete', { id }),
+  exportImage: (id: string, name: string) => call<boolean>('image_export', { id, name }),
+  imageUrl: (image: Illustration) => convertFileSrc(image.file),
+
+  searches: () => call<string[]>('searches_list'),
+  clearSearches: () => call<void>('searches_clear'),
+
+  usageLog: (filter: UsageFilter) => call<{ rows: Usage[]; total: number }>('usage_log', { filter }),
+  usageSummary: (filter: UsageFilter) => call<UsageSummary>('usage_summary', { filter }),
+
+  search: (query: string, offset = 0, remember = false) =>
+    call<Video[]>('youtube_search', { query, offset, remember }),
+  video: (input: string) => call<Video>('youtube_video', { input }),
+  transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
+  suggest: (query: string) => call<string[]>('youtube_suggest', { query }),
+  ytdlpVersion: () => call<string>('ytdlp_version'),
+  updateYtdlp: () => call<string>('ytdlp_update'),
+
+  async saveFile(name: string, data: Blob): Promise<boolean> {
+    const url = await new Promise<string>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result as string);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(data);
+    });
+    return call<boolean>('save_file', { name, base64: url.slice(url.indexOf(',') + 1) });
+  },
+  createBackup: (name: string) => call<boolean>('backup_create', { name }),
+  restoreBackup: () => call<boolean>('backup_restore'),
+  /** The system print dialog, which also saves as PDF. */
+  print: () => call<void>('print_page'),
+  openUrl: (url: string) => call<void>('plugin:opener|open_url', { url }),
+};

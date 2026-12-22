@@ -1,0 +1,328 @@
+'use client';
+
+// The open project. Lives above the pages, so searches, answers and drafts keep
+// running while the user looks at something else.
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import type { Content, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
+import { openingQuestions, pickVideos, planSearches, relatedSearches, type SearchQuery } from './ai/tasks';
+import { chatRequest, draftRequest, type Context } from './ai/write';
+import type { ContentType } from './ai/contentTypes';
+import { useApp } from './app';
+import { backend, errorMessage } from './backend';
+import { toSources } from './citations';
+
+export interface Group {
+  id: string;
+  query: string;
+  reason: string;
+  videos: Video[];
+  status: 'loading' | 'ready' | 'error';
+  error?: string;
+  exhausted?: boolean;
+}
+export type TranscriptState = { status: 'loading' } | { status: 'ready'; data: Transcript } | { status: 'error'; message: string };
+export type Phase = 'idle' | 'planning' | 'searching' | 'choosing';
+const PAGE = 12;
+
+interface WorkspaceState {
+  topic: string;
+  name: string;
+  projectId: string | null;
+  loading: boolean;
+  error: string | null;
+  phase: Phase;
+  notice: string | null;
+  groups: Group[];
+  related: SearchQuery[];
+  selected: SelectedVideo[];
+  transcripts: Record<string, TranscriptState | undefined>;
+  messages: Message[];
+  questions: Icebreaker[];
+  /** The answer being written, or null. Empty string while the model thinks. */
+  answer: string | null;
+  chatError: { message: string; question: string } | null;
+  draft: { type: ContentType; text: string } | null;
+  start: (topic: string) => void;
+  open: (projectId: string) => Promise<void>;
+  close: () => void;
+  stopSearch: () => void;
+  search: (query: string, reason?: string) => Promise<void>;
+  more: (groupId: string) => Promise<void>;
+  add: (video: SelectedVideo) => void;
+  remove: (videoId: string) => void;
+  retryTranscript: (videoId: string) => void;
+  rename: (name: string) => Promise<void>;
+  loadQuestions: () => Promise<void>;
+  ask: (question: string) => Promise<void>;
+  stopAnswer: () => void;
+  clearChat: () => Promise<void>;
+  write: (type: ContentType, instructions?: string) => Promise<Content | null>;
+  stopWriting: () => void;
+  context: () => Context;
+}
+
+const Ctx = createContext<WorkspaceState | null>(null);
+export const useWorkspace = () => {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useWorkspace needs WorkspaceProvider');
+  return c;
+};
+
+const EMPTY = {
+  topic: '', name: '', projectId: null as string | null, loading: false, error: null as string | null, phase: 'idle' as Phase,
+  notice: null as string | null, groups: [] as Group[], related: [] as SearchQuery[], selected: [] as SelectedVideo[],
+  transcripts: {} as Record<string, TranscriptState | undefined>, messages: [] as Message[], questions: [] as Icebreaker[],
+  answer: null as string | null, chatError: null as { message: string; question: string } | null,
+  draft: null as { type: ContentType; text: string } | null,
+};
+type Data = typeof EMPTY;
+
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { settings, key, textModel, refreshCost } = useApp();
+  const [data, setData] = useState<Data>(EMPTY);
+  // The latest data, readable from async code without waiting for a render.
+  const live = useRef<Data>(EMPTY);
+  // Bumped whenever another project takes over. Late results of the old one are dropped.
+  const session = useRef(0);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const aborts = useRef<{ search?: AbortController; chat?: AbortController; write?: AbortController }>({});
+
+  const patch = useCallback((change: Partial<Data> | ((d: Data) => Partial<Data>)) => {
+    live.current = { ...live.current, ...(typeof change === 'function' ? change(live.current) : change) };
+    setData(live.current);
+  }, []);
+  const begin = useCallback((initial: Partial<Data>) => {
+    for (const a of Object.values(aborts.current)) a?.abort();
+    aborts.current = {};
+    session.current += 1;
+    live.current = { ...EMPTY, ...initial };
+    setData(live.current);
+    return session.current;
+  }, []);
+
+  const loadTranscript = useCallback(async (id: string) => {
+    const s = session.current;
+    const set = (t: TranscriptState) => session.current === s && patch((d) => ({ transcripts: { ...d.transcripts, [id]: t } }));
+    set({ status: 'loading' });
+    try {
+      set({ status: 'ready', data: await backend.transcript(id) });
+    } catch (e) {
+      set({ status: 'error', message: errorMessage(e) });
+    }
+  }, [patch]);
+
+  /** Saves the selection. Saves run one after another so the project is created only once. */
+  const persist = useCallback(() => {
+    const s = session.current;
+    saving.current = saving.current.then(async () => {
+      if (session.current !== s) return;
+      const { projectId, selected, topic, name } = live.current;
+      try {
+        if (projectId) await backend.updateProject(projectId, { videos: selected });
+        else if (selected.length) {
+          const p = await backend.createProject(name || topic, topic || name, selected);
+          if (session.current === s) patch({ projectId: p.id, name: p.name });
+        }
+      } catch (e) {
+        toast.error('This selection was not saved', { description: errorMessage(e) });
+      }
+    });
+  }, [patch]);
+
+  const select = useCallback((videos: SelectedVideo[]) => {
+    const have = new Set(live.current.selected.map((v) => v.id));
+    const added = videos.filter((v) => !have.has(v.id));
+    if (!added.length) return;
+    patch((d) => ({ selected: [...d.selected, ...added], topic: d.topic || added[0].title, name: d.name || d.topic || added[0].title }));
+    persist();
+    for (const v of added) void loadTranscript(v.id);
+  }, [patch, persist, loadTranscript]);
+
+  const runGroup = useCallback(async (group: Group, offset: number, remember = false): Promise<Video[]> => {
+    const s = session.current;
+    const update = (change: (g: Group) => Partial<Group>) =>
+      session.current === s && patch((d) => ({ groups: d.groups.map((g) => (g.id === group.id ? { ...g, ...change(g) } : g)) }));
+    update(() => ({ status: 'loading', error: undefined }));
+    try {
+      const found = await backend.search(group.query, offset, remember);
+      update((g) => {
+        const seen = new Set(g.videos.map((v) => v.id));
+        return { status: 'ready', videos: [...g.videos, ...found.filter((v) => !seen.has(v.id))], exhausted: found.length === 0 };
+      });
+      return found;
+    } catch (e) {
+      update(() => ({ status: 'error', error: errorMessage(e) }));
+      return [];
+    }
+  }, [patch]);
+
+  const newGroup = (query: string, reason = ''): Group => ({ id: crypto.randomUUID(), query, reason, videos: [], status: 'loading' });
+
+  const start = useCallback(async (topic: string) => {
+    const s = begin({ topic, name: topic, phase: 'planning' });
+    const current = () => session.current === s;
+    const abort = (aborts.current.search = new AbortController());
+    let queries: SearchQuery[] = [];
+    if (key.present) {
+      relatedSearches(topic, abort.signal).then((related) => current() && patch({ related }), () => {});
+      try {
+        queries = await planSearches(topic, abort.signal);
+      } catch (e) {
+        if (current()) patch({ notice: `AI search planning failed, so this is a plain search. ${errorMessage(e)}` });
+      }
+    } else {
+      patch({ notice: 'Add an OpenRouter key in Settings to have AI plan searches and pick videos for you.' });
+    }
+    if (!current()) return;
+    if (abort.signal.aborted) return patch({ phase: 'idle' });
+    const groups = (queries.length ? queries : [{ query: topic, reason: '' }]).map((q) => newGroup(q.query, q.reason));
+    patch({ groups, phase: 'searching' });
+    const results = await Promise.all(groups.map((g, i) => runGroup(g, 0, i === 0 && g.query === topic)));
+    if (!current()) return;
+    const unique = [...new Map(results.flat().map((v) => [v.id, v])).values()];
+    if (key.present && unique.length && !abort.signal.aborted) {
+      patch({ phase: 'choosing' });
+      try {
+        // Interleave, so every search is represented among the candidates.
+        const mixed = [...new Map(Array.from({ length: PAGE }, (_, i) => results.flatMap((r) => r[i] ?? [])).flat().map((v) => [v.id, v])).values()];
+        const picks = await pickVideos(mixed, topic, 3, abort.signal);
+        if (current()) select(picks);
+      } catch (e) {
+        if (current()) patch({ notice: `AI could not pick videos, so choose your own below. ${errorMessage(e)}` });
+      }
+    }
+    void refreshCost();
+    if (current()) patch({ phase: 'idle' });
+  }, [begin, key.present, patch, refreshCost, runGroup, select]);
+
+  const open = useCallback(async (projectId: string) => {
+    if (live.current.projectId === projectId) return;
+    const s = begin({ projectId, loading: true });
+    try {
+      const [p, messages] = await Promise.all([backend.openProject(projectId), backend.messages(projectId)]);
+      if (session.current !== s) return;
+      patch({ topic: p.topic, name: p.name, selected: p.videos, questions: p.icebreakers, messages, loading: false });
+      for (const v of p.videos) void loadTranscript(v.id);
+    } catch (e) {
+      if (session.current === s) patch({ projectId: null, loading: false, error: errorMessage(e) });
+    }
+  }, [begin, patch, loadTranscript]);
+
+  const context = useCallback((): Context => ({
+    topic: live.current.topic,
+    videos: live.current.selected,
+    transcripts: Object.fromEntries(Object.entries(live.current.transcripts).map(([id, t]) => [id, t?.status === 'ready' ? t.data : undefined])),
+    settings,
+    modelContext: textModel?.context ?? 0,
+    projectId: live.current.projectId,
+  }), [settings, textModel]);
+
+  const ask = useCallback(async (question: string) => {
+    await saving.current;
+    const s = session.current;
+    const { projectId, answer, messages: history, selected } = live.current;
+    if (!projectId || answer !== null) return;
+    const abort = (aborts.current.chat = new AbortController());
+    const current = () => session.current === s;
+    const sources = toSources(selected);
+    const request = chatRequest(context(), history, question);
+    patch({ answer: '', chatError: null });
+    const push = (m: Message) => current() && patch((d) => ({ messages: [...d.messages, m] }));
+    try {
+      const r = await backend.generate(request, { signal: abort.signal, onText: (answer) => current() && patch({ answer }) });
+      // Question and answer are saved together, so a failed answer never leaves a question without a reply.
+      if (r.text) {
+        push(await backend.addMessage({ projectId, role: 'user', content: question, sources: [], cost: null, model: null }));
+        push(await backend.addMessage({ projectId, role: 'assistant', content: r.text, sources, cost: r.cost, model: r.model }));
+      }
+      if (r.truncated) toast.warning('This answer hit the model’s length limit. Ask it to continue.');
+    } catch (e) {
+      if (current()) patch({ chatError: { message: errorMessage(e), question } });
+    }
+    if (current()) patch({ answer: null });
+    void refreshCost();
+  }, [context, patch, refreshCost]);
+
+  const write = useCallback(async (type: ContentType, instructions?: string) => {
+    await saving.current;
+    const s = session.current;
+    const { projectId, topic, selected, draft } = live.current;
+    if (draft) return null;
+    const abort = (aborts.current.write = new AbortController());
+    const current = () => session.current === s;
+    const request = draftRequest(context(), type, instructions);
+    patch({ draft: { type, text: '' } });
+    try {
+      const r = await backend.generate(request, { signal: abort.signal, onText: (text) => current() && patch({ draft: { type, text } }) });
+      if (!r.text.trim()) return null;
+      const saved = await backend.createContent({ projectId, typeId: type.id, title: `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
+      if (r.cancelled) toast.info('Stopped. What was written so far is saved.');
+      if (r.truncated) toast.warning('The document hit the model’s length limit and may end early.');
+      return current() ? saved : null;
+    } catch (e) {
+      toast.error('The document was not written', { description: errorMessage(e) });
+      return null;
+    } finally {
+      if (current()) patch({ draft: null });
+      void refreshCost();
+    }
+  }, [context, patch, refreshCost]);
+
+  const loadingQuestions = useRef(-1);
+  const loadQuestions = useCallback(async () => {
+    await saving.current;
+    const s = session.current;
+    const { projectId, questions, topic, selected } = live.current;
+    if (!projectId || questions.length || !key.present || loadingQuestions.current === s) return;
+    loadingQuestions.current = s;
+    try {
+      const found = await openingQuestions(topic, selected, projectId);
+      await backend.updateProject(projectId, { icebreakers: found });
+      if (session.current === s) patch({ questions: found });
+    } catch {
+      // Suggestions are optional: the question box still works.
+    }
+    void refreshCost();
+  }, [key.present, patch, refreshCost]);
+
+  const value = useMemo<WorkspaceState>(() => ({
+    ...data,
+    start: (topic) => void start(topic),
+    open,
+    close: () => void begin({}),
+    stopSearch: () => aborts.current.search?.abort(),
+    search: async (query, reason) => {
+      const group = newGroup(query, reason);
+      patch((d) => ({ groups: [group, ...d.groups], topic: d.topic || query, name: d.name || query }));
+      await runGroup(group, 0, true);
+    },
+    more: async (id) => {
+      const g = live.current.groups.find((g) => g.id === id);
+      // Pages are fixed size, but unusable entries are dropped, so round the count up to a full page.
+      if (g) await runGroup(g, Math.ceil(g.videos.length / PAGE) * PAGE);
+    },
+    add: (v) => select([v]),
+    remove: (id) => {
+      patch((d) => ({ selected: d.selected.filter((v) => v.id !== id) }));
+      persist();
+    },
+    retryTranscript: (id) => void loadTranscript(id),
+    rename: async (name) => {
+      patch({ name });
+      await saving.current;
+      if (live.current.projectId) await backend.updateProject(live.current.projectId, { name });
+    },
+    loadQuestions,
+    ask,
+    stopAnswer: () => aborts.current.chat?.abort(),
+    clearChat: async () => {
+      if (live.current.projectId) await backend.clearMessages(live.current.projectId);
+      patch({ messages: [], chatError: null });
+    },
+    write,
+    stopWriting: () => aborts.current.write?.abort(),
+    context,
+  }), [data, start, open, begin, patch, runGroup, select, persist, loadTranscript, loadQuestions, ask, write, context]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

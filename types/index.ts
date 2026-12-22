@@ -1,5 +1,4 @@
-// YouTube Video Types
-export interface YouTubeVideo {
+export interface Video {
   id: string;
   title: string;
   description: string;
@@ -8,393 +7,163 @@ export interface YouTubeVideo {
   channelId: string;
   duration: string;
   viewCount: number;
-  likeCount?: number;
-  commentCount?: number;
-  publishedAt: string;
+  likeCount?: number | null;
+  subscriberCount?: number | null;
+  /** Epoch ms. Approximate in search results, exact once the transcript is read. */
+  publishedAt?: number | null;
   url: string;
 }
 
-export interface YouTubeSearchResult {
-  videos: YouTubeVideo[];
-  nextPageToken?: string;
-  prevPageToken?: string;
-  totalResults: number;
+export interface SelectedVideo extends Video {
+  pickedByAi?: boolean;
+  reason?: string;
 }
 
-export interface ChannelStats {
-  subscriberCount: number;
-  videoCount: number;
-  viewCount: number;
-}
+export interface Segment { text: string; start: number; duration: number }
 
-// Video Selection Types
-export interface SelectedVideo extends YouTubeVideo {
-  isAiSelected: boolean;
-  selectionReason?: string;
-  relevanceScore?: number;
-  qualityScore?: number;
-  addedAt: Date;
-}
-
-// Transcript Types
-export interface TranscriptSegment {
-  text: string;
-  start: number;
-  duration: number;
-}
-
-export interface VideoTranscript {
+export interface Transcript {
   videoId: string;
-  transcript: string;
-  segments: TranscriptSegment[];
   language: string;
-  fetchedAt: Date;
+  auto: boolean;
+  segments: Segment[];
+  video: Video | null;
 }
 
-export interface VideoAnalysis {
+/** One numbered source, in the order citations were numbered against. */
+export interface Source {
   videoId: string;
-  relevanceScore: number;
-  qualityScore: number;
-  reasoning: string;
-  isRecommended: boolean;
-}
-
-export interface SmartSelectionResult {
-  selectedVideos: YouTubeVideo[];
-  analyses: VideoAnalysis[];
-}
-
-// Search Recommendation Types
-export interface SearchRecommendation {
-  query: string;
-  reason: string;
-}
-
-// Content Generation Types
-export interface ContentGenerationRequest {
-  videos: SelectedVideo[];
-  topic: string;
-  format?: 'markdown' | 'html';
-  personalization?: {
-    identity?: string;
-    writingStyle?: string;
-  };
-}
-
-export interface ContentGenerationResponse {
-  content: string;
-  summary: string;
-  keyTopics: string[];
-  sources: {
-    videoId: string;
-    title: string;
-    relevantSections: string[];
-  }[];
-}
-
-// Chat Types
-/**
- * One numbered source behind an AI answer or document, in the order citations
- * were numbered against. `duration` is what lets the renderer reject a cited
- * timestamp that falls past the end of the video.
- */
-export interface CitationSource {
-  videoId: string;
-  title?: string;
-  channelName?: string;
-  url?: string;
-  duration?: string;
-}
-
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  sources?: CitationSource[];
-}
-
-export interface ChatContext {
-  videos: SelectedVideo[];
-  transcripts: VideoTranscript[];
-  topic: string;
-}
-
-export interface ChatRequest {
-  message: string;
-  context: ChatContext;
-  history: ChatMessage[];
-  personalization?: {
-    identity?: string;
-    writingStyle?: string;
-  };
-}
-
-export interface ChatResponse {
-  message: string;
-  sources?: CitationSource[];
-}
-
-// API Response Types
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: {
-    message: string;
-    code?: string;
-  };
-}
-
-// Search Result Group Types
-export interface SearchResultGroup {
-  id: string;
-  query: string;
-  reason: string;
-  type: 'direct' | 'foundational' | 'practical' | 'advanced';
-  results: YouTubeVideo[];
-  nextPageToken?: string;
-  sortBy: 'relevance' | 'date' | 'views' | 'duration';
-  isLoading: boolean;
-  isCollapsed: boolean;
-  error?: string;
-}
-
-// App State Types
-export interface SearchState {
-  query: string;
-  results: YouTubeVideo[];
-  nextPageToken?: string;
-  isLoading: boolean;
-  error?: string;
-}
-
-export interface SelectionState {
-  selectedVideos: SelectedVideo[];
-  count: number;
-}
-
-export interface AppMode {
-  mode: 'search' | 'dashboard' | 'generate' | 'chat';
-  topic: string;
-}
-
-/**
- * A selected video as persisted on a Project. Everything the Selection tab needs
- * to rebuild a selection verbatim — including the AI's scores and reasoning,
- * which used to be dropped on every save. `description` is deliberately absent:
- * projectDb.getAll() loads every field of every project to render the grid, and
- * YouTube descriptions run to several KB each.
- */
-export interface ProjectVideo {
-  id: string;
   title: string;
-  thumbnail: string;
   channelName: string;
-  channelId: string;
-  duration: string;
-  viewCount: number;
-  publishedAt: string;
   url: string;
-  isAiSelected: boolean;
-  selectionReason?: string;
-  relevanceScore?: number;
-  qualityScore?: number;
-  addedAt: number; // epoch ms
+  duration: string;
 }
 
-// Database Schema Types
+export interface Icebreaker { question: string; category: string }
+
 export interface Project {
   id: string;
   name: string;
-  description?: string;
   topic: string;
-  videoIds: string[];
-  /** Full selection snapshot. Absent on projects created before this shipped. */
-  videos?: ProjectVideo[];
-  createdAt: number; // timestamp
-  updatedAt: number; // timestamp
-  lastAccessedAt: number; // timestamp
-  tags: string[];
-  thumbnail?: string; // First video thumbnail
-  videoCount: number;
-  totalDuration: number; // Sum of all video durations in seconds
-  userId: string;
+  videos: SelectedVideo[];
+  icebreakers: Icebreaker[];
+  createdAt: number;
+  updatedAt: number;
+  openedAt: number;
+  contentCount: number;
+  messageCount: number;
+  cost: number;
 }
 
-export interface CreateProjectData {
-  name: string;
-  description?: string;
-  topic: string;
-  videoIds: string[];
-  videos?: ProjectVideo[];
-  tags?: string[];
-  thumbnail?: string;
-  videoCount: number;
-  totalDuration: number;
-}
-
-export interface UpdateProjectData {
-  name?: string;
-  description?: string;
-  topic?: string;
-  videoIds?: string[];
-  videos?: ProjectVideo[];
-  tags?: string[];
-  thumbnail?: string;
-  videoCount?: number;
-  totalDuration?: number;
-}
-
-// User Preferences Types
-export interface UserPreferences {
-  userId: string;
-  theme: 'light' | 'dark' | 'system';
-  defaultContentType: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline';
-  maxVideos: number;
-  keyboardShortcutsEnabled: boolean;
-  autoSaveEnabled: boolean;
-  recentProjectIds: string[]; // Last 5 project IDs
-  favoriteTopics: string[];
-  identity?: string; // Who am I? - user's self-description
-  writingStyle?: string; // User's preferred writing style
-  updatedAt: number; // timestamp
-}
-
-export interface UpdateUserPreferencesData {
-  theme?: 'light' | 'dark' | 'system';
-  defaultContentType?: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline';
-  maxVideos?: number;
-  keyboardShortcutsEnabled?: boolean;
-  autoSaveEnabled?: boolean;
-  recentProjectIds?: string[];
-  favoriteTopics?: string[];
-  identity?: string;
-  writingStyle?: string;
-}
-
-// Search History Types
-export interface SearchHistory {
+export interface Message {
   id: string;
-  userId: string;
-  query: string;
-  timestamp: number;
-  resultCount?: number;
-  videoIdsFound?: string[];
-}
-
-export interface CreateSearchHistoryData {
-  query: string;
-  resultCount?: number;
-  videoIdsFound?: string[];
-}
-
-// Content Version Types
-export interface ContentVersion {
-  version: number;
+  projectId: string;
+  role: 'user' | 'assistant';
   content: string;
+  sources: Source[];
+  cost: number | null;
+  model: string | null;
   createdAt: number;
 }
 
-// Illustration Types
 export interface Illustration {
   id: string;
-  url: string;
+  contentId: string;
+  file: string;
   prompt: string;
+  model: string;
   createdAt: number;
-  storagePath: string;
 }
 
-// Generated Content Types
-export interface GeneratedContent {
+export interface Version { version: number; note: string; content: string; createdAt: number }
+
+export interface Content {
   id: string;
-  userId: string;
-  projectId?: string;
-  /** Coarse bucket, used for the archive filter dropdowns and queries. */
-  type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
-  /** Exact CONTENT_TYPES id (e.g. 'news-article'). Absent on pre-2026 documents. */
-  contentTypeId?: string;
+  projectId: string | null;
+  projectName: string | null;
+  typeId: string;
   title: string;
-  content: string;
   topic: string;
-  videoIds: string[];
-  /**
-   * Sources in the order citations were numbered against at generation time.
-   * Lets the archive resolve [n] chips without the live selection in scope.
-   */
-  sources?: CitationSource[];
-  customInstructions?: string;
-  tokenCount?: number;
+  content: string;
+  sources: Source[];
+  version: number;
+  coverId: string | null;
   createdAt: number;
   updatedAt: number;
-  versions?: ContentVersion[]; // version history
-  currentVersion?: number; // track current version number
-  illustrations?: Illustration[]; // array of illustrations
-  defaultIllustrationId?: string; // ID of default illustration
+  images: Illustration[];
+  versions: Version[];
 }
 
-export interface CreateGeneratedContentData {
-  projectId?: string;
-  type: 'blog' | 'twitter' | 'linkedin' | 'report' | 'outline' | 'custom';
-  contentTypeId?: string;
-  title: string;
-  content: string;
-  topic: string;
-  videoIds: string[];
-  /**
-   * Sources in the order citations were numbered against at generation time.
-   * Lets the archive resolve [n] chips without the live selection in scope.
-   */
-  sources?: CitationSource[];
-  customInstructions?: string;
-  tokenCount?: number;
+export type NewContent = Pick<Content, 'projectId' | 'typeId' | 'title' | 'topic' | 'content' | 'sources'>;
+
+export interface Settings {
+  textModel?: string;
+  imageModel?: string;
+  theme?: 'light' | 'dark' | 'system';
+  identity?: string;
+  writingStyle?: string;
+  /** USD. Zero or absent means no alert. */
+  monthlyBudget?: number;
+  setupDone?: boolean;
 }
 
-export interface UpdateGeneratedContentData {
-  title?: string;
-  content?: string;
-  customInstructions?: string;
-}
-
-// Chat History Types
-export interface ChatConversation {
+export interface Model {
   id: string;
-  userId: string;
+  name: string;
+  description: string;
+  kind: 'text' | 'image';
+  created: number;
+  context: number;
+  promptPrice: number;
+  completionPrice: number;
+  aspectRatios: string[];
+}
+
+export interface KeyInfo { limitRemaining: number | null; usage: number | null }
+export interface KeyStatus { present: boolean; hint: string | null }
+
+export interface TextResult { text: string; model: string; cost: number; truncated: boolean; cancelled: boolean }
+
+export interface UsageFilter {
+  from?: number;
+  to?: number;
+  model?: string;
+  feature?: string;
+  status?: string;
   projectId?: string;
-  title: string;
-  topic: string;
-  videoIds: string[];
-  icebreakers?: Array<{
-    question: string;
-    category: string;
-  }>;
-  messageCount: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface Usage {
+  id: string;
   createdAt: number;
-  updatedAt: number;
-  lastMessageAt: number;
+  kind: 'text' | 'image';
+  feature: string;
+  model: string;
+  provider: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  generationId: string | null;
+  promptTokens: number;
+  completionTokens: number;
+  reasoningTokens: number;
+  cachedTokens: number;
+  cost: number;
+  durationMs: number;
+  status: 'ok' | 'error' | 'stopped';
+  error: string | null;
 }
 
-export interface ChatMessageRecord {
-  id: string;
-  conversationId: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: number;
-  sources?: CitationSource[];
-}
+export interface Bucket { key: string; label: string | null; cost: number; calls: number; tokens: number }
 
-export interface CreateChatConversationData {
-  projectId?: string;
-  title: string;
-  topic: string;
-  videoIds: string[];
-  icebreakers?: Array<{
-    question: string;
-    category: string;
-  }>;
-}
-
-export interface CreateChatMessageData {
-  role: 'user' | 'assistant';
-  content: string;
-  sources?: CitationSource[];
+export interface UsageSummary {
+  cost: number;
+  calls: number;
+  failed: number;
+  promptTokens: number;
+  completionTokens: number;
+  byDay: Bucket[];
+  byModel: Bucket[];
+  byFeature: Bucket[];
+  byProject: Bucket[];
 }

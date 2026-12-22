@@ -1,0 +1,133 @@
+'use client';
+
+import { useState } from 'react';
+import { Check, FileText, Loader2, Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { useApp } from '@/lib/app';
+import { backend, errorMessage } from '@/lib/backend';
+import { count, hoursMinutes, parseDuration } from '@/lib/format';
+import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
+import { isVideoLink, SearchBox } from '../SearchBox';
+import { TranscriptDialog, type Moment } from '../TranscriptDialog';
+import { Button } from '../ui/button';
+import { Busy, Notice } from '../ui/misc';
+import { Skeleton } from '../ui/skeleton';
+import { Thumb, VideoRow } from '../VideoRow';
+
+const PHASES: Record<Exclude<Phase, 'idle'>, string> = {
+  planning: 'Planning searches for your topic',
+  searching: 'Searching YouTube',
+  choosing: 'Comparing the results to pick the best videos',
+};
+
+export function Sources({ onNext }: { onNext: () => void }) {
+  const ws = useWorkspace();
+  const { key } = useApp();
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const search = async (text: string) => {
+    if (!isVideoLink(text)) return ws.search(text);
+    setAdding(true);
+    try {
+      ws.add(await backend.video(text));
+    } catch (e) {
+      toast.error('The video was not added', { description: errorMessage(e) });
+    }
+    setAdding(false);
+  };
+  const seconds = ws.selected.reduce((n, v) => n + parseDuration(v.duration), 0);
+
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="min-w-0">
+        <SearchBox label="Search for more videos" placeholder="Search for more videos, or paste a link" action={adding ? 'Adding' : 'Search'} disabled={adding} onSearch={(t) => void search(t)} />
+        {ws.phase !== 'idle' && (
+          <div className="mt-4"><Busy action={<Button size="sm" variant="outline" onClick={ws.stopSearch}>Stop</Button>}>{PHASES[ws.phase]}</Busy></div>
+        )}
+        {ws.notice && <Notice className="mt-4">{ws.notice}</Notice>}
+        {ws.related.length > 0 && (
+          <section className="mt-5">
+            <h2 className="mb-2 text-sm">Go further</h2>
+            <ul className="flex flex-wrap gap-1.5">
+              {ws.related.map((r) => (
+                <li key={r.query}><Button size="sm" variant="secondary" title={r.reason} onClick={() => void ws.search(r.query, r.reason)}>{r.query}</Button></li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {ws.groups.map((g) => <Results key={g.id} group={g} />)}
+        {!ws.groups.length && ws.phase === 'idle' && ws.topic && (
+          <p className="mt-6 text-muted-foreground">
+            <button type="button" className="text-primary underline underline-offset-2" onClick={() => void ws.search(ws.topic)}>Search “{ws.topic}” again</button> to add more videos.
+          </p>
+        )}
+      </div>
+
+      <section aria-label="Selected videos" className="rounded-xl border bg-surface p-4 lg:sticky lg:top-6">
+        <h2 className="text-base">{ws.selected.length ? count(ws.selected.length, 'selected video') : 'Selected videos'}</h2>
+        {ws.selected.length ? (
+          <p className="text-xs text-muted-foreground">{hoursMinutes(seconds)} of video</p>
+        ) : (
+          <p className="mt-1 text-muted-foreground">Add videos from the results. Their captions are saved on this computer.</p>
+        )}
+        <ol className="mt-3 divide-y">
+          {ws.selected.map((v, i) => {
+            const t = ws.transcripts[v.id];
+            return (
+              <li key={v.id} className="py-3">
+                <div className="flex gap-3">
+                  <Thumb video={v} className="w-24 self-start" />
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 leading-snug font-medium"><span className="mr-1 text-moment">{i + 1}</span>{v.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">{v.channelName}</p>
+                  </div>
+                  <Button size="icon" variant="ghost" className="-mt-1 -mr-2 size-7" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><X /></Button>
+                </div>
+                {v.reason && <p className="mt-2 text-xs text-muted-foreground"><span className="font-medium text-foreground">Picked by AI.</span> {v.reason}</p>}
+                <div className="mt-2 text-xs">
+                  {t?.status === 'ready' && <button type="button" onClick={() => setMoment({ videoId: v.id, title: v.title })} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Read transcript</button>}
+                  {(!t || t.status === 'loading') && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />Reading captions</span>}
+                  {t?.status === 'error' && (
+                    <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {ws.selected.length > 0 && <Button className="mt-2 w-full" disabled={!key.present} onClick={onNext}>Ask about these videos</Button>}
+        {ws.selected.length > 0 && !key.present && <p className="mt-2 text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
+      </section>
+      <TranscriptDialog moment={moment} onClose={() => setMoment(null)} />
+    </div>
+  );
+}
+
+function Results({ group }: { group: Group }) {
+  const ws = useWorkspace();
+  const selected = new Set(ws.selected.map((v) => v.id));
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg">{group.query}</h2>
+      {group.reason && <p className="text-muted-foreground">{group.reason}</p>}
+      <ul className="mt-2 divide-y">
+        {group.videos.map((v) => (
+          <VideoRow
+            key={v.id}
+            video={v}
+            action={selected.has(v.id)
+              ? <Button size="sm" variant="secondary" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><Check />Added</Button>
+              : <Button size="sm" variant="outline" aria-label={`Add ${v.title}`} onClick={() => ws.add(v)}><Plus />Add</Button>}
+          >
+            {v.description && <p className="mt-1 line-clamp-2 text-muted-foreground">{v.description}</p>}
+          </VideoRow>
+        ))}
+      </ul>
+      {group.status === 'loading' && <div aria-label="Loading results" className="space-y-4 py-3">{[0, 1, 2].map((i) => <div key={i} className="flex gap-4"><Skeleton className="aspect-video w-40" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>}
+      {group.status === 'error' && <Notice tone="error" action={<Button size="sm" variant="outline" onClick={() => void ws.more(group.id)}>Try again</Button>}>{group.error}</Notice>}
+      {group.status === 'ready' && !group.videos.length && <p className="py-4 text-muted-foreground">YouTube found nothing for this. Try other words.</p>}
+      {group.status === 'ready' && group.videos.length > 0 && !group.exhausted && <Button className="mt-2" variant="outline" size="sm" onClick={() => void ws.more(group.id)}>Show more</Button>}
+    </section>
+  );
+}
