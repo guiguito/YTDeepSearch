@@ -1,35 +1,85 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="public/logo-dark.svg"><img src="public/logo.svg" alt="" width="120"></picture>
+<div align="center">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="public/logo-dark.svg"><img src="public/logo.svg" alt="" width="140"></picture>
 
 # YouTube Deep Search
 
-A desktop app for learning from YouTube. Search a topic, let AI pick the best videos, then question them and write from what they say. Every answer links to the moment in the video it comes from. Videos play inside the app, beside a transcript that follows along.
+**The answer is somewhere in 30 videos. Get it in minutes, with the exact second it was said.**
 
-Everything stays on your computer. There is no account and no server. AI runs through [OpenRouter](https://openrouter.ai) with your own key, and the app logs what each call cost.
+A desktop app that finds the right YouTube videos, reads them for you, and answers with proof.<br>
+No account. No server. No subscription. Your library stays on your computer.
 
-## What it does
+[See it](#see-it) | [Get started](#get-started) | [Develop](#develop)
 
-- **Sources**: AI plans the searches and picks videos, or you choose. Links to videos, playlists and channels work too. Captions are read in the spoken language and saved for offline use.
-- **Chat**: answers cite the source and the second. Click a citation to open the transcript there.
-- **Claim check**: every citation is compared with its transcript, and the weak ones are marked. Can be switched off in Settings.
-- **Ask**: one search over every transcript you have saved. Exact words are free and offline; AI answers cite across projects.
-- **Deep research**: a question and a budget. AI searches, reads up to 30 videos, looks for gaps, searches again and writes a cited report. Each call is priced at its worst before it is made, so the budget holds.
-- **Following**: channels and topics are checked for new videos while the app is open. A brief says what is new, what contradicts what you have, and which minutes to watch.
-- **Watching**: key moments on a timeline, with a mode that plays only those. Mark lines of the transcript, add notes, and write from them.
-- **No captions?** Whisper writes them on your computer. The speech model is downloaded once (190 MB) and checked.
-- **Write**: reports, articles and posts, with revisions, version history and illustrations. Exports to Markdown, Word and PDF.
-- **Usage**: real cost by day, model, feature and project, a log of every call, CSV export and an optional monthly budget warning.
-- **Settings**: any OpenRouter text or image model, your profile and style, theme, backup and restore.
+</div>
 
-## Develop
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png"><img src="docs/images/ask-light.png" alt="An answer about heat pumps with a timestamped citation after each claim. One citation is amber, with the message: 1 of 6 citations may not hold up."></picture>
 
-You need Node 22, Rust 1.88 or later, CMake (for the speech engine), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu, also install `libdbus-1-dev`.
+## Why it is different
+
+**Every claim has a timestamp.** Click a citation and you land on that second of the video, next to the transcript.
+
+**It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why.
+
+**It respects your wallet.** You bring your own [OpenRouter](https://openrouter.ai) key and pay what the models cost. In a real run, deep research read 30 videos for 3 cents.
+
+## See it
+
+### Ask one question, get 30 videos read
+
+Give deep research a question and a budget. It searches, reads, notices what is missing, searches again, and writes a cited report. It prices each call at its worst before making it, so it stops before it would go over.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/research-dark.png"><img src="docs/images/research-light.png" alt="Deep research in progress: the searches made so far, the videos read, and $0.0090 spent of a $0.20 budget."></picture>
+
+### Skip to what matters
+
+Key moments sit on the timeline. Tick one box and the video plays only those. The transcript follows along, and any line can become a highlight with your note.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing beside its transcript, with four key moments marked on the timeline and the option to play only those."></picture>
+
+### Know what every answer cost
+
+By day, feature, model and project, as billed. Every call is logged and exports to CSV.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png"><img src="docs/images/usage-light.png" alt="The usage screen: total cost, a chart of cost per day, and the split by feature, model and project."></picture>
+
+<sub>Real screens, shown with made-up videos and figures.</sub>
+
+## And also
+
+- **Ask your whole library.** One search across every transcript you have saved. Exact words are free and work offline.
+- **Follow channels and topics.** Get a brief on what is new, what contradicts what you already have, and which minutes to watch.
+- **Write from your sources.** Reports, articles and posts with citations, versions and illustrations. Export to Markdown, Word or PDF.
+- **Paste almost anything.** A topic, a video, a playlist or a whole channel.
+- **No captions? No problem.** Whisper transcribes the video on your computer.
+- **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
+
+## What leaves your computer
+
+| | |
+| --- | --- |
+| **Stays with you** | Projects, transcripts, notes, documents, costs. Your key is in the system keychain. |
+| **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, and the profile and style you wrote in Settings, if any. |
+| **Goes to YouTube** | Searches, captions and playback. |
+| **Downloaded on request** | The speech model from Hugging Face, and yt-dlp updates from GitHub. |
+
+## Get started
+
+There is no public download yet, so build it once. You need Node 22, Rust 1.88 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-npm run ytdlp     # downloads yt-dlp for your system and checks it
-npm run app       # starts the app
-npm run app:build # installers, in src-tauri/target/release/bundle
+npm run ytdlp
+npm run app:build   # the installer is in src-tauri/target/release/bundle
 ```
+
+Open the app, paste an [OpenRouter key](https://openrouter.ai/keys), and ask something. Searching, watching and transcripts work without a key.
+
+It is used and tested on macOS with Apple silicon. The code targets Windows and Linux too, but neither has been tried yet.
+
+## Develop
+
+Set up as in [Get started](#get-started). On Debian and Ubuntu, also install `libdbus-1-dev` and `libclang-dev`. Then `npm run app` starts the app and reloads it as you edit.
 
 ### Tests
 
