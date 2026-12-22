@@ -154,7 +154,7 @@ function install(o: Options) {
         byDay: group(rows, (u) => new Date(u.createdAt).toLocaleDateString('sv')), byModel: group(rows, (u) => u.model), byFeature: group(rows, (u) => u.feature), byProject: group(rows, (u) => u.projectId ?? '', (u) => projectName(u.projectId)) };
     },
     youtube_search: ({ query, offset, remember }) => {
-      if (remember) db.searches = [query, ...db.searches.filter((q) => q !== query)];
+      if (remember) db.searches = [remember, ...db.searches.filter((q) => q !== remember)];
       return offset >= 24 ? [] : Array.from({ length: 12 }, (_, i) => video(hash(query) + offset + i + 1, query));
     },
     youtube_video: ({ input }) => (/[\w-]{11}/.test(input) ? video(42, 'Linked video') : fail('bad_link', 'That is not a YouTube video link or id.')),

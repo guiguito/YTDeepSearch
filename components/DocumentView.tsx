@@ -8,8 +8,9 @@ import { typeName } from '@/lib/ai/contentTypes';
 import { REFINE_PRESETS, refineRequest } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
-import { exportDocx, exportMarkdown, withSources } from '@/lib/export';
+import { exportDocx, exportMarkdown, firstHeading, withSources } from '@/lib/export';
 import { ago, dateTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { Cited, SourceTimelines } from './Cited';
 import { Illustrations } from './Illustrations';
 import { TranscriptDialog, type Moment } from './TranscriptDialog';
@@ -152,7 +153,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
             <>
               {busy && <Busy action={<Button size="sm" variant="outline" onClick={() => stop.current?.abort()}>Stop</Button>}>Revising. The current version stays until this is done.</Busy>}
               {cover && !busy && <img src={backend.imageUrl(cover)} alt="" className="mb-8 aspect-video w-full max-w-[72ch] rounded-lg object-cover" />}
-              <div className={busy ? 'mt-6' : undefined}><Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} /></div>
+              <div className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}><Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} /></div>
               {!busy && <Illustrations content={doc} onChange={load} />}
             </>
           )}

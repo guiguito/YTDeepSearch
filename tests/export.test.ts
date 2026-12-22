@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileName, toCsv, toDocx, withSources } from '@/lib/export';
+import { firstHeading, fileName, toCsv, toDocx, withSources } from '@/lib/export';
 import { clock, parseDuration, perMillion, usd } from '@/lib/format';
 import type { Content } from '@/types';
 
@@ -38,4 +38,9 @@ it('formats money, time and names', () => {
   expect([clock(754), clock(3723), clock(-5)]).toEqual(['12:34', '1:02:03', '0:00']);
   expect(parseDuration('1:02:03')).toBe(3723);
   expect(fileName('a/b: c?')).toBe('a-b- c-');
+});
+
+it('takes a document title from its first heading only', () => {
+  expect(firstHeading('\n# **Alpha** and `beta` [1 @ 1:00]\n\nText')).toBe('Alpha and beta');
+  expect(firstHeading('1/ A post\n\n# Later')).toBe('');
 });

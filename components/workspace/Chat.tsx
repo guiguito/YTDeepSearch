@@ -39,7 +39,7 @@ export function Chat() {
     void ws.ask(q);
   };
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-13rem)] max-w-3xl flex-col">
+    <div className="mx-auto flex min-h-[calc(100vh-8.75rem)] max-w-3xl flex-col">
       <div className="flex-1 space-y-8 pb-8" aria-live="polite">
         {!messages.length && !busy && (
           <div className="pt-6">
@@ -72,7 +72,7 @@ export function Chat() {
         {ws.chatError && <Notice tone="error" action={<Button size="sm" variant="outline" onClick={() => ask(ws.chatError!.question)}>Try again</Button>}>{ws.chatError.message}</Notice>}
         <div ref={end} />
       </div>
-      <form className="sticky bottom-0 bg-background pt-2 pb-6" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); }}>
+      <form className="sticky bottom-0 bg-background pt-2 pb-4" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); }}>
         <div className="flex items-end gap-2 rounded-xl border border-input bg-background p-2 focus-within:border-ring">
           <textarea
             aria-label="Your question"

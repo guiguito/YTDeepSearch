@@ -68,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </ul>
         <Link href="/usage" className={cn('mt-auto rounded-md px-3 py-2 text-xs hover:bg-accent', over ? 'text-warning' : 'text-muted-foreground')}>
-          <span className="block font-medium tabular-nums">{usd(monthCost)}{budget > 0 && ` of ${usd(budget)}`}</span>
+          <span className="block font-medium">{usd(monthCost)}{budget > 0 && ` of ${usd(budget)}`}</span>
           {over ? 'Monthly budget reached' : 'AI cost this month'}
           {budget > 0 && (
             <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-border">

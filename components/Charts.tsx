@@ -16,7 +16,7 @@ export function SpendColumns({ data }: { data: Column[] }) {
       <div className="relative h-44" onMouseLeave={() => setOver(null)}>
         {[1, 0.5, 0].map((f) => (
           <div key={f} className="absolute inset-x-0 border-t" style={{ bottom: `${f * 100}%` }}>
-            <span className="absolute -top-2 right-full mr-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{usd(max * f)}</span>
+            <span className="absolute -top-2 right-full mr-2 text-xs whitespace-nowrap text-muted-foreground">{usd(max * f)}</span>
           </div>
         ))}
         <div className="absolute inset-0 flex">
@@ -29,7 +29,7 @@ export function SpendColumns({ data }: { data: Column[] }) {
         </div>
         {hovered && (
           <div className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 rounded-md border bg-popover px-3 py-2 text-xs whitespace-nowrap shadow-md" style={{ left: `clamp(4rem, ${((over! + 0.5) / data.length) * 100}%, calc(100% - 4rem))` }}>
-            <span className="block font-semibold tabular-nums">{usd(hovered.cost)}</span>
+            <span className="block font-semibold">{usd(hovered.cost)}</span>
             <span className="text-muted-foreground">{hovered.label}, {count(hovered.calls, 'call')}</span>
           </div>
         )}
@@ -40,7 +40,7 @@ export function SpendColumns({ data }: { data: Column[] }) {
       <details className="mt-3 -ml-16 text-xs">
         <summary className="cursor-pointer text-muted-foreground">Show as a table</summary>
         <div className="mt-2 max-h-60 overflow-y-auto">
-          <table className="w-full max-w-md tabular-nums">
+          <table className="w-full max-w-md">
             <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-medium">When</th><th className="text-right font-medium">Calls</th><th className="text-right font-medium">Cost</th></tr></thead>
             <tbody>{data.filter((d) => d.calls).map((d) => <tr key={d.key} className="border-t"><td className="py-1">{d.label}</td><td className="text-right">{d.calls}</td><td className="text-right">{usd(d.cost)}</td></tr>)}</tbody>
           </table>
@@ -65,7 +65,7 @@ export function Ranked({ title, data, name, onPick }: { title: string; data: Buc
             <>
               <span className="flex justify-between gap-3">
                 <span className="truncate">{name(b)}</span>
-                <span className="shrink-0 tabular-nums">{usd(b.cost)}</span>
+                <span className="shrink-0">{usd(b.cost)}</span>
               </span>
               <span className="mt-1 block h-1.5 rounded-r bg-primary" style={{ width: `max(2px, ${(b.cost / max) * 100}%)` }} />
             </>

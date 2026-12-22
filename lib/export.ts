@@ -5,6 +5,10 @@ import { videoUrl } from './citations';
 
 export const fileName = (title: string) => title.replace(/[/\\:*?"<>|\n]+/g, '-').trim().slice(0, 80) || 'document';
 
+/** The document's own first heading, without its markdown. */
+export const firstHeading = (markdown: string) =>
+  /^\s*#\s+(.+)/.exec(markdown)?.[1].replace(/\[\d[^\]]*\]|[*_`#]/g, '').trim().slice(0, 200) ?? '';
+
 /** Inline [n @ m:ss] citations mean nothing outside the app without this list. */
 export function withSources({ content, sources }: Pick<Content, 'content' | 'sources'>): string {
   if (!sources.length) return content;

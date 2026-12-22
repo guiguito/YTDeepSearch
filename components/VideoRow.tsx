@@ -10,7 +10,7 @@ export function Thumb({ video, className = 'w-40' }: { video: Pick<Video, 'thumb
   return (
     <span className={`relative block aspect-video shrink-0 overflow-hidden rounded-md bg-muted ${className}`}>
       <img src={video.thumbnail} alt="" loading="lazy" className="size-full object-cover" />
-      <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-xs text-white tabular-nums">{video.duration}</span>
+      <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-xs text-white">{video.duration}</span>
     </span>
   );
 }

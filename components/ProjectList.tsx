@@ -37,7 +37,7 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
       <ul className="divide-y border-y">
         {projects.map((p) => (
           <li key={p.id} className="group relative flex items-center gap-4 py-3 pr-2 hover:bg-surface">
-            <span className="flex w-28 shrink-0 -space-x-14">
+            <span className="flex w-32 shrink-0 -space-x-14">
               {p.videos.slice(0, 3).map((v) => (
                 <img key={v.id} src={v.thumbnail} alt="" loading="lazy" className="aspect-video w-20 rounded border-2 border-background bg-muted object-cover" />
               ))}
@@ -51,7 +51,7 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
               </p>
             </div>
             <span className="w-32 text-right text-xs text-muted-foreground">{ago(p.openedAt)}</span>
-            <span className="w-20 text-right text-xs text-muted-foreground tabular-nums">{p.cost > 0 ? usd(p.cost) : ''}</span>
+            <span className="w-20 text-right text-xs text-muted-foreground">{p.cost > 0 ? usd(p.cost) : ''}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="relative z-10" aria-label={`Options for ${p.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">

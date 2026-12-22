@@ -104,10 +104,10 @@ export default function Usage() {
                       <td>{sentence(r.feature)}</td>
                       <td className="max-w-48 truncate">{shortModel(r.model)}</td>
                       <td className="max-w-40 truncate text-muted-foreground">{r.projectName ?? (r.projectId ? 'Deleted project' : '')}</td>
-                      <td className="text-right tabular-nums">{compact(r.promptTokens + r.completionTokens)}</td>
-                      <td className="text-right tabular-nums">{(r.durationMs / 1000).toFixed(1)} s</td>
+                      <td className="text-right">{compact(r.promptTokens + r.completionTokens)}</td>
+                      <td className="text-right">{(r.durationMs / 1000).toFixed(1)} s</td>
                       <td className={r.status === 'error' ? 'text-destructive' : r.status === 'stopped' ? 'text-warning' : 'text-muted-foreground'}>{STATUS[r.status]}</td>
-                      <td className="text-right tabular-nums">{usd(r.cost)}</td>
+                      <td className="text-right">{usd(r.cost)}</td>
                     </tr>
                   ))}
                 </tbody>

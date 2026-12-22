@@ -35,7 +35,7 @@ export const Cited = memo(function Cited({ markdown, sources, onOpen }: { markdo
                 title={source.title}
                 aria-label={`Source ${n}${seconds === undefined ? '' : ` at ${clock(seconds)}`}: ${source.title}`}
                 onClick={() => onOpen({ videoId: source.videoId, title: source.title, seconds })}
-                className="mx-0.5 inline-flex items-baseline gap-1 rounded bg-moment-surface px-1.5 text-xs leading-5 font-medium text-moment tabular-nums hover:underline"
+                className="mx-0.5 inline-flex items-baseline gap-1 rounded bg-moment-surface px-1.5 text-xs leading-5 font-medium text-moment hover:underline"
               >
                 <span>{n}</span>{seconds !== undefined && <span className="font-normal">{clock(seconds)}</span>}
               </button>
@@ -59,7 +59,7 @@ export function SourceTimelines({ markdown, sources, onOpen }: { markdown: strin
         return (
           <li key={s.videoId}>
             <div className="flex items-baseline gap-2">
-              <span className="w-4 shrink-0 font-semibold text-moment tabular-nums">{i + 1}</span>
+              <span className="w-4 shrink-0 font-semibold text-moment">{i + 1}</span>
               <button type="button" onClick={() => onOpen({ videoId: s.videoId, title: s.title })} className="min-w-0 flex-1 text-left font-medium hover:underline">
                 <span className="line-clamp-2">{s.title}</span>
               </button>

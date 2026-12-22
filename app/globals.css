@@ -121,6 +121,9 @@
 .doc th, .doc td { @apply border px-3 py-2 text-left align-top; }
 .doc th { @apply bg-muted font-semibold; }
 
+/* The title field above already shows this heading. Paper has no such field. */
+@media screen { .titled .doc > h1:first-child { @apply sr-only; } .titled .doc > h1:first-child + * { margin-top: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

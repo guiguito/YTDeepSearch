@@ -40,6 +40,8 @@ test.describe('search', () => {
     const s = await state(page);
     expect(s.projects).toHaveLength(1);
     expect(s.projects[0].videos).toHaveLength(3);
+    // The history keeps the user's words, not the AI's queries.
+    expect(s.searches).toEqual(['sourdough']);
     await page.reload();
     await expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
   });
@@ -198,7 +200,7 @@ test.describe('writing', () => {
     }
     await expect.poll(async () => (await state(page)).files.length).toBe(3);
     const [md, docx] = (await state(page)).files;
-    expect(md.name).toBe('Blog post- sourdough.md');
+    expect(md.name).toBe('Sourdough.md');
     expect(md.text).toContain('## Sources');
     expect(docx.text.slice(0, 2)).toBe('PK');
   });
@@ -212,7 +214,7 @@ test.describe('writing', () => {
     await page.getByLabel('Document text, in Markdown').fill('# Mine');
     await page.getByRole('link', { name: 'Library' }).click();
     await expect(page.getByText('Your edits were saved')).toBeVisible();
-    await page.getByRole('button', { name: /Report: sourdough/ }).click();
+    await page.getByRole('button', { name: /Report in sourdough/ }).click();
     await expect(page.getByRole('heading', { name: 'Mine' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Version 2' })).toBeVisible();
   });
@@ -245,7 +247,7 @@ test('projects: rename and delete; documents survive', async ({ page, launch }) 
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No projects yet')).toBeVisible();
   await page.getByRole('link', { name: 'Library' }).click();
-  await expect(page.getByRole('button', { name: /Report: sourdough/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sourdough Report/ })).toBeVisible();
 });
 
 test('usage: totals, filters, details and CSV', async ({ page, launch }) => {

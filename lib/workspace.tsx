@@ -11,6 +11,7 @@ import type { ContentType } from './ai/contentTypes';
 import { useApp } from './app';
 import { backend, errorMessage } from './backend';
 import { toSources } from './citations';
+import { firstHeading } from './export';
 
 export interface Group {
   id: string;
@@ -139,7 +140,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     for (const v of added) void loadTranscript(v.id);
   }, [patch, persist, loadTranscript]);
 
-  const runGroup = useCallback(async (group: Group, offset: number, remember = false): Promise<Video[]> => {
+  const runGroup = useCallback(async (group: Group, offset: number, remember?: string): Promise<Video[]> => {
     const s = session.current;
     const update = (change: (g: Group) => Partial<Group>) =>
       session.current === s && patch((d) => ({ groups: d.groups.map((g) => (g.id === group.id ? { ...g, ...change(g) } : g)) }));
@@ -178,7 +179,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (abort.signal.aborted) return patch({ phase: 'idle' });
     const groups = (queries.length ? queries : [{ query: topic, reason: '' }]).map((q) => newGroup(q.query, q.reason));
     patch({ groups, phase: 'searching' });
-    const results = await Promise.all(groups.map((g, i) => runGroup(g, 0, i === 0 && g.query === topic)));
+    const results = await Promise.all(groups.map((g, i) => runGroup(g, 0, i === 0 ? topic : undefined)));
     if (!current()) return;
     const unique = [...new Map(results.flat().map((v) => [v.id, v])).values()];
     if (key.present && unique.length && !abort.signal.aborted) {
@@ -256,7 +257,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const r = await backend.generate(request, { signal: abort.signal, onText: (text) => current() && patch({ draft: { type, text } }) });
       if (!r.text.trim()) return null;
-      const saved = await backend.createContent({ projectId, typeId: type.id, title: `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
+      const saved = await backend.createContent({ projectId, typeId: type.id, title: firstHeading(r.text) || `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
       if (r.cancelled) toast.info('Stopped. What was written so far is saved.');
       if (r.truncated) toast.warning('The document hit the model’s length limit and may end early.');
       return current() ? saved : null;
@@ -295,7 +296,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     search: async (query, reason) => {
       const group = newGroup(query, reason);
       patch((d) => ({ groups: [group, ...d.groups], topic: d.topic || query, name: d.name || query }));
-      await runGroup(group, 0, true);
+      await runGroup(group, 0, query);
     },
     more: async (id) => {
       const g = live.current.groups.find((g) => g.id === id);

@@ -12,6 +12,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from './ui/input';
 import { Busy, Notice } from './ui/misc';
 
+const language = (code: string) => {
+  try {
+    return new Intl.DisplayNames('en', { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code; // YouTube has a few codes of its own.
+  }
+};
+
 export interface Moment { videoId: string; title: string; seconds?: number }
 
 /** The saved captions of one video, opened at the cited moment. Works offline. */
@@ -53,7 +61,7 @@ function Body({ videoId, title, seconds }: Moment) {
       <DialogHeader>
         <DialogTitle className="pr-6 leading-snug">{title}</DialogTitle>
         <DialogDescription>
-          {data ? `Captions in ${data.language}, ${data.auto ? 'made by YouTube' : 'uploaded by the creator'}. Click a line to watch from there.` : 'Transcript'}
+          {data ? `Captions in ${language(data.language)}, ${data.auto ? 'made by YouTube' : 'uploaded by the creator'}. Click a line to watch from there.` : 'Transcript'}
         </DialogDescription>
       </DialogHeader>
       <div className="flex gap-2">
@@ -74,7 +82,7 @@ function Body({ videoId, title, seconds }: Moment) {
                 onClick={() => void backend.openUrl(videoUrl(videoId, Math.floor(s.start)))}
                 className={cn('flex w-full gap-3 rounded-md px-2 py-1 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface')}
               >
-                <span className="w-14 shrink-0 text-right text-moment tabular-nums">{clock(s.start)}</span>
+                <span className="w-14 shrink-0 text-right text-moment">{clock(s.start)}</span>
                 <span>{s.text}</span>
               </button>
             </li>

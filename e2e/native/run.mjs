@@ -116,7 +116,7 @@ try {
     await app.sees('What do you want to learn?');
     await watch();
     await app.click('Library', 'nav');
-    await app.sees('Report: alpha');
+    await app.sees('Findings');
     await app.click('Settings', 'nav');
     await app.click('Restore a backup');
     await app.click('Choose a backup');

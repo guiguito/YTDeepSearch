@@ -57,12 +57,12 @@ function Workspace() {
               className={cn('-mb-px border-b-2 border-transparent pb-2.5 font-medium text-muted-foreground hover:text-foreground disabled:opacity-50', tab === id && 'border-primary text-foreground')}
             >
               {label}
-              {id === 'sources' && ws.selected.length > 0 && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{ws.selected.length}</span>}
+              {id === 'sources' && ws.selected.length > 0 && <span className="ml-1.5 font-normal text-muted-foreground">{ws.selected.length}</span>}
             </button>
           ))}
         </div>
       </header>
-      <div role="tabpanel" className="pb-10">
+      <div role="tabpanel" className={tab === 'chat' && !locked ? undefined : 'pb-10'}>
         {tab === 'chat' && !locked ? <Chat key={projectId} /> : tab === 'write' && !locked ? <Write key={projectId} /> : <Sources onNext={() => go('chat')} />}
       </div>
     </div>

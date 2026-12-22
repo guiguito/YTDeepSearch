@@ -71,7 +71,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
 export function Field({ label, hint, htmlFor, children }: { label: string; hint?: ReactNode; htmlFor: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="font-medium">{label}</label>
+      <label htmlFor={htmlFor} className="block font-medium">{label}</label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>

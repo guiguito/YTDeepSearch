@@ -234,13 +234,13 @@ pub fn usage_summary(app: S, filter: UsageFilter) -> Result<UsageSummary> {
 // --- YouTube ---
 
 #[tauri::command]
-pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: bool) -> Result<Vec<Value>> {
+pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: Option<String>) -> Result<Vec<Value>> {
     let query = query.trim();
     if query.is_empty() || query.len() > 300 {
         return Err(AppError::new("bad_query", "Type something to search for."));
     }
-    if remember {
-        app.db.add_search(query)?;
+    if let Some(words) = remember.as_deref().map(str::trim).filter(|w| !w.is_empty() && w.len() <= 300) {
+        app.db.add_search(words)?;
     }
     app.ytdlp.search(query, offset.min(200), 12).await
 }

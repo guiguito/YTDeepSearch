@@ -101,7 +101,8 @@ export const backend = {
   usageLog: (filter: UsageFilter) => call<{ rows: Usage[]; total: number }>('usage_log', { filter }),
   usageSummary: (filter: UsageFilter) => call<UsageSummary>('usage_summary', { filter }),
 
-  search: (query: string, offset = 0, remember = false) =>
+  /** `remember` is what goes into the search history: the user's words, not the AI's rewording. */
+  search: (query: string, offset = 0, remember?: string) =>
     call<Video[]>('youtube_search', { query, offset, remember }),
   video: (input: string) => call<Video>('youtube_video', { input }),
   transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
