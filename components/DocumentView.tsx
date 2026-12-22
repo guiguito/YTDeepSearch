@@ -17,7 +17,6 @@ import { TranscriptDialog, type Moment } from './TranscriptDialog';
 import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { Input } from './ui/input';
 import { Busy, Notice } from './ui/misc';
 import { Textarea } from './ui/textarea';
 
@@ -217,14 +216,20 @@ function Title({ doc, onRenamed }: { doc: Content; onRenamed: () => Promise<void
   };
   return (
     <header className="no-print mb-6 max-w-[72ch]">
-      <Input
-        aria-label="Title"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        className="-ml-3 h-auto border-transparent bg-transparent py-1 text-2xl font-semibold tracking-tight shadow-none hover:border-input md:text-2xl dark:bg-transparent"
-      />
+      {/* The hidden copy gives the field its height, so long titles wrap instead of being cut. */}
+      <div className="-ml-3 grid text-2xl leading-tight font-semibold tracking-tight *:col-start-1 *:row-start-1 *:rounded-md *:border *:border-transparent *:px-3 *:py-1">
+        <span aria-hidden className="invisible break-words whitespace-pre-wrap">{title || ' '}</span>
+        <textarea
+          aria-label="Title"
+          rows={1}
+          value={title}
+          maxLength={200}
+          onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
+          onBlur={() => void commit()}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+          className="resize-none overflow-hidden bg-transparent hover:border-input"
+        />
+      </div>
       <p className="mt-1 text-muted-foreground">{typeName(doc.typeId)}{doc.projectName ? ` in ${doc.projectName}` : ''}, updated {ago(doc.updatedAt)}</p>
     </header>
   );

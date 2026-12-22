@@ -1,136 +1,73 @@
+<img src="public/logo.svg" alt="" width="120">
+
 # YouTube Deep Search
 
-An intelligent YouTube video learning application that helps users curate, analyze, and interact with video content through AI-powered selection, content generation, and conversational interfaces.
+A desktop app for learning from YouTube. Search a topic, let AI pick the best videos, then question them and write from what they say. Every answer links to the moment in the video it comes from.
 
-## 🎯 Features
+Everything stays on your computer. There is no account and no server. AI runs through [OpenRouter](https://openrouter.ai) with your own key, and the app logs what each call cost.
 
-- **Smart Video Search**: YouTube integration with intelligent video discovery
-- **AI-Powered Selection**: Automatically select the best videos based on quality, relevance, and channel authority
-- **Cloud Transcript Caching**: Firestore-powered persistent storage for fast access
-- **User Authentication**: Secure Google Sign-In with Firebase Auth
-- **Content Generation**: Generate comprehensive reports from selected videos
-- **Interactive Chat**: Ask questions about video content with context-aware AI
-- **Search Recommendations**: Get AI-generated suggestions for related searches
+## What it does
 
-## 🏗️ Project Status
+- **Sources**: AI plans the searches and picks videos, or you choose. Links work too. Captions are read in the spoken language and saved for offline use.
+- **Chat**: answers cite the source and the second. Click a citation to open the transcript there.
+- **Write**: reports, articles and posts, with revisions, version history and illustrations. Exports to Markdown, Word and PDF.
+- **Usage**: real cost by day, model, feature and project, a log of every call, CSV export and an optional monthly budget warning.
+- **Settings**: any OpenRouter text or image model, your profile and style, theme, backup and restore.
 
-### ✅ Complete
-- Next.js 15 + TypeScript setup
-- Firebase Authentication with Google Sign-In
-- Firestore database with cloud transcript caching
-- YouTube API integration
-- GenKit AI services via OpenRouter
-- All API routes implemented
-- Complete type system
-- Responsive UI with auth components
+## Develop
 
-### 🚀 Ready for Production
-- Firebase App Hosting deployment ready
-- Security rules configured
-- User data persistence (selections, documents, chats)
-
-See **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for Firebase setup (15 min).
-
-See **[FIREBASE_MIGRATION.md](./docs/FIREBASE_MIGRATION.md)** for complete migration guide.
-
-See **[prds.md](./prds.md)** for full product requirements.
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Node.js 18+ 
-- Firebase account (free tier works)
-- YouTube Data API v3 key
-- OpenRouter API key
-
-### Installation
+You need Node 22, Rust 1.88 or later, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu, also install `libdbus-1-dev`.
 
 ```bash
-# Install dependencies
 npm install
-
-# Configure environment variables
-cp .env.local.example .env.local
-# Edit .env.local and add your API keys
-
-# Run development server
-npm run dev
+npm run ytdlp     # downloads yt-dlp for your system and checks it
+npm run app       # starts the app
+npm run app:build # installers, in src-tauri/target/release/bundle
 ```
 
-Visit [http://localhost:3000](http://localhost:3000)
+### Tests
 
-## 🔑 Setup
+| Command | What it covers |
+| --- | --- |
+| `npm run check` | Lint, types and TypeScript unit tests |
+| `npm run test:rust` | Database, captions, streaming, cost logging, backups |
+| `npm run test:e2e` | Every screen in WebKit and Chromium, with an in-memory backend |
+| `npm run app:debug && npm run test:native` | The real app, with only OpenRouter and yt-dlp replaced |
 
-### 1. Firebase Setup
-Follow **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** for:
-- Firebase project creation
-- Authentication setup
-- Firestore configuration
+None of them use the network or cost money.
 
-### 2. API Keys
+### Debug with an AI agent
 
-**YouTube Data API v3**
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Enable "YouTube Data API v3"
-3. Create API Key
-4. Add to `.env.local` as `YOUTUBE_API_KEY`
+`.mcp.json` registers the [Tauri MCP server](https://github.com/hypothesi/mcp-server-tauri). Start the app with `npm run app:mcp`, and an agent such as Claude Code can take screenshots, click, type, run scripts and watch calls between the page and Rust. The bridge listens on 127.0.0.1 only and is never part of a release build.
 
-**OpenRouter**
-1. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys)
-2. Add to `.env.local` as `OPENROUTER_API_KEY`, plus `OPENROUTER_MODEL` (text) and `OPENROUTER_MODEL_IMAGE` (illustrations)
+Debug builds also read these variables:
 
-## 🛠️ Tech Stack
+| Variable | Effect |
+| --- | --- |
+| `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain |
+| `YDS_OPENROUTER_KEY`, `YDS_OPENROUTER_URL` | Key and server to use |
+| `YDS_YTDLP` | Another yt-dlp executable |
+| `YDS_SAVE_DIR`, `YDS_RESTORE_FILE` | Skip the file dialogs |
 
-- **Framework**: Next.js 15 with App Router
-- **Language**: TypeScript
-- **Styling**: TailwindCSS + shadcn/ui
-- **Backend**: Firebase App Hosting
-- **Database**: Cloud Firestore
-- **Authentication**: Firebase Auth (Google Sign-In)
-- **AI**: GenKit SDK (compat-oai plugin) on OpenRouter
-- **APIs**: YouTube Data API v3
+## How it is built
 
-## 📁 Project Structure
+A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core owns the network, the key, the files and the database.
 
-```
-├── app/
-│   ├── api/              # API routes
-│   └── page.tsx          # Frontend pages
-├── components/
-│   ├── auth/            # Authentication components
-│   └── ui/              # UI components
-├── lib/
-│   ├── ai/              # GenKit AI services
-│   ├── firebase/        # Firebase config & services
-│   ├── context/         # React contexts (Auth, App)
-│   └── services/        # Business logic
-├── types/               # TypeScript definitions
-├── firestore.rules      # Security rules
-└── apphosting.yaml      # App Hosting config
-```
+| Path | Role |
+| --- | --- |
+| `app/`, `components/` | Screens |
+| `lib/ai/` | Prompts |
+| `lib/backend.ts` | The only file that calls Rust |
+| `src-tauri/src/` | Rust core: `db`, `openrouter`, `ytdlp`, `secrets`, `backup`, `commands` |
 
-## 📚 Documentation
+The design and the reasons behind it are in [docs/superpowers/specs](docs/superpowers/specs/2026-12-22-local-first-tauri-design.md). Other files in `docs/` describe the former web app.
 
-- **[FIREBASE_QUICKSTART.md](./docs/FIREBASE_QUICKSTART.md)** - Quick 15-min Firebase setup
-- **[FIREBASE_MIGRATION.md](./docs/FIREBASE_MIGRATION.md)** - Complete migration guide
-- **[prds.md](./prds.md)** - Detailed product requirements and features
+Data lives in the system's app data folder, under `dev.deepsearch.youtube`. The key is in the system keychain.
 
-## 🧪 Development
+## If YouTube stops working
 
-```bash
-# Run dev server
-npm run dev
+YouTube changes often. Use **Settings, YouTube reader, Check for update** to get the latest yt-dlp.
 
-# Build for production
-npm run build
+## Release
 
-# Type check
-npx tsc --noEmit
-
-# Lint
-npm run lint
-```
-
-## 📝 License
-
-MIT
+CI builds macOS, Windows and Linux installers for every pull request and tag. They are not signed. To open on other Macs without a warning, the app must be signed and notarised: see [Tauri's guide](https://v2.tauri.app/distribute/sign/macos/). The bundled yt-dlp files must be signed too.

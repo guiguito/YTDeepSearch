@@ -1,6 +1,6 @@
 # Local-first desktop app: design and plan
 
-Status: approved 2026-12-22. Replaces the Next.js + Firebase web app.
+Status: built 2026-12-22. Replaces the Next.js + Firebase web app.
 
 ## Why
 YouTube blocks caption requests from datacentre IPs. On the user's own machine they

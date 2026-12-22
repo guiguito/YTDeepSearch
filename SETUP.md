@@ -1,3 +1,5 @@
+> **Outdated.** This describes the former web app. See [README.md](README.md).
+
 # YouTube Deep Search - Setup Guide
 
 ## What's Been Built

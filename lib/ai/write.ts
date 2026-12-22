@@ -40,7 +40,9 @@ ${sources(c, CHAT_CHARS)}`;
     feature: 'chat',
     projectId: c.projectId,
     temperature: 0.6,
-    maxTokens: 6000,
+    // Thinking counts towards the limit. Unchecked, it took 90% of it and 40 seconds.
+    maxTokens: 12000,
+    reasoningEffort: 'low',
     messages: [
       { role: 'system', content: system },
       ...history.slice(-8).map(({ role, content }) => ({ role, content })),
@@ -74,6 +76,7 @@ export function draftRequest(c: Context, type: ContentType, instructions?: strin
     projectId: c.projectId,
     temperature: 0.7,
     maxTokens: 16000,
+    reasoningEffort: 'low',
     messages: [{ role: 'system', content: writerSystem(c) }, { role: 'user', content: user }],
   };
 }
@@ -95,6 +98,7 @@ ${draft}`;
     temperature: 0.6,
     // A refine rewrites the whole document, so it needs more room than a first draft.
     maxTokens: 24000,
+    reasoningEffort: 'low',
     messages: [{ role: 'system', content: writerSystem(c) }, { role: 'user', content: user }],
   };
 }

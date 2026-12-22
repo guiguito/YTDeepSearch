@@ -116,6 +116,9 @@ pub struct Track {
 /// Picks captions in the language actually spoken. YouTube also lists a machine
 /// translation per language, and answers those with HTTP 429, so they are never chosen
 /// while an original exists.
+///
+/// YouTube sometimes mishears the language outright. When it claims one with its own script
+/// but the title and description contain none of it, uploaded captions are trusted instead.
 pub fn pick_track(info: &Value) -> Option<Track> {
     let keys = |k: &str| -> Vec<String> {
         info[k].as_object().into_iter().flat_map(|o| o.keys().cloned()).filter(|k| k != "live_chat").collect()
@@ -129,6 +132,11 @@ pub fn pick_track(info: &Value) -> Option<Track> {
         _ => None,
     });
     let track = |key: &String, auto| Some(Track { key: key.clone(), auto });
+    let own_script = ["ko", "ja", "zh", "ru", "uk", "bg", "ar", "fa", "ur", "he", "iw", "el", "hi", "bn", "ta", "te", "mr", "th"];
+    let written = format!("{}{}", info["title"].as_str().unwrap_or(""), info["description"].as_str().unwrap_or(""));
+    // U+024F ends the Latin letters.
+    let latin_only = !written.is_empty() && !written.chars().any(|c| c.is_alphabetic() && c > '\u{24F}');
+    let lang = lang.filter(|l| manual.is_empty() || !latin_only || !own_script.contains(&base(l).as_str()));
 
     if let Some(lang) = &lang {
         if let Some(k) = manual.iter().find(|k| *k == lang).or_else(|| manual.iter().find(|k| base(k) == base(lang))) {
@@ -417,6 +425,16 @@ mod tests {
         assert_eq!(pick(Some("ko"), &["en", "fr"], &[]), some("en", false));
         assert_eq!(pick(None, &["live_chat"], &["en", "fr"]), None);
         assert_eq!(pick(None, &[], &[]), None);
+    }
+
+    #[test]
+    fn a_misheard_language_does_not_beat_uploaded_captions() {
+        // Seen on a real English video that YouTube had labelled Korean.
+        let mut v = info(Some("ko"), &["en"], &["en", "ko", "ko-orig"]);
+        v["title"] = json!("The Ultimate Sourdough Starter Guide");
+        assert_eq!(pick_track(&v), Some(Track { key: "en".into(), auto: false }));
+        v["title"] = json!("사워도우 스타터 Guide");
+        assert_eq!(pick_track(&v), Some(Track { key: "ko-orig".into(), auto: true }));
     }
 
     #[test]

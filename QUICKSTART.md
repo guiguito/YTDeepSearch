@@ -1,3 +1,5 @@
+> **Outdated.** This describes the former web app. See [README.md](README.md).
+
 # Quick Start Checklist
 
 ## ✅ What's Been Done

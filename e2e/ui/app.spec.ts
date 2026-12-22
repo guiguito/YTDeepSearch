@@ -26,7 +26,7 @@ test.describe('setup', () => {
     await expect(rows).toHaveCount(1);
     await rows.getByRole('button').click();
     await expect(page.getByRole('button', { name: /Zeta Large/ })).toBeVisible();
-    expect((await state(page)).settings.textModel).toBe('acme/zeta-large');
+    await expect.poll(async () => (await state(page)).settings.textModel).toBe('acme/zeta-large');
   });
 });
 

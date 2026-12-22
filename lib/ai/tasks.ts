@@ -88,7 +88,7 @@ ${JSON.stringify(
   })),
 )}
 
-Score EVERY video on two independent 0-100 scales.
+Compare all of them, then answer with only the best ${max + 2}: the extra ones are spares. Score those on two independent 0-100 scales.
 
 relevanceScore: does this video teach THIS topic?
 - 90+: squarely about the topic. 70: a major part, or a closely related angle. Under 40: tangential.
@@ -103,9 +103,9 @@ isRecommended: true for the best ${max} that score 70+ on both scales. If fewer 
 
 reasoning: one sentence for the learner, in the topic's language, naming what the video covers. Do not mention the scores.
 
-Output JSON only, one object per input video:
+Output JSON only, at most ${max + 2} objects, best first:
 [ { "videoId": string, "relevanceScore": number, "qualityScore": number, "reasoning": string, "isRecommended": boolean } ]`;
-  const picks = await list<Pick>('video selection', prompt, (x) => isText(x.videoId) && typeof x.relevanceScore === 'number' && typeof x.qualityScore === 'number', { maxTokens: 24000, signal });
+  const picks = await list<Pick>('video selection', prompt, (x) => isText(x.videoId) && typeof x.relevanceScore === 'number' && typeof x.qualityScore === 'number', { maxTokens: 8000, signal });
   return choose(picks, candidates, max);
 }
 
