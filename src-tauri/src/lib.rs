@@ -2,6 +2,7 @@ mod backup;
 mod commands;
 mod db;
 mod error;
+mod example;
 mod library;
 mod notes;
 mod openrouter;
@@ -96,6 +97,7 @@ pub fn run() {
             commands::project_create,
             commands::project_update,
             commands::project_delete,
+            commands::example_add,
             commands::messages_list,
             commands::message_add,
             commands::messages_clear,

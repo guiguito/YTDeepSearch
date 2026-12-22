@@ -135,6 +135,17 @@ function install(o: Options) {
       db.messages = db.messages.filter((m) => m.projectId !== i);
       db.contents.forEach((c) => { if (c.projectId === i) c.projectId = null; });
     },
+    example_add: () => {
+      if (!db.projects.some((p) => p.id === 'example')) {
+        const videos = [video(1, 'NASA'), video(2, 'NASA')];
+        const now = Date.now();
+        const sources = videos.map((v) => ({ videoId: v.id, title: v.title, channelName: v.channelName, url: v.url, duration: v.duration }));
+        db.projects.push({ id: 'example', name: 'Example', topic: 'Sun', videos, icebreakers: [], createdAt: now, updatedAt: now, openedAt: now, contentCount: 1, messageCount: 2, cost: 0 });
+        db.messages.push({ id: id(), projectId: 'example', role: 'user', content: 'How does it survive?', sources: [], cost: null, model: null, createdAt: now }, { id: id(), projectId: 'example', role: 'assistant', content: 'With a heat shield made of carbon [1 @ 2:05].', sources, cost: null, model: 'm/one', createdAt: now });
+        commands.content_create({ content: { projectId: 'example', typeId: 'comprehensive-report', title: 'Touching the Sun', topic: 'Sun', content: '# Touching the Sun\n\nIt was hot [1 @ 2:05].', sources } });
+      }
+      return 'example';
+    },
     messages_list: ({ projectId }) => db.messages.filter((m) => m.projectId === projectId),
     message_add: ({ message }) => { const m = { ...message, id: id(), createdAt: Date.now() }; db.messages.push(m); return m; },
     messages_clear: ({ projectId }) => void (db.messages = db.messages.filter((m) => m.projectId !== projectId)),
@@ -262,7 +273,7 @@ function install(o: Options) {
 export const state = (page: Page): Promise<any> => page.evaluate(() => (window as any).fake);
 
 export const YOUTUBE_API = 'https://www.youtube.com/iframe_api';
-/** A stand-in for YouTube's player script: says what it plays, five seconds in, or fails with `error`. */
+/** A stand-in for YouTube's player script: says what it plays, one second in, or fails with `error`. */
 export const youtube = (error?: number) => `
   window.YT = { Player: class {
     constructor(id, o) {
@@ -272,7 +283,7 @@ export const youtube = (error?: number) => `
     state = 1;
     seekTo(at) { this.at = at; this.show(); }
     show() { this.box.textContent = (this.state === 1 ? 'playing ' : 'paused ') + this.id + ' at ' + this.at; }
-    getCurrentTime() { return this.at + 5; }
+    getCurrentTime() { return this.at + 1; }
     getPlayerState() { return this.state; }
     playVideo() { this.state = 1; this.show(); }
     pauseVideo() { this.state = 2; this.show(); }

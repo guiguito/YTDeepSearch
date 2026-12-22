@@ -2,6 +2,7 @@
 
 import { Check } from 'lucide-react';
 import { useApp } from '@/lib/app';
+import { ExampleButton } from './ExampleButton';
 import { KeyForm } from './KeyForm';
 import { ModelPicker } from './ModelPicker';
 import { Button } from './ui/button';
@@ -17,6 +18,10 @@ export function Setup() {
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
           Search a topic, let AI pick the best videos, then question them and write from what they say. Your projects stay on this computer. There is no account.
         </p>
+        <div className="mt-6 flex items-center gap-4 rounded-xl border bg-surface p-4">
+          <p className="min-w-0 flex-1"><span className="block font-medium">See what it does first</span><span className="text-muted-foreground">A finished project from three NASA videos. No key needed.</span></p>
+          <ExampleButton onOpen={() => save({ setupDone: true })} />
+        </div>
         <div className="mt-8 space-y-6">
           {key.present ? <p className="flex items-center gap-2 font-medium"><Check className="size-4 text-good" aria-hidden />OpenRouter key saved</p> : <KeyForm />}
           <ModelPicker kind="text" label="Model for reading and writing" />

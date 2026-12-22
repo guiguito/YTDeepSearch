@@ -19,7 +19,7 @@ No account. No server. No subscription. Your library stays on your computer.
 
 **Every claim has a timestamp.** Click a citation and you land on that second of the video, next to the transcript.
 
-**It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why.
+**It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why. In [our test](docs/quality.md), 96% of citations held up, and the check found 95% of the ones we broke on purpose.
 
 **It respects your wallet.** You bring your own [OpenRouter](https://openrouter.ai) key and pay what the models cost. In a real run, deep research read 30 videos for 3 cents.
 
@@ -33,9 +33,9 @@ Give deep research a question and a budget. It searches, reads, notices what is 
 
 ### Skip to what matters
 
-Key moments sit on the timeline. Tick one box and the video plays only those. The transcript follows along, and any line can become a highlight with your note.
+Key moments sit beside the video and on its timeline. Press N for the next one, or tick a box to play only those. The transcript follows along: press H to highlight the line being said, and add your note.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing beside its transcript, with four key moments marked on the timeline and the option to play only those."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing, with four key moments listed beside it, marked on the timeline, and the option to play only those."></picture>
 
 ### Know what every answer cost
 
@@ -49,7 +49,8 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 - **Ask your whole library.** One search across every transcript you have saved. Exact words are free and work offline.
 - **Follow channels and topics.** Get a brief on what is new, what contradicts what you already have, and which minutes to watch.
-- **Write from your sources.** Reports, articles and posts with citations, versions and illustrations. Export to Markdown, Word or PDF.
+- **Write from your sources.** Reports, articles and posts with citations, versions and illustrations.
+- **Take it with you.** Save documents and highlights to your Obsidian vault, paste them into Notion or Google Docs, or share a report as one web page. Every citation stays a link to that second. Word, PDF and Markdown too.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer.
 - **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
@@ -73,7 +74,7 @@ npm run setup       # downloads yt-dlp, collects licences
 npm run app:build   # the installer is in src-tauri/target/release/bundle
 ```
 
-Open the app, paste an [OpenRouter key](https://openrouter.ai/keys), and ask something. Searching, watching and transcripts work without a key.
+Open the app and look around the example project, made from three NASA videos. It needs no key. Then paste an [OpenRouter key](https://openrouter.ai/keys) and ask something of your own. Searching, watching and transcripts work without one.
 
 It is used and tested on macOS with Apple silicon. The code targets Windows and Linux too, but neither has been tried yet.
 

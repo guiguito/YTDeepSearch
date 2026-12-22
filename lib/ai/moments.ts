@@ -46,7 +46,7 @@ Transcript:
 ${withMarkers(t.segments, 150_000)}
 
 Output JSON only: [ { "start": "m:ss", "end": "m:ss", "title": string } ]`;
-  const raw = await list<Raw>('key moments', prompt, (x) => isText(x.title) && isText(x.start) && isText(x.end), { maxTokens: 5000, signal });
+  const raw = await list<Raw>('key moments', prompt, (x) => isText(x.title) && isText(x.start) && isText(x.end), { maxTokens: 8000, signal });
   if (signal?.aborted) return [];
   const moments = tidyMoments(raw, t);
   if (!moments.length) throw new Error('No key moments could be found in this video.');

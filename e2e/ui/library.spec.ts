@@ -201,16 +201,10 @@ test.describe('watching what matters', () => {
     await page.keyboard.press('n');
     await expect(player.getByText(/at 600$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next moment' })).toBeDisabled();
-    // Once goes back to the start of this one, twice in a row to the one before.
-    await expect(async () => {
-      await page.keyboard.press('p');
-      await expect(player.getByText(/at 125$/)).toBeVisible({ timeout: 200 });
-    }).toPass();
+    // It has only just begun, so this goes to the one before.
+    await page.keyboard.press('p');
+    await expect(player.getByText(/at 125$/)).toBeVisible();
 
-    // Paused, so the line being said stays the same. The fake player leaps five seconds at a time.
-    await page.keyboard.press('k');
-    await expect(player.getByText(/^paused/)).toBeVisible();
-    await page.waitForTimeout(500);
     const mark = page.getByRole('button', { name: 'Highlight the line being said' });
     await expect(mark).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('h');
@@ -298,4 +292,28 @@ test('a playlist or channel link adds its videos in one go', async ({ page, laun
   await page.getByRole('button', { name: 'Add 10 more' }).click();
   await expect(page.getByRole('heading', { name: '60 selected videos' })).toBeVisible();
   await expect.poll(async () => (await state(page)).projects.map((p: { name: string; videos: unknown[] }) => [p.name, p.videos.length])).toEqual([['Bread school', 60]]);
+});
+
+test('someone without a key can look around the example first', async ({ page, launch }) => {
+  await launch({ key: false, setupDone: false });
+  await page.getByRole('button', { name: 'Open the example' }).click();
+  await expect(page.getByText('How does it survive?')).toBeVisible();
+  await page.getByRole('button', { name: /^Source 1 at 2:05/ }).click();
+  await expect(page.frameLocator('iframe[title^="Video:"]').getByText(/at 125/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Write' }).click();
+  await page.getByRole('button', { name: /^Touching the Sun/ }).click();
+  await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
+  expect((await state(page)).settings.setupDone).toBe(true);
+  // From Home it opens the same one again, and is only offered while there is nothing else.
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(page.getByRole('link', { name: 'Example', exact: true })).toBeVisible();
+  await expect(page.getByText('New here?')).toBeHidden();
+});
+
+test('the example is offered on an empty home screen, and a failure is explained', async ({ page, launch }) => {
+  await launch({ fail: { example_add: { code: 'database', message: 'disk full' } } });
+  await page.getByRole('button', { name: 'Open the example' }).click();
+  await expect(page.getByText('disk full')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the example' })).toBeEnabled();
 });

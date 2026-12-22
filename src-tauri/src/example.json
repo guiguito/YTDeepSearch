@@ -1,0 +1,1521 @@
+{
+ "name": "Example: a spacecraft inside the Sun’s atmosphere",
+ "topic": "Parker Solar Probe",
+ "videos": [
+  {
+   "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+   "channelName": "NASA Goddard",
+   "description": "Parker Solar Probe will swoop to within 4 million miles of the sun's surface, facing heat and radiation like no spacecraft before it. Launching in 2018, Parker Solar Probe will provide new data on solar activity and make critical contributions to our ability to forecast major space-weather events that impact life on Earth.\n\nIn order to unlock the mysteries of the corona, but also to protect a society that is increasingly dependent on technology from the threats of space weather, NASA will send Parker Solar Probe to touch the Sun.\n\nIn 2017, the mission was renamed for Eugene Parker, the S. Chan",
+   "duration": "3:32",
+   "id": "i_z19KPvV1w",
+   "likeCount": 1661,
+   "publishedAt": 1532105952000,
+   "subscriberCount": 1720000,
+   "thumbnail": "https://i.ytimg.com/vi/i_z19KPvV1w/hqdefault.jpg",
+   "title": "Parker Solar Probe--Mission Overview",
+   "url": "https://www.youtube.com/watch?v=i_z19KPvV1w",
+   "viewCount": 251274,
+   "pickedByAi": true,
+   "reason": "The plan: why the Sun, how to get there, and how to keep cool."
+  },
+  {
+   "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+   "channelName": "NASA Goddard",
+   "description": "For the first time in history, a spacecraft has touched the Sun. NASA’s Parker Solar Probe has now flown through the Sun’s upper atmosphere – the corona – and sampled particles and magnetic fields there. \n \nThe new milestone marks one major step for Parker Solar Probe and one giant leap for solar science. Just as landing on the Moon allowed scientists to understand how it was formed, touching the very stuff the Sun is made of will help scientists uncover critical information about our closest star and its influence on the solar system. \n\nMore information: https://www.nasa.gov/feature/goddard/2",
+   "duration": "5:14",
+   "id": "LkaLfbuB_6E",
+   "likeCount": 66213,
+   "publishedAt": 1639501330000,
+   "subscriberCount": 1720000,
+   "thumbnail": "https://i.ytimg.com/vi/LkaLfbuB_6E/hqdefault.jpg",
+   "title": "NASA's Parker Solar Probe Touches The Sun For The First Time",
+   "url": "https://www.youtube.com/watch?v=LkaLfbuB_6E",
+   "viewCount": 3397890,
+   "pickedByAi": true,
+   "reason": "The first time a spacecraft entered the corona, and what it found."
+  },
+  {
+   "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+   "channelName": "NASA Goddard",
+   "description": "On its record-breaking pass by the Sun in December 2024, NASA’s Parker Solar Probe captured stunning new images from within the Sun’s atmosphere. These newly released images — taken closer to the Sun than we’ve ever been before — are helping scientists better understand the Sun’s influence across the solar system, including events that can affect Earth.\n\nLearn more: https://science.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-snaps-closest-ever-images-to-sun/\n\nVideo credit: NASA\nProducer: Joy Ng (eMITS)\nScientist: Nour Rawafi (Johns Hopkins Applied Physics Lab)\nVideographer:",
+   "duration": "3:33",
+   "id": "k1dTwEyuD44",
+   "likeCount": 8332,
+   "publishedAt": 1752170858000,
+   "subscriberCount": 1720000,
+   "thumbnail": "https://i.ytimg.com/vi/k1dTwEyuD44/hqdefault.jpg",
+   "title": "The Closest Images Ever Taken of the Sun’s Atmosphere",
+   "url": "https://www.youtube.com/watch?v=k1dTwEyuD44",
+   "viewCount": 457252,
+   "pickedByAi": true,
+   "reason": "The record approach of December 2024, with images from inside the corona."
+  }
+ ],
+ "icebreakers": [],
+ "transcripts": [
+  {
+   "auto": false,
+   "language": "en",
+   "local": false,
+   "segments": [
+    {
+     "duration": 0.96,
+     "start": 2.6,
+     "text": "The Sun."
+    },
+    {
+     "duration": 1.52,
+     "start": 3.56,
+     "text": "It’s the solar system’s engine,"
+    },
+    {
+     "duration": 3.4,
+     "start": 5.08,
+     "text": "and the only star in the sky that gets our attention…"
+    },
+    {
+     "duration": 1.98,
+     "start": 8.5,
+     "text": "every day."
+    },
+    {
+     "duration": 0.98,
+     "start": 10.5,
+     "text": "But up close,"
+    },
+    {
+     "duration": 3.38,
+     "start": 11.5,
+     "text": "it’s unlike anything we can see from Earth."
+    },
+    {
+     "duration": 1.28,
+     "start": 14.9,
+     "text": "It’s ferocious—"
+    },
+    {
+     "duration": 3.2,
+     "start": 16.2,
+     "text": "a writhing mass of nuclear chaos,"
+    },
+    {
+     "duration": 1.76,
+     "start": 19.42,
+     "text": "tangled magnetic lines,"
+    },
+    {
+     "duration": 3.78,
+     "start": 21.2,
+     "text": "and a constant wind with inconceivably high temperatures"
+    },
+    {
+     "duration": 4.66,
+     "start": 25,
+     "text": "and speeds close to a million miles an hour."
+    },
+    {
+     "duration": 3.78,
+     "start": 32.2,
+     "text": "Over the years NASA has sent probes all over the solar system…"
+    },
+    {
+     "duration": 1.58,
+     "start": 36,
+     "text": "...but never to the Sun."
+    },
+    {
+     "duration": 1.88,
+     "start": 37.6,
+     "text": "Check this out."
+    },
+    {
+     "duration": 1.68,
+     "start": 39.5,
+     "text": "This is the Parker Solar Probe…"
+    },
+    {
+     "duration": 4.1,
+     "start": 41.2,
+     "text": "…and it’s going to be humanity’s first mission assigned to touch the Sun."
+    },
+    {
+     "duration": 3.78,
+     "start": 46.2,
+     "text": "It will fly to within 4 million miles of the Sun’s surface"
+    },
+    {
+     "duration": 1.69,
+     "start": 49.99,
+     "text": "confronting brutal radiation"
+    },
+    {
+     "duration": 4.88,
+     "start": 51.7,
+     "text": "and temperatures that can reach 1,000,000 degrees Fahrenheit."
+    },
+    {
+     "duration": 1.69,
+     "start": 56.6,
+     "text": "Parker Solar Probe has been prepped"
+    },
+    {
+     "duration": 3.57,
+     "start": 58.31,
+     "text": "to fly right through that unforgiving atmosphere."
+    },
+    {
+     "duration": 3.28,
+     "start": 61.9,
+     "text": "It's a rough journey."
+    },
+    {
+     "duration": 2.58,
+     "start": 65.2,
+     "text": "Typically, if you want to head out into the solar system,"
+    },
+    {
+     "duration": 2.48,
+     "start": 67.8,
+     "text": "you merge with orbital traffic."
+    },
+    {
+     "duration": 2.48,
+     "start": 70.3,
+     "text": "But if you want to head toward the center of the solar system,"
+    },
+    {
+     "duration": 1.68,
+     "start": 72.8,
+     "text": "you've got to run the other way…"
+    },
+    {
+     "duration": 2.58,
+     "start": 74.5,
+     "text": "and it takes a lot of energy."
+    },
+    {
+     "duration": 3.28,
+     "start": 77.1,
+     "text": "once it arrives, the spacecraft has got to take the heat."
+    },
+    {
+     "duration": 2.48,
+     "start": 80.4,
+     "text": "Bathed in radiation as it swoops in close,"
+    },
+    {
+     "duration": 1.88,
+     "start": 82.9,
+     "text": "Parker Solar Probe will use an advanced"
+    },
+    {
+     "duration": 1.98,
+     "start": 84.8,
+     "text": "carbon/carbon composite heat shield"
+    },
+    {
+     "duration": 1.54,
+     "start": 86.8,
+     "text": "to protect its delicate instruments."
+    },
+    {
+     "duration": 2.58,
+     "start": 89.7,
+     "text": "And here’s a technical triumph:"
+    },
+    {
+     "duration": 2.28,
+     "start": 92.3,
+     "text": "the spacecraft’s thermal regulation system"
+    },
+    {
+     "duration": 2.58,
+     "start": 94.6,
+     "text": "will use just a single gallon of ordinary water"
+    },
+    {
+     "duration": 1.68,
+     "start": 97.2,
+     "text": "H 2 O"
+    },
+    {
+     "duration": 4.3,
+     "start": 98.9,
+     "text": "to collect and then dissipate heat…just like a car radiator."
+    },
+    {
+     "duration": 1.74,
+     "start": 104.8,
+     "text": "It will fly into the corona,"
+    },
+    {
+     "duration": 3.78,
+     "start": 106.56,
+     "text": "the super hot region of gas and plasma surrounding the Sun."
+    },
+    {
+     "duration": 2.1,
+     "start": 110.36,
+     "text": "There’s hardly a there there,"
+    },
+    {
+     "duration": 3.44,
+     "start": 112.48,
+     "text": "as high energy particles fly outward like streamers."
+    },
+    {
+     "duration": 2.92,
+     "start": 115.94,
+     "text": "But – and this is another weird thing about the sun-"
+    },
+    {
+     "duration": 3.7,
+     "start": 118.88,
+     "text": "-the corona is hotter than the surface of the star itself."
+    },
+    {
+     "duration": 1.84,
+     "start": 122.6,
+     "text": "We have a few good theories about this–"
+    },
+    {
+     "duration": 2.22,
+     "start": 124.46,
+     "text": "but we're really not sure why."
+    },
+    {
+     "duration": 2.87,
+     "start": 126.7,
+     "text": "There's some process in the atmosphere that keeps heating it up"
+    },
+    {
+     "duration": 2.03,
+     "start": 129.59,
+     "text": "even as it gets further away from the core."
+    },
+    {
+     "duration": 3.69,
+     "start": 131.64,
+     "text": "Parker Solar Probe is going to try and figure it out."
+    },
+    {
+     "duration": 2.82,
+     "start": 135.35,
+     "text": "The corona also propels the solar wind out into space"
+    },
+    {
+     "duration": 1.4,
+     "start": 138.19,
+     "text": "at incredible speeds"
+    },
+    {
+     "duration": 2.04,
+     "start": 139.6,
+     "text": "way beyond the orbit of Pluto."
+    },
+    {
+     "duration": 4.48,
+     "start": 141.64,
+     "text": "No one knows for sure what accelerates it so far so fast."
+    },
+    {
+     "duration": 3.66,
+     "start": 147.52,
+     "text": "Parker Solar Probe is going to fly right through the origin of this wind,"
+    },
+    {
+     "duration": 4.26,
+     "start": 151.18,
+     "text": "right where it starts, to figure out how the whole system works"
+    },
+    {
+     "duration": 3.64,
+     "start": 155.96,
+     "text": "We can’t see those processes from Earth, or even from space."
+    },
+    {
+     "duration": 5.18,
+     "start": 161.38,
+     "text": "Parker Solar Probe is our first direct encounter with a star."
+    },
+    {
+     "duration": 3.24,
+     "start": 167.62,
+     "text": "Our Sun is the only star we can visit…."
+    },
+    {
+     "duration": 1.82,
+     "start": 170.86,
+     "text": "…which means this mission will gather"
+    },
+    {
+     "duration": 4.48,
+     "start": 172.7,
+     "text": "important information about how stars work…everywhere."
+    },
+    {
+     "duration": 4.34,
+     "start": 177.18,
+     "text": "That’s information we can only get by going straight to the source."
+    },
+    {
+     "duration": 2.74,
+     "start": 181.54,
+     "text": "Some journeys are harder than others."
+    },
+    {
+     "duration": 4.58,
+     "start": 184.3,
+     "text": "Some destinations are further, higher, hotter."
+    },
+    {
+     "duration": 3.59,
+     "start": 188.9,
+     "text": "But the only way to explore a new destination"
+    },
+    {
+     "duration": 2.68,
+     "start": 192.51,
+     "text": "is to actually make the journey."
+    },
+    {
+     "duration": 1.54,
+     "start": 195.2,
+     "text": "Parker Solar Probe:"
+    },
+    {
+     "duration": 2.4,
+     "start": 196.74,
+     "text": "See you on The Sun."
+    },
+    {
+     "duration": 11.48,
+     "start": 199.14,
+     "text": "[music continues]"
+    }
+   ],
+   "video": {
+    "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+    "channelName": "NASA Goddard",
+    "description": "Parker Solar Probe will swoop to within 4 million miles of the sun's surface, facing heat and radiation like no spacecraft before it. Launching in 2018, Parker Solar Probe will provide new data on solar activity and make critical contributions to our ability to forecast major space-weather events that impact life on Earth.\n\nIn order to unlock the mysteries of the corona, but also to protect a society that is increasingly dependent on technology from the threats of space weather, NASA will send Parker Solar Probe to touch the Sun.\n\nIn 2017, the mission was renamed for Eugene Parker, the S. Chan",
+    "duration": "3:32",
+    "id": "i_z19KPvV1w",
+    "likeCount": 1661,
+    "publishedAt": 1532105952000,
+    "subscriberCount": 1720000,
+    "thumbnail": "https://i.ytimg.com/vi/i_z19KPvV1w/hqdefault.jpg",
+    "title": "Parker Solar Probe--Mission Overview",
+    "url": "https://www.youtube.com/watch?v=i_z19KPvV1w",
+    "viewCount": 251274
+   },
+   "videoId": "i_z19KPvV1w"
+  },
+  {
+   "auto": false,
+   "language": "en-US",
+   "local": false,
+   "segments": [
+    {
+     "duration": 1.71,
+     "start": 1.8,
+     "text": "Lift off, of the mighty Delta IV Heavy rocket"
+    },
+    {
+     "duration": 2.16,
+     "start": 3.51,
+     "text": "In August 2018 in Cape Canaveral, Florida,"
+    },
+    {
+     "duration": 3.85,
+     "start": 5.67,
+     "text": "NASA launched Parker Solar Probe to touch the Sun."
+    },
+    {
+     "duration": 3.65,
+     "start": 9.52,
+     "text": "After spending a few years spiraling closer to our star,"
+    },
+    {
+     "duration": 4.95,
+     "start": 13.17,
+     "text": "the spacecraft has finally arrived."
+    },
+    {
+     "duration": 3.84,
+     "start": 18.12,
+     "text": "It’s amazing. Parker Solar Probe is touching the Sun."
+    },
+    {
+     "duration": 3.51,
+     "start": 21.96,
+     "text": "This is Nour Raouafi, the project scientist of the mission."
+    },
+    {
+     "duration": 3.36,
+     "start": 25.47,
+     "text": "He has been waiting for this moment since the beginning of his career."
+    },
+    {
+     "duration": 2.24,
+     "start": 28.83,
+     "text": "This is a dream come true."
+    },
+    {
+     "duration": 3.31,
+     "start": 31.07,
+     "text": "One of the major goals for the Parker Solar Probe mission is to"
+    },
+    {
+     "duration": 3.19,
+     "start": 34.38,
+     "text": "fly through the solar corona and we are doing that now."
+    },
+    {
+     "duration": 2.19,
+     "start": 37.57,
+     "text": "So, what does it mean to touch the Sun?"
+    },
+    {
+     "duration": 3.01,
+     "start": 39.76,
+     "text": "To answer that, we need to look at the Sun’s structure."
+    },
+    {
+     "duration": 3.88,
+     "start": 42.77,
+     "text": "Unlike Earth, our Sun doesn’t have a solid surface."
+    },
+    {
+     "duration": 4.44,
+     "start": 46.65,
+     "text": "It’s a giant ball of hot plasma that’s held together by its own gravity."
+    },
+    {
+     "duration": 3.31,
+     "start": 51.09,
+     "text": "Solar material flows out from the surface."
+    },
+    {
+     "duration": 5.06,
+     "start": 54.4,
+     "text": "But around the Sun, it’s bound by the Sun’s gravity and magnetic field."
+    },
+    {
+     "duration": 3.43,
+     "start": 59.46,
+     "text": "This material forms the Sun’s atmosphere—the corona."
+    },
+    {
+     "duration": 4.84,
+     "start": 62.89,
+     "text": "Eventually, some of this hot and fast solar material escapes the pull of the Sun"
+    },
+    {
+     "duration": 3.32,
+     "start": 67.73,
+     "text": "and gushes out into space as solar wind."
+    },
+    {
+     "duration": 2.53,
+     "start": 71.05,
+     "text": "The boundary that marks the edge of the Sun’s atmosphere"
+    },
+    {
+     "duration": 3.12,
+     "start": 73.58,
+     "text": "is known as the Alfvén critical surface."
+    },
+    {
+     "duration": 3.25,
+     "start": 76.7,
+     "text": "We didn’t know exactly where this boundary was."
+    },
+    {
+     "duration": 4.24,
+     "start": 79.95,
+     "text": "But for the first time in history, a spacecraft has crossed it."
+    },
+    {
+     "duration": 2.42,
+     "start": 84.19,
+     "text": "Parker Solar Probe ventured into the corona,"
+    },
+    {
+     "duration": 3.03,
+     "start": 86.61,
+     "text": "touching solar material still bound to the Sun."
+    },
+    {
+     "duration": 3.6,
+     "start": 89.64,
+     "text": "The wispy corona is too faint to see most of the time,"
+    },
+    {
+     "duration": 3.59,
+     "start": 93.24,
+     "text": "but it’s revealed during total solar eclipses."
+    },
+    {
+     "duration": 4.52,
+     "start": 96.83,
+     "text": "For centuries, we’ve been studying the Sun’s atmosphere during eclipses"
+    },
+    {
+     "duration": 5.16,
+     "start": 101.35,
+     "text": "because it’s important for understanding how our star influences life in the solar system."
+    },
+    {
+     "duration": 3.26,
+     "start": 106.51,
+     "text": "But much about the corona remains a mystery."
+    },
+    {
+     "duration": 6.15,
+     "start": 109.77,
+     "text": "Two of the most challenging scientific mysteries in astrophysics occur in a region that we call solar corona."
+    },
+    {
+     "duration": 2.24,
+     "start": 115.92,
+     "text": "The first mystery is about the temperature."
+    },
+    {
+     "duration": 3.97,
+     "start": 118.16,
+     "text": "The corona is around 300 times hotter than the photosphere,"
+    },
+    {
+     "duration": 3.26,
+     "start": 122.13,
+     "text": "the visible surface of the Sun below."
+    },
+    {
+     "duration": 4.64,
+     "start": 125.39,
+     "text": "Secondly, there’s a constant stream of particles flowing from the Sun known as the solar wind."
+    },
+    {
+     "duration": 5.65,
+     "start": 130.03,
+     "text": "It accelerates up to millions of miles per hour out of the corona and we don’t know how."
+    },
+    {
+     "duration": 3.6,
+     "start": 135.68,
+     "text": "Solar wind can disrupt our satellites and technology."
+    },
+    {
+     "duration": 4.14,
+     "start": 139.28,
+     "text": "To better protect them, we need to go where the solar wind starts"
+    },
+    {
+     "duration": 0.9,
+     "start": 143.42,
+     "text": "-- in the corona."
+    },
+    {
+     "duration": 3.49,
+     "start": 144.32,
+     "text": "So, heading there has been a key goal of NASA’s for a while."
+    },
+    {
+     "duration": 5.48,
+     "start": 147.81,
+     "text": "We first proposed the idea of sending a spacecraft to the Sun in 1958."
+    },
+    {
+     "duration": 4.49,
+     "start": 153.29,
+     "text": "We didn’t have the technology to withstand the journey until the 2000s."
+    },
+    {
+     "duration": 5.05,
+     "start": 157.78,
+     "text": "Since its launch in 2018, Parker has been heading towards our star."
+    },
+    {
+     "duration": 4.61,
+     "start": 162.83,
+     "text": "Then in April 2021, during Parker’s eighth orbit around the Sun,"
+    },
+    {
+     "duration": 5.22,
+     "start": 167.44,
+     "text": "the spacecraft was about 20 solar radii, or 8 million miles, from the Sun’s surface,"
+    },
+    {
+     "duration": 2.04,
+     "start": 172.66,
+     "text": "when it crossed into the corona."
+    },
+    {
+     "duration": 5.69,
+     "start": 174.7,
+     "text": "This is a huge milestone. It took us over six decades to come to this point."
+    },
+    {
+     "duration": 4.8,
+     "start": 180.39,
+     "text": "As Parker entered the corona, its WISPR instrument took these images."
+    },
+    {
+     "duration": 2.83,
+     "start": 185.19,
+     "text": "Streams of plasma surrounded the spacecraft"
+    },
+    {
+     "duration": 4.67,
+     "start": 188.02,
+     "text": "and Parker’s other instruments detected that the magnetic conditions had changed."
+    },
+    {
+     "duration": 3.51,
+     "start": 192.69,
+     "text": "Outside the corona, solar wind gushes out,"
+    },
+    {
+     "duration": 3.25,
+     "start": 196.2,
+     "text": "pushing solar material away at high speeds"
+    },
+    {
+     "duration": 2.73,
+     "start": 199.45,
+     "text": "so that it can’t return back to the Sun’s surface."
+    },
+    {
+     "duration": 4.73,
+     "start": 202.18,
+     "text": "Inside the corona, the Sun’s magnetic field becomes much stronger."
+    },
+    {
+     "duration": 3.62,
+     "start": 206.91,
+     "text": "Solar material is slower and tethered to the Sun."
+    },
+    {
+     "duration": 4,
+     "start": 210.53,
+     "text": "The bumpy ridges are created by huge flows of plasma traveling out of the corona."
+    },
+    {
+     "duration": 3.2,
+     "start": 214.53,
+     "text": "Instead of a smooth divide, Parker found that the boundary between these two sides is wrinkly."
+    },
+    {
+     "duration": 4.46,
+     "start": 217.73,
+     "text": "These bumpy ridges are created by huge flows of plasma traveling out of the corona."
+    },
+    {
+     "duration": 6.3,
+     "start": 222.19,
+     "text": "Scientists are not sure why this happens, but as Parker gets closer, we’re finding more clues."
+    },
+    {
+     "duration": 4.17,
+     "start": 228.49,
+     "text": "Before entering the corona, Parker had seen kinks in the solar wind"
+    },
+    {
+     "duration": 2.32,
+     "start": 232.66,
+     "text": "where it would momentarily double-back on itself."
+    },
+    {
+     "duration": 3.6,
+     "start": 234.98,
+     "text": "Scientists called these features in the solar wind switchbacks."
+    },
+    {
+     "duration": 3.23,
+     "start": 238.58,
+     "text": "But no one knew how or where they formed."
+    },
+    {
+     "duration": 6.4,
+     "start": 241.81,
+     "text": "In 2021, the spacecraft finally tracked switchbacks to one of their origins."
+    },
+    {
+     "duration": 2.08,
+     "start": 248.21,
+     "text": "As Parker got even closer to the Sun,"
+    },
+    {
+     "duration": 2.12,
+     "start": 250.29,
+     "text": "it detected bursts of switchbacks."
+    },
+    {
+     "duration": 5.31,
+     "start": 252.41,
+     "text": "Scientists traced these bursts all the way to the visible surface of the Sun."
+    },
+    {
+     "duration": 2.74,
+     "start": 257.72,
+     "text": "Here, we see distinct cells."
+    },
+    {
+     "duration": 7.27,
+     "start": 260.46,
+     "text": "As heat rises beneath, these convection cells churn and create funnels of magnetic energy above the surface."
+    },
+    {
+     "duration": 7.65,
+     "start": 267.73,
+     "text": "Scientists found that switchbacks form inside these funnels before rising into the corona and beyond."
+    },
+    {
+     "duration": 3.87,
+     "start": 275.38,
+     "text": "This is only one piece of the switchbacks puzzle though."
+    },
+    {
+     "duration": 3.52,
+     "start": 279.25,
+     "text": "Exactly how they form is still unknown."
+    },
+    {
+     "duration": 5.12,
+     "start": 282.77,
+     "text": "Over the next few years, Parker will keep looking for clues as it explores our Sun,"
+    },
+    {
+     "duration": 2.71,
+     "start": 287.89,
+     "text": "the only star we can study up close."
+    },
+    {
+     "duration": 3.87,
+     "start": 290.6,
+     "text": "The Sun is also the only star known to support life,"
+    },
+    {
+     "duration": 4.86,
+     "start": 294.47,
+     "text": "so understanding it is critical as we search for life beyond our solar system."
+    },
+    {
+     "duration": 4.28,
+     "start": 299.33,
+     "text": "That will link directly into the question——are we alone in this universe?"
+    },
+    {
+     "duration": 5.12,
+     "start": 303.61,
+     "text": "And that is one of the biggest questions for humanity to answer."
+    }
+   ],
+   "video": {
+    "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+    "channelName": "NASA Goddard",
+    "description": "For the first time in history, a spacecraft has touched the Sun. NASA’s Parker Solar Probe has now flown through the Sun’s upper atmosphere – the corona – and sampled particles and magnetic fields there. \n \nThe new milestone marks one major step for Parker Solar Probe and one giant leap for solar science. Just as landing on the Moon allowed scientists to understand how it was formed, touching the very stuff the Sun is made of will help scientists uncover critical information about our closest star and its influence on the solar system. \n\nMore information: https://www.nasa.gov/feature/goddard/2",
+    "duration": "5:14",
+    "id": "LkaLfbuB_6E",
+    "likeCount": 66213,
+    "publishedAt": 1639501330000,
+    "subscriberCount": 1720000,
+    "thumbnail": "https://i.ytimg.com/vi/LkaLfbuB_6E/hqdefault.jpg",
+    "title": "NASA's Parker Solar Probe Touches The Sun For The First Time",
+    "url": "https://www.youtube.com/watch?v=LkaLfbuB_6E",
+    "viewCount": 3397890
+   },
+   "videoId": "LkaLfbuB_6E"
+  },
+  {
+   "auto": false,
+   "language": "en-US",
+   "local": false,
+   "segments": [
+    {
+     "duration": 3.81,
+     "start": 0,
+     "text": "Lift-off of the Mighty Delta IV Heavy rocket"
+    },
+    {
+     "duration": 2.71,
+     "start": 3.81,
+     "text": "with NASA’s Parker Solar Probe."
+    },
+    {
+     "duration": 2.16,
+     "start": 6.52,
+     "text": "Ever since NASA’s Parker Solar Probe"
+    },
+    {
+     "duration": 1.96,
+     "start": 8.68,
+     "text": "launched into space in 2018,"
+    },
+    {
+     "duration": 3.5,
+     "start": 10.64,
+     "text": "it has been circling closer and closer to the Sun"
+    },
+    {
+     "duration": 3.22,
+     "start": 14.14,
+     "text": "and taking images along the way."
+    },
+    {
+     "duration": 1.91,
+     "start": 17.36,
+     "text": "In December 2024,"
+    },
+    {
+     "duration": 3.47,
+     "start": 19.27,
+     "text": "it made its record-breaking closest approach to the Sun."
+    },
+    {
+     "duration": 4.84,
+     "start": 22.74,
+     "text": "That’s when it took these historic close-ups of the solar atmosphere –"
+    },
+    {
+     "duration": 4.31,
+     "start": 27.58,
+     "text": "images that are changing the way we understand our star."
+    },
+    {
+     "duration": 1.54,
+     "start": 31.89,
+     "text": "With images like these ones,"
+    },
+    {
+     "duration": 3.35,
+     "start": 33.43,
+     "text": "we are actually going to have this full understanding"
+    },
+    {
+     "duration": 2.39,
+     "start": 36.78,
+     "text": "of how the solar atmosphere works"
+    },
+    {
+     "duration": 6.31,
+     "start": 39.17,
+     "text": "and, in particular, to try to predict the solar activity and mitigate its impacts."
+    },
+    {
+     "duration": 4.41,
+     "start": 45.48,
+     "text": "The images were taken by the spacecraft’s Wide-Field Imager for Solar Probe,"
+    },
+    {
+     "duration": 1.04,
+     "start": 49.89,
+     "text": "or WISPR,"
+    },
+    {
+     "duration": 3,
+     "start": 50.93,
+     "text": "which observes space in visible light."
+    },
+    {
+     "duration": 2.2,
+     "start": 53.93,
+     "text": "WISPR doesn't look at the Sun directly."
+    },
+    {
+     "duration": 4.82,
+     "start": 56.13,
+     "text": "Instead, it captures solar material just as it comes off of the Sun."
+    },
+    {
+     "duration": 1.37,
+     "start": 60.95,
+     "text": "When it took these images,"
+    },
+    {
+     "duration": 4.18,
+     "start": 62.32,
+     "text": "the spacecraft was only 3.8 million miles from the Sun’s surface."
+    },
+    {
+     "duration": 2.76,
+     "start": 66.5,
+     "text": "If Earth and the Sun were one foot apart,"
+    },
+    {
+     "duration": 3.93,
+     "start": 69.26,
+     "text": "Parker Solar Probe was about half an inch from the Sun."
+    },
+    {
+     "duration": 1.14,
+     "start": 73.19,
+     "text": "At that distance,"
+    },
+    {
+     "duration": 2.85,
+     "start": 74.33,
+     "text": "the spacecraft was immersed in the solar atmosphere,"
+    },
+    {
+     "duration": 1.67,
+     "start": 77.18,
+     "text": "known as the corona."
+    },
+    {
+     "duration": 3.57,
+     "start": 78.85,
+     "text": "Here, streams of electrically charged particles"
+    },
+    {
+     "duration": 3.52,
+     "start": 82.42,
+     "text": "flow outward from the Sun at over a million miles per hour,"
+    },
+    {
+     "duration": 4.46,
+     "start": 85.94,
+     "text": "forming the solar wind that fills the entire solar system."
+    },
+    {
+     "duration": 5.79,
+     "start": 90.4,
+     "text": "These images reveal previously unseen details at the origin of the solar wind."
+    },
+    {
+     "duration": 1.96,
+     "start": 96.19,
+     "text": "The amount of clarity and the amount of details"
+    },
+    {
+     "duration": 3.03,
+     "start": 98.15,
+     "text": "that we got from Parker Solar Probe is totally unprecedented."
+    },
+    {
+     "duration": 2.88,
+     "start": 101.18,
+     "text": "But also we see phenomena that you didn't really see before"
+    },
+    {
+     "duration": 2.08,
+     "start": 104.06,
+     "text": "and that’s where the fun begins."
+    },
+    {
+     "duration": 3.34,
+     "start": 106.14,
+     "text": "If you look closely, you can see key features in the images."
+    },
+    {
+     "duration": 5.34,
+     "start": 109.48,
+     "text": "This is a collision of three large outbursts of solar material,"
+    },
+    {
+     "duration": 3.82,
+     "start": 114.82,
+     "text": "known as coronal mass ejections, or CMEs."
+    },
+    {
+     "duration": 5.34,
+     "start": 118.64,
+     "text": "The most impactful events are multiple events that are one following the other"
+    },
+    {
+     "duration": 3.29,
+     "start": 123.98,
+     "text": "and understanding that interaction between CMEs"
+    },
+    {
+     "duration": 5.35,
+     "start": 127.27,
+     "text": "will help us also have another view of their potency for space weather."
+    },
+    {
+     "duration": 2.98,
+     "start": 132.62,
+     "text": "When the most impactful eruptions reach Earth,"
+    },
+    {
+     "duration": 1.66,
+     "start": 135.6,
+     "text": "they can trigger auroras,"
+    },
+    {
+     "duration": 2.11,
+     "start": 137.26,
+     "text": "but they can also harm satellites,"
+    },
+    {
+     "duration": 4.19,
+     "start": 139.37,
+     "text": "disrupt power grids, and expose astronauts to dangerous radiation."
+    },
+    {
+     "duration": 3.09,
+     "start": 143.56,
+     "text": "On the far left, there’s another key feature."
+    },
+    {
+     "duration": 5.16,
+     "start": 146.65,
+     "text": "This region marks an important structure known as the heliospheric current sheet."
+    },
+    {
+     "duration": 3.24,
+     "start": 151.81,
+     "text": "If we zoom out and look at the Sun from the side,"
+    },
+    {
+     "duration": 2.67,
+     "start": 155.05,
+     "text": "the current sheet looks like a twirling skirt"
+    },
+    {
+     "duration": 3.19,
+     "start": 157.72,
+     "text": "that extends out from the Sun and across the solar system."
+    },
+    {
+     "duration": 3.46,
+     "start": 160.91,
+     "text": "This invisible current sheet is a boundary separating"
+    },
+    {
+     "duration": 4.94,
+     "start": 164.37,
+     "text": "where the solar wind’s magnetic field changes direction from north to south."
+    },
+    {
+     "duration": 4.44,
+     "start": 169.31,
+     "text": "It surrounds the whole Sun and it never disappears."
+    },
+    {
+     "duration": 4.16,
+     "start": 173.75,
+     "text": "That's actually one of the regimes of the solar wind that we have to understand."
+    },
+    {
+     "duration": 3.1,
+     "start": 177.91,
+     "text": "The current sheet is important to study because"
+    },
+    {
+     "duration": 3.12,
+     "start": 181.01,
+     "text": "it can affect how impactful eruptions can be at Earth."
+    },
+    {
+     "duration": 4.25,
+     "start": 184.13,
+     "text": "We’ve never seen these phenomena in such detail before,"
+    },
+    {
+     "duration": 3.17,
+     "start": 188.38,
+     "text": "and scientists are continuing to study these images"
+    },
+    {
+     "duration": 2.82,
+     "start": 191.55,
+     "text": "to piece together how the Sun affects Earth"
+    },
+    {
+     "duration": 1.87,
+     "start": 194.37,
+     "text": "and the rest of the solar system."
+    },
+    {
+     "duration": 3.99,
+     "start": 196.24,
+     "text": "Parker Solar Probe is opening our eyes on a new reality"
+    },
+    {
+     "duration": 1.4,
+     "start": 200.23,
+     "text": "about our star, the Sun."
+    },
+    {
+     "duration": 2.81,
+     "start": 201.63,
+     "text": "It is rewriting the textbooks for us."
+    }
+   ],
+   "video": {
+    "channelId": "UCAY-SMFNfynqz1bdoaV8BeQ",
+    "channelName": "NASA Goddard",
+    "description": "On its record-breaking pass by the Sun in December 2024, NASA’s Parker Solar Probe captured stunning new images from within the Sun’s atmosphere. These newly released images — taken closer to the Sun than we’ve ever been before — are helping scientists better understand the Sun’s influence across the solar system, including events that can affect Earth.\n\nLearn more: https://science.nasa.gov/science-research/heliophysics/nasas-parker-solar-probe-snaps-closest-ever-images-to-sun/\n\nVideo credit: NASA\nProducer: Joy Ng (eMITS)\nScientist: Nour Rawafi (Johns Hopkins Applied Physics Lab)\nVideographer:",
+    "duration": "3:33",
+    "id": "k1dTwEyuD44",
+    "likeCount": 8332,
+    "publishedAt": 1752170858000,
+    "subscriberCount": 1720000,
+    "thumbnail": "https://i.ytimg.com/vi/k1dTwEyuD44/hqdefault.jpg",
+    "title": "The Closest Images Ever Taken of the Sun’s Atmosphere",
+    "url": "https://www.youtube.com/watch?v=k1dTwEyuD44",
+    "viewCount": 457252
+   },
+   "videoId": "k1dTwEyuD44"
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "How does the spacecraft survive the heat?",
+   "sources": [],
+   "model": null
+  },
+  {
+   "role": "assistant",
+   "content": "Parker Solar Probe survives using an **advanced carbon/carbon composite heat shield** that protects its delicate instruments from intense heat and radiation. A thermal regulation system also uses just **one gallon of ordinary water** to collect and dissipate heat, working “just like a car radiator” [1 @ 1:07][1 @ 1:38].",
+   "sources": [
+    {
+     "videoId": "i_z19KPvV1w",
+     "title": "Parker Solar Probe--Mission Overview",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=i_z19KPvV1w",
+     "duration": "3:32"
+    },
+    {
+     "videoId": "LkaLfbuB_6E",
+     "title": "NASA's Parker Solar Probe Touches The Sun For The First Time",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=LkaLfbuB_6E",
+     "duration": "5:14"
+    },
+    {
+     "videoId": "k1dTwEyuD44",
+     "title": "The Closest Images Ever Taken of the Sun’s Atmosphere",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=k1dTwEyuD44",
+     "duration": "3:33"
+    }
+   ],
+   "model": "mistralai/mistral-5-flash"
+  },
+  {
+   "role": "user",
+   "content": "What did it find out about the solar wind?",
+   "sources": [],
+   "model": null
+  },
+  {
+   "role": "assistant",
+   "content": "Parker Solar Probe made several key discoveries about the solar wind:\n\n- **It crossed the boundary into the corona.** In April 2021, about 8 million miles from the Sun’s visible surface, it passed the **Alfvén critical surface**. Inside, solar material moves more slowly and remains tethered by the Sun’s stronger magnetic field; outside, the solar wind streams away at high speed. The boundary is also **wrinkled rather than smooth**, with ridges created by large plasma flows [2 @ 2:47][2 @ 3:19].\n- **It traced “switchbacks” toward their origin.** These are kinks where the solar wind momentarily doubles back on itself. Parker detected bursts of them and scientists traced them to magnetic funnels above convection cells on the Sun’s visible surface, where the switchbacks form before rising into the corona. Exactly how they form remains unknown [2 @ 3:52][2 @ 4:27].\n- **Its closest images revealed unprecedented detail near the wind’s origin.** During its December 2024 approach, just 3.8 million miles from the surface, WISPR captured colliding coronal mass ejections and the heliospheric current sheet, where the solar wind’s magnetic field switches direction from north to south [3 @ 0:00][3 @ 1:02][3 @ 1:36][3 @ 2:37].\n\nThese findings help scientists understand solar activity and its effects on Earth, but the videos do **not** say Parker solved the underlying mystery of what accelerates the solar wind [2 @ 1:41][3 @ 3:08].",
+   "sources": [
+    {
+     "videoId": "i_z19KPvV1w",
+     "title": "Parker Solar Probe--Mission Overview",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=i_z19KPvV1w",
+     "duration": "3:32"
+    },
+    {
+     "videoId": "LkaLfbuB_6E",
+     "title": "NASA's Parker Solar Probe Touches The Sun For The First Time",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=LkaLfbuB_6E",
+     "duration": "5:14"
+    },
+    {
+     "videoId": "k1dTwEyuD44",
+     "title": "The Closest Images Ever Taken of the Sun’s Atmosphere",
+     "channelName": "NASA Goddard",
+     "url": "https://www.youtube.com/watch?v=k1dTwEyuD44",
+     "duration": "3:33"
+    }
+   ],
+   "model": "mistralai/mistral-5-flash"
+  }
+ ],
+ "report": {
+  "typeId": "comprehensive-report",
+  "title": "What Touching the Sun Revealed About Our Star",
+  "content": "# What Touching the Sun Revealed About Our Star\n\n## Executive Summary\n\nParker Solar Probe became the first spacecraft to enter the corona, crossing the Alfvén critical surface in April 2021 after its August 2018 launch. Its direct measurements address coronal heating and solar-wind acceleration—processes that cannot be observed properly from Earth or elsewhere in space. [2 @ 0:01][2 @ 2:47][1 @ 2:09]\n\nIts record December 2024 approach produced unprecedented close-ups of solar-wind origins, colliding coronal mass ejections and the heliospheric current sheet. These observations could improve space-weather prediction and protection of technology and astronauts. [3 @ 0:00][3 @ 1:02][3 @ 3:08]\n\n## Key Concepts\n\n- **Corona and Alfvén surface:** The corona is plasma atmosphere bound by solar gravity and magnetism; escaping material becomes solar wind. The Alfvén surface marks the atmosphere’s edge. [2 @ 0:34][2 @ 1:07]\n- **Switchbacks:** Solar-wind kinks that momentarily double back, traced to magnetic funnels above convection cells. [2 @ 3:52][2 @ 4:27]\n- **CMEs and current sheet:** CMEs are solar-material outbursts; the persistent current sheet separates regions where the wind’s magnetic field points north or south. [3 @ 1:36][3 @ 2:37]\n\n## Detailed Insights\n\n### Mission overview\nReaching the Sun requires shedding orbital energy, unlike traveling outward. The probe was designed for passes within four million miles and conditions reaching one million degrees Fahrenheit, protected by a carbon/carbon-composite shield and radiator-like thermal system using one gallon of water. Its direct stellar encounter could explain coronal heating, wind acceleration and stars generally. [1 @ 1:07][1 @ 0:36][1 @ 1:38][1 @ 2:41]\n\n### First corona crossing\nThe Sun has no solid surface; it is gravity-held plasma. A mission proposed in 1958 became technologically feasible only in the 2000s. During its eighth orbit, at roughly 20 solar radii—eight million miles—Parker entered material still tethered to the Sun. WISPR imaged plasma streams while other instruments detected changed magnetic conditions: outside, fast wind escapes; inside, stronger fields retain slower material. The boundary proved wrinkled rather than smooth. [2 @ 0:34][2 @ 2:15][2 @ 2:47][2 @ 3:19]\n\nLong studied during eclipses, the corona remains about 300 times hotter than the photosphere, while the wind accelerates to millions of miles per hour for unknown reasons. [2 @ 1:41]\n\n### Closest images\nAt a record 3.8 million miles, WISPR captured visible-light solar material rather than looking directly at the Sun. Images revealed three colliding CMEs and the current sheet. Major eruptions can trigger auroras but also harm satellites, disrupt power grids and endanger astronauts. [3 @ 0:31][3 @ 1:02][3 @ 1:36][3 @ 2:07]\n\n## Synthesis\n\n**Agreements:** All three videos identify coronal heating and wind acceleration as unresolved questions requiring close investigation. [1 @ 2:09][2 @ 1:41][3 @ 3:08]\n\n**Contradictions:** None. Four million miles was a design goal, eight million miles described the 2021 crossing, and 3.8 million miles described the 2024 approach. [1 @ 0:36][2 @ 2:47][3 @ 1:02]\n\n**Gaps:** Exact switchback formation and the wrinkled boundary’s cause remain unknown. Astrobiology is motivation, not a discovery. [2 @ 3:19][2 @ 4:27][2 @ 4:59]\n\n## Practical Takeaways\n\nRobust shielding and water-based thermal control enable extreme proximity. Scientifically, coronal measurements—especially CME interactions and current-sheet effects—are essential for forecasting and mitigating solar impacts. [1 @ 1:07][3 @ 0:31][3 @ 3:08]",
+  "sources": [
+   {
+    "videoId": "i_z19KPvV1w",
+    "title": "Parker Solar Probe--Mission Overview",
+    "channelName": "NASA Goddard",
+    "url": "https://www.youtube.com/watch?v=i_z19KPvV1w",
+    "duration": "3:32"
+   },
+   {
+    "videoId": "LkaLfbuB_6E",
+    "title": "NASA's Parker Solar Probe Touches The Sun For The First Time",
+    "channelName": "NASA Goddard",
+    "url": "https://www.youtube.com/watch?v=LkaLfbuB_6E",
+    "duration": "5:14"
+   },
+   {
+    "videoId": "k1dTwEyuD44",
+    "title": "The Closest Images Ever Taken of the Sun’s Atmosphere",
+    "channelName": "NASA Goddard",
+    "url": "https://www.youtube.com/watch?v=k1dTwEyuD44",
+    "duration": "3:33"
+   }
+  ]
+ },
+ "highlight": {
+  "videoId": "LkaLfbuB_6E",
+  "start": 28.83,
+  "text": "This is a dream come true.",
+  "note": "The project scientist, on the day it happened"
+ },
+ "kept": {
+  "check:i_z19KPvV1w:67:Parker Solar Probe survives using an advanced carbon/carbon composite heat shield that protects its delicate instruments from intense heat and radiation. A thermal regulation system also uses just one gallon of ordinary water to collect and dissipate heat, working “just like a car radiator”": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:98:Parker Solar Probe survives using an advanced carbon/carbon composite heat shield that protects its delicate instruments from intense heat and radiation. A thermal regulation system also uses just one gallon of ordinary water to collect and dissipate heat, working “just like a car radiator”": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:167:It crossed the boundary into the corona. In April 2021, about 8 million miles from the Sun’s visible surface, it passed the Alfvén critical surface. Inside, solar material moves more slowly and remains tethered by the Sun’s stronger magnetic field; outside, the solar wind streams away at high speed. The boundary is also wrinkled rather than smooth, with ridges created by large plasma flows": {
+   "reason": "The passage never names the Alfvén critical surface.",
+   "verdict": "partly"
+  },
+  "check:LkaLfbuB_6E:199:It crossed the boundary into the corona. In April 2021, about 8 million miles from the Sun’s visible surface, it passed the Alfvén critical surface. Inside, solar material moves more slowly and remains tethered by the Sun’s stronger magnetic field; outside, the solar wind streams away at high speed. The boundary is also wrinkled rather than smooth, with ridges created by large plasma flows": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:232:It traced “switchbacks” toward their origin. These are kinks where the solar wind momentarily doubles back on itself. Parker detected bursts of them and scientists traced them to magnetic funnels above convection cells on the Sun’s visible surface, where the switchbacks form before rising into the corona. Exactly how they form remains unknown": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:267:It traced “switchbacks” toward their origin. These are kinks where the solar wind momentarily doubles back on itself. Parker detected bursts of them and scientists traced them to magnetic funnels above convection cells on the Sun’s visible surface, where the switchbacks form before rising into the corona. Exactly how they form remains unknown": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:0:Its closest images revealed unprecedented detail near the wind’s origin. During its December 2024 approach, just 3.8 million miles from the surface, WISPR captured colliding coronal mass ejections and the heliospheric current sheet, where the solar wind’s magnetic field switches direction from north to south": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:62:Its closest images revealed unprecedented detail near the wind’s origin. During its December 2024 approach, just 3.8 million miles from the surface, WISPR captured colliding coronal mass ejections and the heliospheric current sheet, where the solar wind’s magnetic field switches direction from north to south": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:96:Its closest images revealed unprecedented detail near the wind’s origin. During its December 2024 approach, just 3.8 million miles from the surface, WISPR captured colliding coronal mass ejections and the heliospheric current sheet, where the solar wind’s magnetic field switches direction from north to south": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:157:Its closest images revealed unprecedented detail near the wind’s origin. During its December 2024 approach, just 3.8 million miles from the surface, WISPR captured colliding coronal mass ejections and the heliospheric current sheet, where the solar wind’s magnetic field switches direction from north to south": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:101:These findings help scientists understand solar activity and its effects on Earth, but the videos do not say Parker solved the underlying mystery of what accelerates the solar wind": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:188:These findings help scientists understand solar activity and its effects on Earth, but the videos do not say Parker solved the underlying mystery of what accelerates the solar wind": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:1:Parker Solar Probe became the first spacecraft to enter the corona, crossing the Alfvén critical surface in April 2021 after its August 2018 launch. Its direct measurements address coronal heating and solar-wind acceleration—processes that cannot be observed properly from Earth or elsewhere in space.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:167:Parker Solar Probe became the first spacecraft to enter the corona, crossing the Alfvén critical surface in April 2021 after its August 2018 launch. Its direct measurements address coronal heating and solar-wind acceleration—processes that cannot be observed properly from Earth or elsewhere in space.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:129:Parker Solar Probe became the first spacecraft to enter the corona, crossing the Alfvén critical surface in April 2021 after its August 2018 launch. Its direct measurements address coronal heating and solar-wind acceleration—processes that cannot be observed properly from Earth or elsewhere in space.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:0:Its record December 2024 approach produced unprecedented close-ups of solar-wind origins, colliding coronal mass ejections and the heliospheric current sheet. These observations could improve space-weather prediction and protection of technology and astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:62:Its record December 2024 approach produced unprecedented close-ups of solar-wind origins, colliding coronal mass ejections and the heliospheric current sheet. These observations could improve space-weather prediction and protection of technology and astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:188:Its record December 2024 approach produced unprecedented close-ups of solar-wind origins, colliding coronal mass ejections and the heliospheric current sheet. These observations could improve space-weather prediction and protection of technology and astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:34:Corona and Alfvén surface: The corona is plasma atmosphere bound by solar gravity and magnetism; escaping material becomes solar wind. The Alfvén surface marks the atmosphere’s edge.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:67:Corona and Alfvén surface: The corona is plasma atmosphere bound by solar gravity and magnetism; escaping material becomes solar wind. The Alfvén surface marks the atmosphere’s edge.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:232:Switchbacks: Solar-wind kinks that momentarily double back, traced to magnetic funnels above convection cells.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:267:Switchbacks: Solar-wind kinks that momentarily double back, traced to magnetic funnels above convection cells.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:96:CMEs and current sheet: CMEs are solar-material outbursts; the persistent current sheet separates regions where the wind’s magnetic field points north or south.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:157:CMEs and current sheet: CMEs are solar-material outbursts; the persistent current sheet separates regions where the wind’s magnetic field points north or south.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:67:Reaching the Sun requires shedding orbital energy, unlike traveling outward. The probe was designed for passes within four million miles and conditions reaching one million degrees Fahrenheit, protected by a carbon/carbon-composite shield and radiator-like thermal system using one gallon of water. Its direct stellar encounter could explain coronal heating, wind acceleration and stars generally.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:36:Reaching the Sun requires shedding orbital energy, unlike traveling outward. The probe was designed for passes within four million miles and conditions reaching one million degrees Fahrenheit, protected by a carbon/carbon-composite shield and radiator-like thermal system using one gallon of water. Its direct stellar encounter could explain coronal heating, wind acceleration and stars generally.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:98:Reaching the Sun requires shedding orbital energy, unlike traveling outward. The probe was designed for passes within four million miles and conditions reaching one million degrees Fahrenheit, protected by a carbon/carbon-composite shield and radiator-like thermal system using one gallon of water. Its direct stellar encounter could explain coronal heating, wind acceleration and stars generally.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:161:Reaching the Sun requires shedding orbital energy, unlike traveling outward. The probe was designed for passes within four million miles and conditions reaching one million degrees Fahrenheit, protected by a carbon/carbon-composite shield and radiator-like thermal system using one gallon of water. Its direct stellar encounter could explain coronal heating, wind acceleration and stars generally.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:34:The Sun has no solid surface; it is gravity-held plasma. A mission proposed in 1958 became technologically feasible only in the 2000s. During its eighth orbit, at roughly 20 solar radii—eight million miles—Parker entered material still tethered to the Sun. WISPR imaged plasma streams while other instruments detected changed magnetic conditions: outside, fast wind escapes; inside, stronger fields retain slower material. The boundary proved wrinkled rather than smooth.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:135:The Sun has no solid surface; it is gravity-held plasma. A mission proposed in 1958 became technologically feasible only in the 2000s. During its eighth orbit, at roughly 20 solar radii—eight million miles—Parker entered material still tethered to the Sun. WISPR imaged plasma streams while other instruments detected changed magnetic conditions: outside, fast wind escapes; inside, stronger fields retain slower material. The boundary proved wrinkled rather than smooth.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:167:The Sun has no solid surface; it is gravity-held plasma. A mission proposed in 1958 became technologically feasible only in the 2000s. During its eighth orbit, at roughly 20 solar radii—eight million miles—Parker entered material still tethered to the Sun. WISPR imaged plasma streams while other instruments detected changed magnetic conditions: outside, fast wind escapes; inside, stronger fields retain slower material. The boundary proved wrinkled rather than smooth.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:199:The Sun has no solid surface; it is gravity-held plasma. A mission proposed in 1958 became technologically feasible only in the 2000s. During its eighth orbit, at roughly 20 solar radii—eight million miles—Parker entered material still tethered to the Sun. WISPR imaged plasma streams while other instruments detected changed magnetic conditions: outside, fast wind escapes; inside, stronger fields retain slower material. The boundary proved wrinkled rather than smooth.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:101:Long studied during eclipses, the corona remains about 300 times hotter than the photosphere, while the wind accelerates to millions of miles per hour for unknown reasons.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:31:At a record 3.8 million miles, WISPR captured visible-light solar material rather than looking directly at the Sun. Images revealed three colliding CMEs and the current sheet. Major eruptions can trigger auroras but also harm satellites, disrupt power grids and endanger astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:62:At a record 3.8 million miles, WISPR captured visible-light solar material rather than looking directly at the Sun. Images revealed three colliding CMEs and the current sheet. Major eruptions can trigger auroras but also harm satellites, disrupt power grids and endanger astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:96:At a record 3.8 million miles, WISPR captured visible-light solar material rather than looking directly at the Sun. Images revealed three colliding CMEs and the current sheet. Major eruptions can trigger auroras but also harm satellites, disrupt power grids and endanger astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:127:At a record 3.8 million miles, WISPR captured visible-light solar material rather than looking directly at the Sun. Images revealed three colliding CMEs and the current sheet. Major eruptions can trigger auroras but also harm satellites, disrupt power grids and endanger astronauts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:129:Agreements: All three videos identify coronal heating and wind acceleration as unresolved questions requiring close investigation.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:101:Agreements: All three videos identify coronal heating and wind acceleration as unresolved questions requiring close investigation.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:188:Agreements: All three videos identify coronal heating and wind acceleration as unresolved questions requiring close investigation.": {
+   "reason": "Only current-sheet importance and further study; neither unresolved mystery is mentioned.",
+   "verdict": "no"
+  },
+  "check:i_z19KPvV1w:36:Contradictions: None. Four million miles was a design goal, eight million miles described the 2021 crossing, and 3.8 million miles described the 2024 approach.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:167:Contradictions: None. Four million miles was a design goal, eight million miles described the 2021 crossing, and 3.8 million miles described the 2024 approach.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:62:Contradictions: None. Four million miles was a design goal, eight million miles described the 2021 crossing, and 3.8 million miles described the 2024 approach.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:199:Gaps: Exact switchback formation and the wrinkled boundary’s cause remain unknown. Astrobiology is motivation, not a discovery.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:267:Gaps: Exact switchback formation and the wrinkled boundary’s cause remain unknown. Astrobiology is motivation, not a discovery.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:LkaLfbuB_6E:299:Gaps: Exact switchback formation and the wrinkled boundary’s cause remain unknown. Astrobiology is motivation, not a discovery.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:i_z19KPvV1w:67:Robust shielding and water-based thermal control enable extreme proximity. Scientifically, coronal measurements—especially CME interactions and current-sheet effects—are essential for forecasting and mitigating solar impacts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:31:Robust shielding and water-based thermal control enable extreme proximity. Scientifically, coronal measurements—especially CME interactions and current-sheet effects—are essential for forecasting and mitigating solar impacts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "check:k1dTwEyuD44:188:Robust shielding and water-based thermal control enable extreme proximity. Scientifically, coronal measurements—especially CME interactions and current-sheet effects—are essential for forecasting and mitigating solar impacts.": {
+   "reason": "",
+   "verdict": "yes"
+  },
+  "moments:i_z19KPvV1w": [
+   {
+    "title": "Humanity’s first mission to touch the Sun",
+    "start": 36,
+    "end": 56
+   },
+   {
+    "title": "Why the corona defies expectations",
+    "start": 104.8,
+    "end": 124
+   },
+   {
+    "title": "A first direct encounter with a star",
+    "start": 161.38,
+    "end": 181
+   }
+  ],
+  "moments:LkaLfbuB_6E": [
+   {
+    "title": "The Sun’s Atmosphere Is the Corona",
+    "start": 42.77,
+    "end": 65
+   },
+   {
+    "title": "Parker First Crosses the Sun’s Boundary",
+    "start": 67.73,
+    "end": 88
+   },
+   {
+    "title": "Understanding Solar Wind Protects Technology",
+    "start": 135.68,
+    "end": 155
+   },
+   {
+    "title": "Parker Traces Switchbacks to Their Origin",
+    "start": 232.66,
+    "end": 252
+   }
+  ],
+  "moments:k1dTwEyuD44": [
+   {
+    "title": "Record Close-Ups Transform Solar Science",
+    "start": 19.27,
+    "end": 40
+   },
+   {
+    "title": "Three CMEs Collide Near Sun",
+    "start": 109.48,
+    "end": 130
+   },
+   {
+    "title": "Eruptions Threaten Technology And Astronauts",
+    "start": 132.62,
+    "end": 153
+   }
+  ]
+ }
+}

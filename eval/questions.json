@@ -1,0 +1,76 @@
+{
+  "topics": [
+    {
+      "topic": "Better sourdough bread",
+      "videos": ["xSUz82dbw8k", "HAhT-H6_ruY", "FMeaJChqiX0", "6TZf43HFChY"],
+      "project": [
+        "When is the best moment to add my starter to the dough, and how do I recognise it?",
+        "Why does my bread come out dense and gummy?",
+        "How often should I feed a starter, and what if I keep it in the fridge?"
+      ],
+      "library": [
+        "How many stretch and folds does dough need, and how long between them?",
+        "How do I tell under-fermented dough from over-fermented dough?"
+      ]
+    },
+    {
+      "topic": "Living with a heat pump",
+      "videos": ["ngNiygDbRZ8", "SQt1zQmDshQ", "fxEqVuiHhM0", "vb3Om2ZY_ZA"],
+      "project": [
+        "How can a heat pump be more than 100% efficient?",
+        "Does a heat pump still work below freezing, and what happens to its efficiency?",
+        "What did the Victorian house in London need besides the heat pump?"
+      ],
+      "library": [
+        "What makes a heat pump ice up, and what does defrosting cost?",
+        "Do these people actually save money with a heat pump?"
+      ]
+    },
+    {
+      "topic": "The science of sleep",
+      "videos": ["Byrh3s3BFjM", "JaRGJVrJBQ8", "5MuIMqhT8DM", "WNj1Y11t_x8"],
+      "project": [
+        "What changes between the first and the second half of the night?",
+        "What should I do when I lie awake in bed?",
+        "How do sleeping pills compare with therapy for insomnia?"
+      ],
+      "library": [
+        "What does a lack of sleep do to memory?",
+        "How does light affect when we feel tired?"
+      ]
+    },
+    {
+      "topic": "Rust ownership and lifetimes",
+      "videos": ["VFIOSWy93H0", "gRAVZv7V91Q", "lQ7XF-6HYGc", "ZNFdkTIzdXM"],
+      "project": [
+        "Why can't I use a String after assigning it to another variable?",
+        "What is the difference between a scope and a lifetime?",
+        "How many mutable references can I have at once, and why?"
+      ],
+      "library": [
+        "When is data stored on the stack and when on the heap?",
+        "How do I pass a vector to a function without losing it?"
+      ]
+    },
+    {
+      "topic": "Débuter en photographie",
+      "videos": ["yOVOSVoyhvg", "MszeJgjfZb4", "tiGxJI4MNB0", "4pMJ9ljU0f8"],
+      "project": [
+        "Quel réglage choisir pour un portrait avec un arrière-plan flou ?",
+        "Pourquoi ne pas toujours photographier en mode manuel ?",
+        "Que se passe-t-il quand on monte les ISO ?"
+      ],
+      "library": [
+        "Quelle vitesse d'obturation choisir pour figer un sujet qui bouge ?",
+        "Comment les trois réglages de l'exposition se compensent-ils ?"
+      ]
+    }
+  ],
+  "unanswerable": [
+    "How long should croissants proof before baking?",
+    "What does it cost to install a heat pump in Germany?",
+    "Is melatonin safe for children?",
+    "How do I write an async web server with Tokio?",
+    "Quel objectif acheter pour photographier des oiseaux ?"
+  ]
+}

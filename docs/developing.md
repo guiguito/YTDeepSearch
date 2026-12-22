@@ -22,7 +22,9 @@ On a Mac, `app:build` asks Finder to arrange the disk image window. If that step
 | `npm run test:e2e` | Every screen in WebKit and Chromium, with an in-memory backend |
 | `npm run app:debug && npm run test:native` | The real app, with only OpenRouter and yt-dlp replaced |
 
-None of them use the network or cost money.
+None of them use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. See [quality.md](quality.md).
+
+The example project for people without a key is `src-tauri/src/example.json`. To make it again with the app itself, run `EXAMPLE=1 npm run eval -- example`. Only use videos that are free to share.
 
 ## Debug with an AI agent
 
@@ -35,7 +37,7 @@ Debug builds also read these variables:
 | `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain |
 | `YDS_OPENROUTER_KEY`, `YDS_OPENROUTER_URL` | Key and server to use |
 | `YDS_YTDLP` | Another yt-dlp executable |
-| `YDS_SAVE_DIR`, `YDS_RESTORE_FILE` | Skip the file dialogs |
+| `YDS_SAVE_DIR`, `YDS_RESTORE_FILE`, `YDS_NOTES_DIR` | Skip the file dialogs |
 
 ## How it is built
 
@@ -47,7 +49,8 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | `lib/ai/` | Prompts, retrieval, research and its budget |
 | `lib/workspace.tsx`, `lib/jobs.tsx` | Work that keeps running while you change screens |
 | `lib/backend.ts` | The only file that calls Rust |
-| `src-tauri/src/` | Rust core: `db`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `secrets`, `backup`, `commands` |
+| `eval/` | Measures the answers, and makes the example project |
+| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `secrets`, `backup`, `commands` |
 
 The reasons behind it are in [design.md](design.md).
 

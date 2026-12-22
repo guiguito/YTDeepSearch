@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { ExampleButton } from '@/components/ExampleButton';
 import { ProjectList } from '@/components/ProjectList';
 import { isListLink, isVideoLink, SearchBox } from '@/components/SearchBox';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,12 @@ export default function Home() {
         </section>
       )}
       {projects.error && <Notice tone="error" className="mt-10">{projects.error}</Notice>}
+      {projects.data?.length === 0 && (
+        <section className="mt-14 flex items-center gap-4 rounded-xl border bg-surface p-4">
+          <p className="min-w-0 flex-1"><span className="block font-medium">New here?</span><span className="text-muted-foreground">Look around a finished project: answers that open the video at the right second, key moments and a report.</span></p>
+          <ExampleButton />
+        </section>
+      )}
       {!!projects.data?.length && (
         <section className="mt-14">
           <div className="mb-3 flex items-baseline justify-between">

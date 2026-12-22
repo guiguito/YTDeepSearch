@@ -44,7 +44,8 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 ### Rust modules
 `db` (schema, queries), `openrouter` (stream, image, models, key), `ytdlp` (search, video,
 transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
-`player` (loopback page that plays videos), `secrets`, `backup`, `commands` (thin wrappers).
+`player` (loopback page that plays videos), `notes` (the user's notes folder),
+`example` (the project shown before there is a key), `secrets`, `backup`, `commands` (thin wrappers).
 
 ### Data
 `settings`, `projects`, `messages`, `contents`, `content_versions`, `images`,
@@ -53,7 +54,9 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 ### Security
 - The key is write-only from the UI: it can be set, tested and removed, never read back.
 - Strict CSP. Markdown never renders raw HTML. External links open in the browser.
-- File writes only through a native save dialog opened by Rust.
+- File writes only through a native dialog opened by Rust: a save dialog, or once the notes folder.
+  Notes never overwrite a file the user changed.
+- Exported web pages hold no scripts and load nothing.
 - yt-dlp gets an argument list (no shell), validated video ids and `--ignore-config`.
 - yt-dlp downloads are pinned at build time and checked against the release's SHA-256.
 - The MCP bridge and test overrides are compiled into debug builds only.

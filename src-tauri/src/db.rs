@@ -372,7 +372,13 @@ impl Db {
         Ok(())
     }
     pub fn delete_project(&self, id: &str) -> Result<()> {
-        self.lock().execute("DELETE FROM projects WHERE id = ?1", [id])?;
+        let mut c = self.lock();
+        let tx = c.transaction()?;
+        tx.execute("DELETE FROM projects WHERE id = ?1", [id])?;
+        if id == crate::example::ID {
+            crate::example::clear(&tx)?;
+        }
+        tx.commit()?;
         Ok(())
     }
 

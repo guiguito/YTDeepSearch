@@ -129,6 +129,7 @@ test.describe('chat', () => {
     const player = page.frameLocator('iframe[title^="Video:"]');
     await expect(player.getByText(/playing vid\d+ at 125/)).toBeVisible();
     // The transcript follows the video, and a line moves the video.
+    await page.frames().find((f) => f.url().includes('/player'))!.evaluate('player.at = 130');
     await expect(line).toContainText('line 26');
     await page.getByRole('dialog').getByRole('button', { name: /\d line 30$/ }).click();
     await expect(player.getByText(/playing vid\d+ at 150/)).toBeVisible();

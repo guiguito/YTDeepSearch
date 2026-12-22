@@ -16,13 +16,15 @@ assert(existsSync(binary), 'Build the app first: npm run app:debug');
 const dir = mkdtempSync(join(tmpdir(), 'yds-e2e-'));
 const saves = join(dir, 'saves');
 mkdirSync(saves);
+const notes = join(dir, 'notes');
+mkdirSync(notes);
 const ytdlp = join(dir, windows ? 'yt-dlp.cmd' : 'yt-dlp');
 const script = join(here, 'ytdlp.mjs');
 writeFileSync(ytdlp, windows ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
 chmodSync(ytdlp, 0o755);
 
 const router = await mockOpenRouter();
-const env = { YDS_DATA_DIR: join(dir, 'data'), YDS_SAVE_DIR: saves, YDS_YTDLP: ytdlp, YDS_OPENROUTER_URL: router.url, YDS_OPENROUTER_KEY: '' };
+const env = { YDS_DATA_DIR: join(dir, 'data'), YDS_SAVE_DIR: saves, YDS_NOTES_DIR: notes, YDS_YTDLP: ytdlp, YDS_OPENROUTER_URL: router.url, YDS_OPENROUTER_KEY: '' };
 let app;
 const step = async (name, fn) => {
   const t = Date.now();
@@ -41,8 +43,47 @@ const clean = async () => assert.deepEqual(await app.run(() => window.problems),
 const file = (end) => { const f = readdirSync(saves).find((n) => n.endsWith(end)); assert(f, `no ${end} in ${readdirSync(saves)}`); return readFileSync(join(saves, f)); };
 
 try {
-  app = await launch(binary, env);
+  app = await launch(binary, { ...env, YDS_DATA_DIR: join(dir, 'example') });
+  await step('the example opens without a key', async () => {
+    await app.sees('Learn from YouTube, in depth');
+    await watch();
+    await app.click('Open the example');
+    await app.sees('How does the spacecraft survive the heat?');
+    await app.sees('checked against the transcripts');
+    await app.click('Source 1 at 1:07');
+    await app.sees('uploaded by the creator');
+    await app.click('Close');
+    await app.click('Write');
+    await app.click('What Touching the Sun');
+    await app.sees('may not hold up');
+    await app.click('Export');
+    await app.click('Web page');
+    await app.sees('File saved');
+    const html = file('.html').toString();
+    assert.match(html, /<a class="cite weak" title=/);
+    assert.match(html, /youtube\.com\/watch\?v=LkaLfbuB_6E&#38;t=167s/);
+    await app.click('Export');
+    await app.click('Save to notes folder');
+    await app.sees('Saved as What Touching the Sun Revealed About Our Star.md');
+    const note = join(notes, 'What Touching the Sun Revealed About Our Star.md');
+    assert.match(readFileSync(note, 'utf8'), /^---\ntitle: "What Touching/);
+    writeFileSync(note, 'my own words');
+    await app.click('Export');
+    await app.click('Save to notes folder');
+    await app.sees('left alone');
+    assert.equal(readFileSync(note, 'utf8'), 'my own words');
+    await app.click('Projects', 'nav');
+    await app.click('Options for Example');
+    await app.click('Delete');
+    await app.click('Delete', '[role=dialog]');
+    await app.sees('No projects yet');
+    await app.click('Library', 'nav');
+    await app.sees('Nothing written yet');
+    await clean();
+  });
   await step('first run asks for a key and checks it', async () => {
+    await app.close();
+    app = await launch(binary, env);
     await app.sees('Learn from YouTube, in depth');
     await watch();
     await app.fill('#api-key', 'sk-or-wrong');
@@ -116,6 +157,7 @@ try {
     await app.click('Source 1 at 1:30');
     await app.click('Find the key moments');
     await app.sees('The first point');
+    await app.click('Transcript', '[role=dialog]');
     await app.until('the line can be marked', () => { const b = [...document.querySelectorAll('[aria-pressed]')].find((x) => /line 18$/.test(x.ariaLabel ?? '')); b?.click(); return !!b; });
     await app.until('it is marked', () => !!document.querySelector('[aria-pressed=true]'));
     await app.click('Close');

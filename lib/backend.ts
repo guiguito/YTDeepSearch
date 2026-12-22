@@ -83,6 +83,9 @@ export const backend = {
     call<void>('project_update', { id, patch }),
   deleteProject: (id: string) => call<void>('project_delete', { id }),
 
+  /** A finished project that needs no key. Returns its id, and adds it first if needed. */
+  addExample: () => call<string>('example_add'),
+
   messages: (projectId: string) => call<Message[]>('messages_list', { projectId }),
   addMessage: (message: Omit<Message, 'id' | 'createdAt'>) => call<Message>('message_add', { message }),
   clearMessages: (projectId: string) => call<void>('messages_clear', { projectId }),

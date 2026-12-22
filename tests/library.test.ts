@@ -90,6 +90,19 @@ describe('citation checks', () => {
     expect(next.verdicts.map((v) => v?.verdict)).toEqual(['yes', 'partly']);
     expect(generate.mock.calls[1][0].messages[0].content).not.toContain('first claim');
   });
+  it('keeps what one request found when another fails', async () => {
+    vi.spyOn(backend, 'transcript').mockResolvedValue(transcript('a'));
+    const text = Array.from({ length: 12 }, (_, i) => `Statement number ${i} of the document [1 @ ${i + 1}:00].`).join('\n');
+    const generate = vi.spyOn(backend, 'generate').mockImplementation(async (r) => {
+      if (r.messages[0].content.includes('number 11')) throw new BackendError('empty', 'The model returned nothing.');
+      return reply(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i, verdict: 'yes', reason: '' }))));
+    });
+    expect((await checkCitations(text, sources)).verdicts.map((v) => v?.verdict ?? null)).toEqual([...Array(10).fill('yes'), null, null]);
+    expect(generate).toHaveBeenCalledTimes(2);
+    // Asked again, only the rest is sent. When nothing at all worked, the reason is told.
+    await expect(checkCitations(text, sources)).rejects.toThrow('returned nothing');
+    expect(generate).toHaveBeenCalledTimes(3);
+  });
   it('leaves a claim open when its transcript cannot be read', async () => {
     vi.spyOn(backend, 'transcript').mockRejectedValue(new Error('gone'));
     const generate = vi.spyOn(backend, 'generate');

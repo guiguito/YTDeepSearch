@@ -21,3 +21,4 @@ next-env.d.ts
 *.pem
 *.p8
 *.p12
+/eval/.data/

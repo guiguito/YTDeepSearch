@@ -4,6 +4,7 @@ use crate::{
     db::*,
     debug_env,
     error::{AppError, Result},
+    example,
     openrouter::{Delta, KeyInfo, Model, TextRequest, TextResult, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL},
     library::*,
     notes,
@@ -174,6 +175,11 @@ pub fn project_update(app: S, id: String, patch: ProjectPatch) -> Result<()> {
 #[tauri::command]
 pub fn project_delete(app: S, id: String) -> Result<()> {
     app.db.delete_project(&id)
+}
+/// Returns the id of the example project, adding it first if needed.
+#[tauri::command]
+pub fn example_add(app: S) -> Result<&'static str> {
+    example::add(&app.db)
 }
 #[tauri::command]
 pub fn messages_list(app: S, project_id: String) -> Result<Vec<Message>> {
