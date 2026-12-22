@@ -332,3 +332,12 @@ test('local data that cannot be opened is explained', async ({ page, launch }) =
   await launch({ fail: { settings_get: { code: 'database', message: 'Local database error: disk full' } } });
   await expect(page.getByRole('alert').filter({ hasText: 'disk full' })).toBeVisible();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the logo is drawn for the ${theme} theme`, async ({ page, launch }) => {
+    await launch({ settings: { theme } });
+    const logo = page.getByRole('navigation').locator('img:visible');
+    await expect(logo).toHaveCount(1);
+    await expect(logo).toHaveAttribute('src', theme === 'dark' ? '/logo-dark.svg' : '/logo.svg');
+  });
+}

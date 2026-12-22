@@ -8,7 +8,7 @@ import { useApp } from '@/lib/app';
 import { usd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Setup } from './Setup';
-import { Notice } from './ui/misc';
+import { Logo, Notice } from './ui/misc';
 
 const NAV: [string, string, LucideIcon][] = [
   ['/', 'Home', Home],
@@ -50,7 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="flex h-full print:block">
       <nav aria-label="Main" className="no-print flex w-52 shrink-0 flex-col border-r bg-surface p-3">
         <Link href="/" className="mb-5 flex items-center gap-2.5 rounded-md px-2 py-1.5">
-          <img src="/logo.svg" alt="" className="size-9" />
+          <Logo className="size-9" />
           <span className="text-[0.95rem] leading-tight font-semibold tracking-tight">YouTube<br />Deep Search</span>
         </Link>
         <ul className="space-y-0.5">

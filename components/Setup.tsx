@@ -5,13 +5,14 @@ import { useApp } from '@/lib/app';
 import { KeyForm } from './KeyForm';
 import { ModelPicker } from './ModelPicker';
 import { Button } from './ui/button';
+import { Logo } from './ui/misc';
 
 export function Setup() {
   const { key, save } = useApp();
   return (
     <main className="flex h-full overflow-y-auto">
       <div className="m-auto w-full max-w-lg px-6 py-10">
-        <img src="/logo.svg" alt="" className="-ml-2 size-28" />
+        <Logo className="-ml-2 size-28" />
         <h1 className="mt-2 text-3xl">Learn from YouTube, in depth</h1>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
           Search a topic, let AI pick the best videos, then question them and write from what they say. Your projects stay on this computer. There is no account.

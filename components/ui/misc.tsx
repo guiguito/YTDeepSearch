@@ -15,6 +15,14 @@ export function External({ href, onClick, ...props }: ComponentProps<'a'> & { hr
   return <a href={href} onClick={open} {...props} />;
 }
 
+/** The dark drawing has dark facets and lighter lines: the white ones glare on a dark window. */
+export const Logo = ({ className }: { className: string }) => (
+  <>
+    <img src="/logo.svg" alt="" className={cn(className, 'dark:hidden')} />
+    <img src="/logo-dark.svg" alt="" className={cn(className, 'hidden dark:block')} />
+  </>
+);
+
 export function Page({ title, description, actions, children }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-8 py-8">
