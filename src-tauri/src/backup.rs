@@ -28,7 +28,7 @@ pub fn create(db: &Db, images: &Path, dest: &Path) -> Result<()> {
 
 /// Replaces all local data. Everything is validated before anything is touched.
 pub fn restore(db: &Db, images: &Path, src: &Path) -> Result<()> {
-    let bad = |_| AppError::new("backup", "This file is not a YouTube Deep Search backup.");
+    let bad = |_| AppError::new("backup", "This file is not a YT DeepSearch backup.");
     let mut zip = ZipArchive::new(fs::File::open(src)?).map_err(bad)?;
     let tmp = tempfile::tempdir()?;
     let snapshot = tmp.path().join("data.db");

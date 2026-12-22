@@ -124,7 +124,7 @@ impl OpenRouter {
     }
 
     fn post(&self, path: &str, key: &str, body: &Value) -> reqwest::RequestBuilder {
-        self.http.post(format!("{}{path}", self.base)).bearer_auth(key).header("X-Title", "YouTube Deep Search").json(body)
+        self.http.post(format!("{}{path}", self.base)).bearer_auth(key).header("X-Title", "YT DeepSearch").json(body)
     }
 
     async fn get(&self, path: &str, key: Option<&str>) -> Result<Value> {

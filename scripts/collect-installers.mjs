@@ -16,7 +16,7 @@ if (!found.length) throw new Error(`No installer for ${version} in ${bundles}`);
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
 for (const f of found) {
-  const to = `dist/YouTube-Deep-Search-${version}-${name}${extname(f)}`;
+  const to = `dist/YT-DeepSearch-${version}-${name}${extname(f)}`;
   copyFileSync(f, to);
   console.log(to);
 }

@@ -117,7 +117,7 @@ export default function Settings() {
 
       <Section title="Your data" description="Projects, documents, images and costs live only on this computer.">
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void run(async () => (await backend.createBackup(`deep-search-backup-${new Date().toLocaleDateString('sv')}.zip`)) && 'Backup saved', 'The backup was not saved')}>Save a backup</Button>
+          <Button variant="outline" onClick={() => void run(async () => (await backend.createBackup(`yt-deepsearch-backup-${new Date().toLocaleDateString('sv')}.zip`)) && 'Backup saved', 'The backup was not saved')}>Save a backup</Button>
           <Button variant="outline" onClick={() => setConfirm('restore')}>Restore a backup</Button>
         </div>
         <p className="text-xs text-muted-foreground">A backup is one file with everything except your OpenRouter key.</p>
@@ -131,7 +131,7 @@ export default function Settings() {
         </dl>
       </Section>
 
-      <Section title="About" description="YouTube Deep Search is not affiliated with YouTube or Google.">
+      <Section title="About" description="YT DeepSearch is not affiliated with YouTube or Google.">
         <div className="flex items-center gap-3">
           <p className="flex-1">{app.data ? `Version ${app.data}` : ''}</p>
           <Button variant="outline" size="sm" onClick={() => void run(async () => { await backend.openLicenses(); return false; }, 'The licences could not be opened')}>Open source licences</Button>

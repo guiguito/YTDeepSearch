@@ -57,7 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav aria-label="Main" className="no-print flex w-52 shrink-0 flex-col border-r bg-surface p-3">
         <Link href="/" className="mb-5 flex items-center gap-2.5 rounded-md px-2 py-1.5">
           <Logo className="size-9" />
-          <span className="text-[0.95rem] leading-tight font-semibold tracking-tight">YouTube<br />Deep Search</span>
+          <span className="text-[0.95rem] leading-tight font-semibold tracking-tight">YT DeepSearch</span>
         </Link>
         <ul className="space-y-0.5">
           {NAV.map(([href, label, Icon]) => (

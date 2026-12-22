@@ -1,6 +1,7 @@
 use crate::error::{AppError, Result};
 use std::sync::Mutex;
 
+// The app's first name. Changing it would lose the keys people have saved.
 const SERVICE: &str = "YouTube Deep Search";
 const ACCOUNT: &str = "openrouter-api-key";
 

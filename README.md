@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="public/logo-dark.svg"><img src="public/logo.svg" alt="" width="140"></picture>
 
-# YouTube Deep Search
+# YT DeepSearch
 
 **The answer is somewhere in 30 videos. Get it in minutes, with the exact second it was said.**
 

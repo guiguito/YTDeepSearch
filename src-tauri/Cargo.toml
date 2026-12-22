@@ -1,5 +1,5 @@
 [package]
-name = "youtube-deep-search"
+name = "yt-deepsearch"
 version = "0.0.0" # The app version is in package.json.
 description = "Learn from YouTube, locally."
 edition = "2021"

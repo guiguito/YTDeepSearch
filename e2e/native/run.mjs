@@ -10,7 +10,7 @@ import { mockOpenRouter } from './openrouter.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const windows = process.platform === 'win32';
-const binary = join(here, '../../src-tauri/target/debug', windows ? 'youtube-deep-search.exe' : 'youtube-deep-search');
+const binary = join(here, '../../src-tauri/target/debug', windows ? 'yt-deepsearch.exe' : 'yt-deepsearch');
 assert(existsSync(binary), 'Build the app first: npm run app:debug');
 
 const dir = mkdtempSync(join(tmpdir(), 'yds-e2e-'));

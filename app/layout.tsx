@@ -6,7 +6,7 @@ import { JobsProvider } from '@/lib/jobs';
 import { WorkspaceProvider } from '@/lib/workspace';
 import './globals.css';
 
-export const metadata: Metadata = { title: 'YouTube Deep Search' };
+export const metadata: Metadata = { title: 'YT DeepSearch' };
 
 // Runs before first paint so a dark theme never flashes white. Mirrors applyTheme in lib/app.tsx.
 const THEME = `(function(){var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme: dark)').matches))})()`;
