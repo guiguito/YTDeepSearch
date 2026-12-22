@@ -1,0 +1,3 @@
+# Speech recognition must run on every computer, not only on ones like the build machine.
+[env]
+GGML_NATIVE = "OFF"

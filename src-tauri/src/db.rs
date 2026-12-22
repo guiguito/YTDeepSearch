@@ -46,6 +46,21 @@ CREATE TABLE usage (
   cost REAL NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL, error TEXT);
 CREATE INDEX usage_created ON usage(created_at);
+", "
+ALTER TABLE transcripts ADD COLUMN local INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE transcripts ADD COLUMN indexed INTEGER NOT NULL DEFAULT 0;
+CREATE VIRTUAL TABLE passages USING fts5(text, video_id UNINDEXED, start UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
+CREATE TABLE highlights (
+  id TEXT PRIMARY KEY, video_id TEXT NOT NULL, start REAL NOT NULL, text TEXT NOT NULL,
+  note TEXT NOT NULL, video TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (video_id, start));
+CREATE TABLE follows (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, source TEXT NOT NULL,
+  created_at INTEGER NOT NULL, checked_at INTEGER, error TEXT, UNIQUE (kind, source));
+CREATE TABLE follow_videos (
+  follow_id TEXT NOT NULL REFERENCES follows(id) ON DELETE CASCADE, video_id TEXT NOT NULL,
+  video TEXT NOT NULL, found_at INTEGER NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY (follow_id, video_id));
+CREATE INDEX follow_videos_video ON follow_videos(video_id);
+CREATE TABLE kept (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at INTEGER NOT NULL);
 "];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -216,7 +231,7 @@ pub struct UsagePage {
     pub total: i64,
 }
 
-fn json(row: &Row, i: usize) -> rusqlite::Result<Value> {
+pub fn json(row: &Row, i: usize) -> rusqlite::Result<Value> {
     Ok(serde_json::from_str(&row.get::<_, String>(i)?).unwrap_or(Value::Null))
 }
 
@@ -283,7 +298,7 @@ fn migrate(c: &mut Connection) -> Result<()> {
         tx.pragma_update(None, "user_version", i as i64 + 1)?;
         tx.commit()?;
     }
-    Ok(())
+    crate::library::index_missing(c)
 }
 
 impl Db {
@@ -502,23 +517,28 @@ impl Db {
     pub fn transcript(&self, id: &str) -> Result<Option<crate::ytdlp::Transcript>> {
         Ok(self
             .lock()
-            .query_row("SELECT video_id, language, auto, segments, video FROM transcripts WHERE video_id = ?1", [id], |r| {
+            .query_row("SELECT video_id, language, auto, segments, video, local FROM transcripts WHERE video_id = ?1", [id], |r| {
                 Ok(crate::ytdlp::Transcript {
                     video_id: r.get(0)?,
                     language: r.get(1)?,
                     auto: r.get(2)?,
                     segments: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_default(),
                     video: json(r, 4)?,
+                    local: r.get(5)?,
                 })
             })
             .optional()?
             .filter(|t| !t.segments.is_empty()))
     }
     pub fn save_transcript(&self, t: &crate::ytdlp::Transcript) -> Result<()> {
-        self.lock().execute(
-            "INSERT OR REPLACE INTO transcripts (video_id, language, auto, segments, video, fetched_at) VALUES (?1,?2,?3,?4,?5,?6)",
-            params![t.video_id, t.language, t.auto, serde_json::to_string(&t.segments)?, t.video.to_string(), now()],
+        let mut c = self.lock();
+        let tx = c.transaction()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO transcripts (video_id, language, auto, segments, video, fetched_at, local) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![t.video_id, t.language, t.auto, serde_json::to_string(&t.segments)?, t.video.to_string(), now(), t.local],
         )?;
+        crate::library::index(&tx, &t.video_id, &t.segments)?;
+        tx.commit()?;
         Ok(())
     }
 

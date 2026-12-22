@@ -5,7 +5,9 @@ use crate::{
     debug_env,
     error::{AppError, Result},
     openrouter::{Delta, KeyInfo, Model, TextRequest, TextResult, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL},
-    ytdlp::{parse_video_id, valid_id, Transcript},
+    library::*,
+    speech::Progress,
+    ytdlp::{parse_list, parse_video_id, valid_id, ListLink, Transcript, VideoList},
     App,
 };
 use base64::Engine;
@@ -99,18 +101,30 @@ pub async fn image_price(app: S<'_>, model: String) -> Result<Option<f64>> {
 #[tauri::command]
 pub async fn text_generate(app: S<'_>, request: TextRequest, on_delta: Channel<Delta>) -> Result<TextResult> {
     let model = model(&app, "textModel", DEFAULT_TEXT_MODEL)?;
-    let token = CancellationToken::new();
-    let id = request.request_id.clone();
-    let running = || app.running.lock().unwrap_or_else(|e| e.into_inner());
-    running().insert(id.clone(), token.clone());
-    let out = app
-        .router
-        .text(&app.db, &app.keys, &model, &request, token, move |d| {
+    let running = Running::start(&app, &request.request_id);
+    app.router
+        .text(&app.db, &app.keys, &model, &request, running.token.clone(), move |d| {
             let _ = on_delta.send(d);
         })
-        .await;
-    running().remove(&id);
-    out
+        .await
+}
+/// Work the user can stop, listed under an id for as long as it runs.
+struct Running<'a> {
+    app: &'a App,
+    id: String,
+    token: CancellationToken,
+}
+impl<'a> Running<'a> {
+    fn start(app: &'a App, id: &str) -> Self {
+        let token = CancellationToken::new();
+        app.running.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), token.clone());
+        Self { app, id: id.into(), token }
+    }
+}
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.app.running.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.id);
+    }
 }
 #[tauri::command]
 pub fn text_stop(app: S, request_id: String) {
@@ -261,11 +275,11 @@ pub async fn youtube_transcript(app: S<'_>, video_id: String) -> Result<Transcri
     app.db.save_transcript(&t)?;
     Ok(t)
 }
-/// Suggestions are a nicety: any failure is an empty list.
 #[tauri::command]
 pub fn player_url(app: S) -> Option<String> {
     app.player.clone()
 }
+/// Suggestions are a nicety: any failure is an empty list.
 #[tauri::command]
 pub async fn youtube_suggest(app: S<'_>, query: String) -> Result<Vec<String>> {
     if debug_env("YDS_DATA_DIR").is_some() {
@@ -284,6 +298,140 @@ pub async fn ytdlp_version(app: S<'_>) -> Result<String> {
 #[tauri::command]
 pub async fn ytdlp_update(app: S<'_>) -> Result<String> {
     app.ytdlp.update(&app.router.http).await
+}
+
+#[tauri::command]
+pub async fn youtube_list(app: S<'_>, input: String) -> Result<VideoList> {
+    app.ytdlp.list(&list_link(&input)?, 100).await
+}
+fn list_link(input: &str) -> Result<ListLink> {
+    parse_list(input).ok_or_else(|| AppError::new("bad_link", "That is not a YouTube channel or playlist link."))
+}
+
+// --- speech ---
+
+#[tauri::command]
+pub fn speech_ready(app: S) -> bool {
+    app.speech.ready()
+}
+/// Stopped with `text_stop`, like any other running request.
+#[tauri::command]
+pub async fn speech_transcribe(app: S<'_>, video_id: String, request_id: String, on_progress: Channel<Progress>) -> Result<Transcript> {
+    if !valid_id(&video_id) {
+        return Err(AppError::new("bad_link", "That is not a YouTube video id."));
+    }
+    let running = Running::start(&app, &request_id);
+    let details = std::sync::Mutex::new(Value::Null);
+    let audio = |dir: PathBuf| {
+        let (app, details, id) = (&app, &details, &video_id);
+        async move {
+            let (file, video) = app.ytdlp.audio(id, &dir).await?;
+            *details.lock().unwrap_or_else(|e| e.into_inner()) = video;
+            Ok(file)
+        }
+    };
+    let progress = move |p| {
+        let _ = on_progress.send(p);
+    };
+    let (language, segments) = app.speech.transcribe(&app.router.http, audio, progress, running.token.clone()).await?;
+    let video = details.into_inner().unwrap_or_else(|e| e.into_inner());
+    let t = Transcript { video_id, language, auto: true, local: true, segments, video };
+    app.db.save_transcript(&t)?;
+    Ok(t)
+}
+
+// --- everything gathered so far ---
+
+#[tauri::command]
+pub fn library_search(app: S, query: String, any: bool, videos: Option<Vec<String>>, limit: i64) -> Result<Vec<Hit>> {
+    app.db.search_library(&query, any, videos.as_deref(), limit)
+}
+#[tauri::command]
+pub fn library_size(app: S) -> Result<i64> {
+    app.db.library_size()
+}
+#[tauri::command]
+pub fn highlights_list(app: S, video_id: Option<String>) -> Result<Vec<Highlight>> {
+    app.db.highlights(video_id.as_deref())
+}
+#[tauri::command]
+pub fn highlight_add(app: S, video_id: String, start: f64, text: String) -> Result<Highlight> {
+    app.db.add_highlight(&video_id, start, &text)
+}
+#[tauri::command]
+pub fn highlight_note(app: S, id: String, note: String) -> Result<()> {
+    app.db.note_highlight(&id, &note)
+}
+#[tauri::command]
+pub fn highlight_delete(app: S, id: String) -> Result<()> {
+    app.db.delete_highlight(&id)
+}
+#[tauri::command]
+pub fn kept_get(app: S, keys: Vec<String>) -> Result<serde_json::Map<String, Value>> {
+    app.db.kept(&keys)
+}
+#[tauri::command]
+pub fn kept_set(app: S, entries: serde_json::Map<String, Value>) -> Result<()> {
+    app.db.keep(&entries)
+}
+
+// --- following ---
+
+#[tauri::command]
+pub fn follows_list(app: S) -> Result<Vec<Follow>> {
+    app.db.follows()
+}
+/// A channel link or @handle follows the channel, anything else is a topic.
+#[tauri::command]
+pub async fn follow_add(app: S<'_>, input: String) -> Result<()> {
+    let input = input.trim();
+    if input.is_empty() || input.len() > 200 {
+        return Err(AppError::new("bad_query", "Type a topic, or paste a channel link."));
+    }
+    let (id, found) = match parse_list(input) {
+        Some(link) if link.channel => {
+            let list = app.ytdlp.list(&link, 15).await?;
+            // Handles change, ids do not. This also recognises a channel followed through another link.
+            let source = match list.videos.first().and_then(|v| v["channelId"].as_str()).filter(|c| !c.is_empty()) {
+                Some(c) => format!("https://www.youtube.com/channel/{c}/videos"),
+                None => link.url,
+            };
+            (app.db.add_follow("channel", &list.title, &source)?, list.videos)
+        }
+        Some(_) => return Err(AppError::new("bad_link", "Playlists can't be followed. Paste a channel link, or type a topic.")),
+        None if input.contains("://") => return Err(AppError::new("bad_link", "That is not a YouTube channel link.")),
+        None => {
+            let found = app.ytdlp.this_week(input, 12).await?;
+            (app.db.add_follow("topic", input, input)?, found)
+        }
+    };
+    app.db.record_check(&id, &found)?;
+    Ok(())
+}
+/// Returns how many videos are new.
+#[tauri::command]
+pub async fn follow_check(app: S<'_>, id: String) -> Result<usize> {
+    let (kind, source) = app.db.follow(&id)?;
+    let found = if kind == "channel" {
+        app.ytdlp.list(&ListLink { url: source, channel: true }, 15).await.map(|l| l.videos)
+    } else {
+        app.ytdlp.this_week(&source, 12).await
+    };
+    match found {
+        Ok(found) => app.db.record_check(&id, &found),
+        Err(e) => {
+            app.db.fail_check(&id, &e.message)?;
+            Err(e)
+        }
+    }
+}
+#[tauri::command]
+pub fn follow_seen(app: S, video_ids: Vec<String>) -> Result<()> {
+    app.db.mark_seen(&video_ids)
+}
+#[tauri::command]
+pub fn follow_remove(app: S, id: String) -> Result<()> {
+    app.db.delete_follow(&id)
 }
 
 // --- files: the user always picks the place, except in test runs ---

@@ -2,9 +2,11 @@ mod backup;
 mod commands;
 mod db;
 mod error;
+mod library;
 mod openrouter;
 mod player;
 mod secrets;
+mod speech;
 mod ytdlp;
 
 use std::{collections::HashMap, env, fs, path::PathBuf, sync::Mutex};
@@ -16,6 +18,7 @@ pub struct App {
     pub keys: secrets::KeyStore,
     pub router: openrouter::OpenRouter,
     pub ytdlp: ytdlp::YtDlp,
+    pub speech: speech::Speech,
     pub images: PathBuf,
     /// Address of the page that plays videos. None if it could not start; videos then open in the browser.
     pub player: Option<String>,
@@ -47,6 +50,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         keys,
         router: openrouter::OpenRouter::new(&debug_env("YDS_OPENROUTER_URL").unwrap_or("https://openrouter.ai/api/v1".into()))?,
         ytdlp,
+        speech: speech::Speech::new(data.join("speech")),
         images,
         player: player::serve().ok(),
         running: Mutex::default(),
@@ -112,6 +116,22 @@ pub fn run() {
             commands::youtube_transcript,
             commands::youtube_suggest,
             commands::player_url,
+            commands::youtube_list,
+            commands::speech_ready,
+            commands::speech_transcribe,
+            commands::library_search,
+            commands::library_size,
+            commands::highlights_list,
+            commands::highlight_add,
+            commands::highlight_note,
+            commands::highlight_delete,
+            commands::kept_get,
+            commands::kept_set,
+            commands::follows_list,
+            commands::follow_add,
+            commands::follow_check,
+            commands::follow_seen,
+            commands::follow_remove,
             commands::ytdlp_version,
             commands::ytdlp_update,
             commands::save_file,

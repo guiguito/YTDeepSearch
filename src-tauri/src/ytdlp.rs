@@ -39,6 +39,9 @@ pub struct Transcript {
     pub language: String,
     /// Machine-made captions, as opposed to captions the creator uploaded.
     pub auto: bool,
+    /// Made by this app from the sound.
+    #[serde(default)]
+    pub local: bool,
     pub segments: Vec<Segment>,
     /// Full metadata, which search results lack (likes, exact date, description).
     pub video: Value,
@@ -80,6 +83,69 @@ pub fn parse_video_id(input: &str) -> Option<String> {
         _ => return None,
     };
     valid_id(&id).then_some(id)
+}
+
+/// A link to many videos.
+#[derive(Debug, PartialEq)]
+pub struct ListLink {
+    pub url: String,
+    pub channel: bool,
+}
+
+/// Accepts playlist links, channel links and bare @handles. The address is rebuilt from its parts,
+/// so nothing else in the text reaches yt-dlp.
+pub fn parse_list(input: &str) -> Option<ListLink> {
+    let s = input.trim();
+    let word = |s: &str| !s.is_empty() && s.len() <= 200 && s.chars().all(|c| c.is_alphanumeric() || "-_.%".contains(c));
+    let channel = |path: String| Some(ListLink { url: format!("https://www.youtube.com/{path}/videos"), channel: true });
+    if let Some(h) = s.strip_prefix('@') {
+        return word(h).then(|| channel(format!("@{h}")))?;
+    }
+    let rest = s.strip_prefix("https://").or_else(|| s.strip_prefix("http://")).unwrap_or(s);
+    let (host, path) = rest.split_once('/')?;
+    if !matches!(host.strip_prefix("www.").or_else(|| host.strip_prefix("m.")).unwrap_or(host), "youtube.com") {
+        return None;
+    }
+    if let Some(q) = path.strip_prefix("playlist?") {
+        let id = q.split('&').find_map(|kv| kv.strip_prefix("list="))?;
+        return word(id).then(|| ListLink { url: format!("https://www.youtube.com/playlist?list={id}"), channel: false });
+    }
+    let mut parts = path.split(['/', '?', '#']);
+    let first = parts.next()?;
+    if let Some(h) = first.strip_prefix('@') {
+        return word(h).then(|| channel(format!("@{h}")))?;
+    }
+    let name = parts.next()?;
+    (["channel", "c", "user"].contains(&first) && word(name)).then(|| channel(format!("{first}/{name}")))?
+}
+
+#[derive(Serialize, Debug)]
+pub struct VideoList {
+    pub title: String,
+    pub videos: Vec<Value>,
+    /// How many the list holds, when YouTube says so. Only the first 100 are read.
+    pub total: Option<i64>,
+}
+
+/// Entries of a channel or playlist leave out the channel: it is only named once, at the top.
+fn to_list(v: &Value, channel: bool) -> VideoList {
+    let videos = v["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["live_status"] != "is_upcoming" && e["live_status"] != "is_live")
+        .filter_map(|e| {
+            let mut e = e.clone();
+            for k in ["channel", "channel_id"] {
+                if e[k].is_null() {
+                    e[k] = v[k].clone();
+                }
+            }
+            to_video(&e)
+        })
+        .collect();
+    let title = if channel { &v["channel"] } else { &v["title"] };
+    VideoList { title: title.as_str().or(v["title"].as_str()).unwrap_or("Untitled list").into(), videos, total: v["playlist_count"].as_i64() }
 }
 
 fn clock(seconds: i64) -> String {
@@ -229,8 +295,11 @@ impl YtDlp {
     }
 
     async fn run(&self, args: &[&str]) -> Result<Vec<u8>> {
+        self.run_for(args, TIMEOUT).await
+    }
+    async fn run_for(&self, args: &[&str], limit: Duration) -> Result<Vec<u8>> {
         let _slot = self.slots.acquire().await.map_err(|_| AppError::new("ytdlp", "The app is closing."))?;
-        run_exe(&self.exe(), args).await
+        run_exe(&self.exe(), args, limit).await
     }
 
     pub async fn version(&self) -> Result<String> {
@@ -239,20 +308,38 @@ impl YtDlp {
 
     pub async fn search(&self, query: &str, offset: usize, limit: usize) -> Result<Vec<Value>> {
         let (from, to) = (offset + 1, offset + limit);
-        let out = self
-            .run(&[
-                "--flat-playlist",
-                "-J",
-                "--extractor-args",
-                "youtubetab:approximate_date",
-                "--playlist-items",
-                &format!("{from}-{to}"),
-                "--",
-                &format!("ytsearch{to}:{query}"),
-            ])
-            .await?;
-        let v: Value = serde_json::from_slice(&out)?;
+        let v = self.flat(&format!("ytsearch{to}:{query}"), &format!("{from}-{to}")).await?;
         Ok(v["entries"].as_array().into_iter().flatten().filter_map(to_video).collect())
+    }
+    async fn flat(&self, source: &str, items: &str) -> Result<Value> {
+        let args = ["--flat-playlist", "-J", "--extractor-args", "youtubetab:approximate_date", "--playlist-items", items, "--", source];
+        Ok(serde_json::from_slice(&self.run(&args).await?)?)
+    }
+
+    pub async fn list(&self, link: &ListLink, limit: usize) -> Result<VideoList> {
+        Ok(to_list(&self.flat(&link.url, &format!("1-{limit}")).await?, link.channel))
+    }
+    /// Videos published this week.
+    pub async fn this_week(&self, query: &str, limit: usize) -> Result<Vec<Value>> {
+        // sp is YouTube's own "This week" filter.
+        let url = reqwest::Url::parse_with_params("https://www.youtube.com/results", [("search_query", query), ("sp", "EgIIAw==")])
+            .map_err(|e| AppError::new("bad_query", e.to_string()))?;
+        Ok(to_list(&self.flat(url.as_str(), &format!("1-{limit}")).await?, false).videos)
+    }
+
+    /// The sound alone, for transcribing. Returns the file and the video's details.
+    pub async fn audio(&self, id: &str, dir: &Path) -> Result<(PathBuf, Value)> {
+        let info = self.info(id).await?;
+        let output = dir.join("audio.%(ext)s");
+        let url = format!("https://www.youtube.com/watch?v={id}");
+        self.run_for(
+            &["-f", "ba[ext=m4a]/ba[acodec^=mp4a]", "--fixup", "never", "--no-playlist", "-o", &output.to_string_lossy(), "--", &url],
+            Duration::from_secs(900),
+        )
+        .await?;
+        let file = fs::read_dir(dir)?.flatten().map(|e| e.path()).find(|p| p.file_stem().is_some_and(|n| n == "audio"));
+        let file = file.ok_or_else(|| AppError::new("speech", "The sound of this video could not be downloaded."))?;
+        Ok((file, to_video(&info).unwrap_or(Value::Null)))
     }
 
     async fn info(&self, id: &str) -> Result<Value> {
@@ -299,6 +386,7 @@ impl YtDlp {
             video_id: id.into(),
             language: track.key.trim_end_matches("-orig").into(),
             auto: track.auto,
+            local: false,
             segments,
             video: to_video(&info).unwrap_or(Value::Null),
         })
@@ -334,7 +422,7 @@ impl YtDlp {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&exe, fs::Permissions::from_mode(0o755))?;
         }
-        run_exe(&exe, &["--version"]).await?;
+        run_exe(&exe, &["--version"], TIMEOUT).await?;
         fs::write(staging.path().join("VERSION"), &tag)?;
         let dest = self.updates.join(&tag);
         if dest.exists() {
@@ -364,7 +452,7 @@ fn verify(bytes: &[u8], sums: &str, name: &str) -> Result<()> {
     Ok(())
 }
 
-async fn run_exe(exe: &Path, args: &[&str]) -> Result<Vec<u8>> {
+async fn run_exe(exe: &Path, args: &[&str], limit: Duration) -> Result<Vec<u8>> {
     let mut cmd = Command::new(exe);
     cmd.args(["--ignore-config", "--no-update", "--no-warnings", "--socket-timeout", "20", "--retries", "2"])
         .args(args)
@@ -375,7 +463,7 @@ async fn run_exe(exe: &Path, args: &[&str]) -> Result<Vec<u8>> {
         .kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // no console window
-    let out = tokio::time::timeout(TIMEOUT, cmd.output())
+    let out = tokio::time::timeout(limit, cmd.output())
         .await
         .map_err(|_| AppError::new("network", "YouTube took too long to answer. Try again."))?
         .map_err(|e| AppError::new("ytdlp", format!("The YouTube reader could not start: {e}")))?;
@@ -404,6 +492,32 @@ mod tests {
         for s in ["", "hello", "https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=../../etc", "--exec=rm"] {
             assert_eq!(parse_video_id(s), None, "{s}");
         }
+    }
+
+    #[test]
+    fn reads_channel_and_playlist_links_and_nothing_else() {
+        let url = |s: &str| parse_list(s).map(|l| (l.url, l.channel));
+        for (s, path, channel) in [
+            ("@3blue1brown", "@3blue1brown/videos", true),
+            ("https://www.youtube.com/@3blue1brown/featured?x=1", "@3blue1brown/videos", true),
+            ("youtube.com/channel/UCYO_jab_esuFRV4b17AJtAw", "channel/UCYO_jab_esuFRV4b17AJtAw/videos", true),
+            ("https://m.youtube.com/playlist?si=q&list=PLZHQ-3pi", "playlist?list=PLZHQ-3pi", false),
+        ] {
+            assert_eq!(url(s), Some((format!("https://www.youtube.com/{path}"), channel)), "{s}");
+        }
+        for s in ["", "@", "@a b", "hello", "https://evil.com/@x", "https://youtube.com/watch?v=dQw4w9WgXcQ&list=PL1", "https://youtube.com/@x\"--exec", "youtube.com/feed/you"] {
+            assert_eq!(url(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn list_entries_take_the_channel_from_the_list() {
+        let e = |id: &str, live: Option<&str>| json!({"id": id, "title": "t", "duration": 60, "channel": null, "live_status": live});
+        let v = json!({"title": "C - Videos", "channel": "C", "channel_id": "UC1", "playlist_count": 9, "entries": [e("aaaaaaaaaaa", None), e("bbbbbbbbbbb", Some("is_upcoming"))]});
+        let l = to_list(&v, true);
+        assert_eq!((l.title.as_str(), l.videos.len(), l.total), ("C", 1, Some(9)));
+        assert_eq!((l.videos[0]["channelName"].as_str(), l.videos[0]["channelId"].as_str()), (Some("C"), Some("UC1")));
+        assert_eq!(to_list(&v, false).title, "C - Videos");
     }
 
     fn info(lang: Option<&str>, subs: &[&str], auto: &[&str]) -> Value {
