@@ -8,6 +8,7 @@ import { Ranked, SpendColumns } from '@/components/Charts';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, Notice, Page, Select } from '@/components/ui/misc';
+import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { toCsv } from '@/lib/export';
 import { compact, count, dateTime, usd } from '@/lib/format';
@@ -20,6 +21,8 @@ const STATUS = { ok: 'Done', error: 'Failed', stopped: 'Stopped' } as const;
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Usage() {
+  // Changes whenever a call finishes, so the page stays current while work runs elsewhere.
+  const { monthCost } = useApp();
   const [period, setPeriod] = useState<Period>('30');
   const [pick, setPick] = useState<Pick<UsageFilter, 'model' | 'feature' | 'projectId' | 'status'>>({});
   const [page, setPage] = useState(0);
@@ -28,9 +31,9 @@ export default function Usage() {
   const filter = useMemo(() => ({ ...pick, from }), [pick, from]);
 
   // What the menus offer: everything used in the period, whatever else is filtered.
-  const all = useLoad(() => backend.usageSummary({ from }), [from]);
-  const summary = useLoad(() => backend.usageSummary(filter), [filter]);
-  const log = useLoad(() => backend.usageLog({ ...filter, limit: PAGE, offset: page * PAGE }), [filter, page]);
+  const all = useLoad(() => backend.usageSummary({ from }), [from, monthCost]);
+  const summary = useLoad(() => backend.usageSummary(filter), [filter, monthCost]);
+  const log = useLoad(() => backend.usageLog({ ...filter, limit: PAGE, offset: page * PAGE }), [filter, page, monthCost]);
   const choose = (change: typeof pick) => { setPick((p) => ({ ...p, ...change })); setPage(0); };
 
   const exportCsv = async () => {

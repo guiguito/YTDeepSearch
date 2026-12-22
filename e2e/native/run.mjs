@@ -1,0 +1,136 @@
+// End to end on the real app: real window, Rust core, SQLite and files. Only OpenRouter
+// and yt-dlp are replaced. Build first with `npm run app:debug`, then `npm run test:native`.
+import assert from 'node:assert/strict';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch } from './app.mjs';
+import { mockOpenRouter } from './openrouter.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const windows = process.platform === 'win32';
+const binary = join(here, '../../src-tauri/target/debug', windows ? 'youtube-deep-search.exe' : 'youtube-deep-search');
+assert(existsSync(binary), 'Build the app first: npm run app:debug');
+
+const dir = mkdtempSync(join(tmpdir(), 'yds-e2e-'));
+const saves = join(dir, 'saves');
+mkdirSync(saves);
+const ytdlp = join(dir, windows ? 'yt-dlp.cmd' : 'yt-dlp');
+const script = join(here, 'ytdlp.mjs');
+writeFileSync(ytdlp, windows ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+chmodSync(ytdlp, 0o755);
+
+const router = await mockOpenRouter();
+const env = { YDS_DATA_DIR: join(dir, 'data'), YDS_SAVE_DIR: saves, YDS_YTDLP: ytdlp, YDS_OPENROUTER_URL: router.url, YDS_OPENROUTER_KEY: '' };
+let app;
+const step = async (name, fn) => {
+  const t = Date.now();
+  await fn();
+  console.log(`ok  ${name} (${Date.now() - t} ms)`);
+};
+const watch = () => app.run(() => {
+  window.problems = [];
+  addEventListener('error', (e) => window.problems.push(e.message));
+  addEventListener('unhandledrejection', (e) => window.problems.push(String(e.reason?.message ?? e.reason)));
+  // Thumbnails of made-up videos do not exist, and that is not a policy problem.
+  document.addEventListener('securitypolicyviolation', (e) => window.problems.push(`CSP ${e.violatedDirective} ${e.blockedURI}`));
+  return true;
+});
+const clean = async () => assert.deepEqual(await app.run(() => window.problems), []);
+const file = (end) => { const f = readdirSync(saves).find((n) => n.endsWith(end)); assert(f, `no ${end} in ${readdirSync(saves)}`); return readFileSync(join(saves, f)); };
+
+try {
+  app = await launch(binary, env);
+  await step('first run asks for a key and checks it', async () => {
+    await app.sees('Learn from YouTube, in depth');
+    await watch();
+    await app.fill('#api-key', 'sk-or-wrong');
+    await app.click('Save key');
+    await app.sees('rejected your API key');
+    await app.fill('#api-key', 'sk-or-test');
+    await app.click('Save key');
+    await app.sees('OpenRouter key saved');
+    await app.click('Start searching');
+    await app.sees('What do you want to learn?');
+  });
+  await step('search, AI selection, captions', async () => {
+    await app.fill('[role=combobox]', 'alpha');
+    await app.submit('[role=combobox]');
+    await app.sees('3 selected videos');
+    await app.until('three transcripts', () => [...document.querySelectorAll('button')].filter((b) => b.innerText === 'Read transcript').length === 3);
+  });
+  await step('chat streams, cites and opens the transcript', async () => {
+    await app.click('Chat');
+    await app.click('What is alpha?');
+    await app.sees('é ü 漢字');
+    await app.click('Source 1 at 1:30');
+    await app.sees('says line 18');
+    await app.click('Close');
+  });
+  await step('write, illustrate, export', async () => {
+    await app.click('Write', '[role=tablist]');
+    await app.click('Write report');
+    await app.sees('Findings');
+    await app.click('New illustration');
+    await app.click('Describe it for me');
+    await app.until('image prompt', () => document.querySelector('#image-prompt')?.value.includes('library'));
+    await app.click('Create illustration', '[role=dialog]');
+    await app.until('the image file is shown', () => [...document.images].some((i) => /asset/.test(i.src) && i.naturalWidth > 0));
+    for (const [item, end] of [['Markdown file', '.md'], ['Word document', '.docx']]) {
+      await app.click('Export');
+      await app.click(item);
+      for (let i = 0; i < 50 && !readdirSync(saves).some((n) => n.endsWith(end)); i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.match(file('.md').toString(), /## Sources/);
+    assert.equal(file('.docx').subarray(0, 2).toString(), 'PK');
+  });
+  await step('usage matches what was billed', async () => {
+    await app.click('Usage');
+    await app.sees('Every call');
+    await app.click('Export CSV');
+    await app.sees('exported');
+    const [head, ...rows] = file('.csv').toString().split('\r\n');
+    const at = head.split(',').indexOf('cost_usd');
+    assert.equal(rows.length, router.billed.calls);
+    assert.equal(rows.reduce((n, r) => n + Number(r.split(',')[at]), 0).toFixed(6), router.billed.total.toFixed(6));
+  });
+  await step('backup, delete, restore', async () => {
+    await app.click('Settings');
+    await app.click('Save a backup');
+    await app.sees('Backup saved');
+    env.YDS_RESTORE_FILE = join(saves, readdirSync(saves).find((n) => n.endsWith('.zip')));
+    assert(!file('.zip').includes('sk-or-test'), 'the key must not be in a backup');
+    await app.click('Projects', 'nav');
+    await app.click('Options for alpha');
+    await app.click('Delete');
+    await app.click('Delete', '[role=dialog]');
+    await app.sees('No projects yet');
+  });
+  await clean();
+  await app.close();
+
+  await step('data survives a restart, and the backup brings the project back', async () => {
+    env.YDS_OPENROUTER_KEY = 'sk-or-test';
+    app = await launch(binary, env);
+    await app.sees('What do you want to learn?');
+    await watch();
+    await app.click('Library', 'nav');
+    await app.sees('Report: alpha');
+    await app.click('Settings', 'nav');
+    await app.click('Restore a backup');
+    await app.click('Choose a backup');
+    await app.sees('Pick up where you left off');
+    await app.click('alpha');
+    await app.sees('3 selected videos');
+    await clean();
+  });
+  console.log('All native checks passed');
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  await app?.close();
+  router.close();
+  rmSync(dir, { recursive: true, force: true });
+}

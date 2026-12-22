@@ -1,0 +1,296 @@
+import { expect, searched, state, test } from './fake';
+
+test.describe('setup', () => {
+  test('refuses a bad key, accepts a good one, and is shown once', async ({ page, launch }) => {
+    await launch({ key: false, setupDone: false });
+    await expect(page.getByRole('heading', { name: 'Learn from YouTube, in depth' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start searching' })).toBeDisabled();
+    await page.getByLabel('OpenRouter API key').fill('nope');
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'did not accept' })).toBeVisible();
+    await page.getByLabel('OpenRouter API key').fill('sk-or-good');
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await page.getByRole('button', { name: 'Start searching' }).click();
+    await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+  });
+
+  test('recommended models come first and any other can be found', async ({ page, launch }) => {
+    await launch({ setupDone: false });
+    await page.getByRole('button', { name: /Mistral 5 Flash/ }).click();
+    const rows = page.getByRole('dialog').getByRole('listitem');
+    await expect(rows.nth(0)).toContainText('Mistral 5 Flash');
+    await expect(rows.nth(1)).toContainText('DeepSeek V4.1 Flash');
+    await page.getByRole('textbox', { name: 'Search models' }).fill('zeta');
+    await expect(rows).toHaveCount(1);
+    await rows.getByRole('button').click();
+    await expect(page.getByRole('button', { name: /Zeta Large/ })).toBeVisible();
+    expect((await state(page)).settings.textModel).toBe('acme/zeta-large');
+  });
+});
+
+test.describe('search', () => {
+  test('plans searches, picks videos, reads captions and saves a project', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await expect(page.getByRole('heading', { name: 'sourdough starter' })).toBeVisible();
+    await expect(page.getByText('Picked by AI.')).toHaveCount(3);
+    await expect(page).toHaveURL(/project=/);
+    const s = await state(page);
+    expect(s.projects).toHaveLength(1);
+    expect(s.projects[0].videos).toHaveLength(3);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
+  });
+
+  test('works without a key: plain search, videos chosen by hand', async ({ page, launch }) => {
+    await launch({ key: false });
+    await expect(page.getByText('Without an OpenRouter key')).toBeVisible();
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'knots', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Add knots/ }).first().click();
+    await expect(page.getByRole('heading', { name: '1 selected video' })).toBeVisible();
+    expect((await state(page)).requests).toHaveLength(0);
+  });
+
+  test('says so when AI fails, and still searches', async ({ page, launch }) => {
+    const down = { code: 'no_credit', message: 'Your OpenRouter account is out of credit.' };
+    await launch({ failFeature: { 'search planning': down, 'video selection': down, 'related searches': down } });
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/AI could not pick videos.*out of credit/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Add knots/ })).toHaveCount(12);
+  });
+
+  test('suggestions can be picked with the keyboard', async ({ page, launch }) => {
+    await launch({ key: false });
+    await page.getByRole('combobox').fill('knots');
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'knots tips', exact: true })).toBeVisible();
+  });
+
+  test('a pasted link opens that video, a bad one explains itself', async ({ page, launch }) => {
+    await launch();
+    await page.getByRole('combobox').fill('https://youtube.com/x');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'not a YouTube video link' })).toBeVisible();
+    await page.getByRole('combobox').fill('https://youtu.be/dQw4w9WgXcQ');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: '1 selected video' })).toBeVisible();
+  });
+
+  test('add, remove, show more', async ({ page, launch }) => {
+    await launch({ key: false });
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    const add = page.getByRole('button', { name: /^Add knots/ });
+    await expect(add).toHaveCount(12);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(add).toHaveCount(24);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+    await add.first().click();
+    await add.first().click();
+    await expect(page.getByRole('heading', { name: '2 selected videos' })).toBeVisible();
+    await page.getByRole('region', { name: 'Selected videos' }).getByRole('button', { name: /^Remove/ }).first().click();
+    await expect(page.getByRole('heading', { name: '1 selected video' })).toBeVisible();
+    await expect.poll(async () => (await state(page)).projects[0].videos.length).toBe(1);
+  });
+
+  test('a video without captions says what that means', async ({ page, launch }) => {
+    await launch({ key: false, fail: { youtube_transcript: { code: 'no_captions', message: 'This video has no captions.' } } });
+    await page.getByRole('combobox').fill('knots');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /^Add knots/ }).first().click();
+    await expect(page.getByText('AI will only see its title and description.')).toBeVisible();
+  });
+});
+
+test.describe('chat', () => {
+  test('answers with citations that open the transcript at that moment', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('button', { name: 'Ask about these videos' }).click();
+    await page.getByRole('button', { name: 'How do I keep a starter alive?' }).click();
+    await expect(page.getByText('mistral-5-flash, $0.0012')).toBeVisible();
+    // A source that does not exist stays plain text.
+    await expect(page.getByText('[9 @ 1:00]')).toBeVisible();
+    await page.getByRole('button', { name: /^Source 1 at 2:05/ }).click();
+    const line = page.getByRole('dialog').locator('[aria-current=true]');
+    await expect(line).toContainText('feed the starter every day');
+    await expect(line).toBeInViewport();
+    await line.click();
+    await expect.poll(async () => (await state(page)).opened[0]).toMatch(/watch\?v=.*&t=125s$/);
+    await page.keyboard.press('Escape');
+
+    const request = (await state(page)).requests.find((r: { feature: string }) => r.feature === 'chat');
+    expect(request.messages[0].content).toContain('(2:00)');
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^Source 1 at 2:05/ })).toBeVisible();
+  });
+
+  test('can be stopped, and keeps going while another page is open', async ({ page, launch }) => {
+    await launch({ pace: 60 });
+    await searched(page);
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await page.getByRole('textbox', { name: 'Your question' }).fill('Why?');
+    await page.keyboard.press('Enter');
+    await page.getByRole('link', { name: 'Library' }).click();
+    await expect.poll(async () => (await state(page)).messages.length).toBe(2);
+    await page.getByRole('link', { name: 'Projects' }).click();
+    await page.getByRole('link', { name: 'sourdough' }).click();
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await expect(page.getByText('Bake it hot')).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Your question' }).fill('And then?');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Stop answering' }).click();
+    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
+    expect((await state(page)).usage[0].status).toBe('stopped');
+  });
+
+  test('a failed answer can be retried and leaves nothing behind', async ({ page, launch }) => {
+    await launch({ failFeature: { chat: { code: 'rate_limited', message: 'This model is busy. Try again in a moment.' } } });
+    await searched(page);
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await page.getByRole('textbox', { name: 'Your question' }).fill('Why?');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'This model is busy' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect((await state(page)).messages).toHaveLength(0);
+  });
+});
+
+test.describe('writing', () => {
+  test('writes, saves, revises, restores, illustrates and exports', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByText('Blog post', { exact: true }).click();
+    await expect(page.getByText(/With Mistral 5 Flash, about \$0\.00/)).toBeVisible();
+    await page.getByRole('button', { name: 'Write blog post' }).click();
+    await expect(page.getByRole('heading', { name: 'Sourdough', exact: true })).toBeVisible();
+    // The model's remote image is never loaded.
+    await expect(page.locator('img[src*=evil]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Moments used from source 1' }).getByRole('button')).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Shorter' }).click();
+    await expect(page.getByRole('heading', { name: 'Sourdough, shorter' })).toBeVisible();
+    await page.getByRole('button', { name: 'Version 2' }).click();
+    await page.getByRole('menuitem', { name: /First draft/ }).click();
+    await expect(page.getByRole('button', { name: 'Version 3' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sourdough', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New illustration' }).click();
+    await page.getByRole('button', { name: 'Describe it for me' }).click();
+    await expect(page.getByLabel('What the image should show')).toHaveValue(/loaf of bread/);
+    await page.getByRole('button', { name: 'Create illustration' }).click();
+    await expect(page.getByText('Cover', { exact: true })).toBeVisible();
+
+    for (const item of ['Markdown file', 'Word document', 'PDF or print']) {
+      await page.getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+    }
+    await expect.poll(async () => (await state(page)).files.length).toBe(3);
+    const [md, docx] = (await state(page)).files;
+    expect(md.name).toBe('Blog post- sourdough.md');
+    expect(md.text).toContain('## Sources');
+    expect(docx.text.slice(0, 2)).toBe('PK');
+  });
+
+  test('edits by hand are kept, even when leaving without saving', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('button', { name: 'Write report' }).click();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByLabel('Document text, in Markdown').fill('# Mine');
+    await page.getByRole('link', { name: 'Library' }).click();
+    await expect(page.getByText('Your edits were saved')).toBeVisible();
+    await page.getByRole('button', { name: /Report: sourdough/ }).click();
+    await expect(page.getByRole('heading', { name: 'Mine' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Version 2' })).toBeVisible();
+  });
+
+  test('a revision cut off by the model is never saved', async ({ page, launch }) => {
+    await launch({ truncate: ['refining'] });
+    await searched(page);
+    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('button', { name: 'Write report' }).click();
+    await page.getByRole('button', { name: 'Longer' }).click();
+    await expect(page.getByText(/was not saved/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sourdough', exact: true })).toBeVisible();
+  });
+});
+
+test('projects: rename and delete; documents survive', async ({ page, launch }) => {
+  await launch();
+  await searched(page);
+  await page.getByRole('tab', { name: 'Write' }).click();
+  await page.getByRole('button', { name: 'Write report' }).click();
+  await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible();
+  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Options for sourdough' }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.getByRole('textbox', { name: 'Project name' }).fill('Bread');
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await page.getByRole('button', { name: 'Options for Bread' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('No projects yet')).toBeVisible();
+  await page.getByRole('link', { name: 'Library' }).click();
+  await expect(page.getByRole('button', { name: /Report: sourdough/ })).toBeVisible();
+});
+
+test('usage: totals, filters, details and CSV', async ({ page, launch }) => {
+  await launch({ settings: { monthlyBudget: 0.004 } });
+  await searched(page);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await page.getByRole('button', { name: /starter alive/ }).click();
+  await expect(page.getByText('Monthly budget reached')).toBeVisible();
+  await page.getByRole('link', { name: 'Usage', exact: true }).click();
+  const rows = page.locator('tbody tr').filter({ hasText: 'mistral-5-flash' });
+  await expect(rows).toHaveCount(5);
+  await page.getByRole('combobox', { name: 'Feature' }).selectOption('chat');
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole('button').click();
+  await expect(page.getByRole('dialog')).toContainText('gen-1');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await expect(page.getByText('1 row exported')).toBeVisible();
+  expect((await state(page)).files[0].text).toContain('cost_usd');
+  await page.getByRole('combobox', { name: 'Result' }).selectOption('error');
+  await expect(page.getByText('No calls match these filters')).toBeVisible();
+});
+
+test('settings: profile reaches the prompt, theme applies, key can be removed', async ({ page, launch }) => {
+  await launch({}, '/settings');
+  await page.getByLabel('About you').fill('I teach biology');
+  // Navigating by keyboard must not lose the field being edited.
+  await page.keyboard.press('ControlOrMeta+1');
+  await searched(page);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await page.getByRole('button', { name: /starter alive/ }).click();
+  await expect(page.getByText('mistral-5-flash, $0.0012')).toBeVisible();
+  expect((await state(page)).requests.at(-1).messages[0].content).toContain('I teach biology');
+
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByLabel('Theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove key' }).click();
+  await expect(page.getByLabel('OpenRouter API key')).toBeVisible();
+});
+
+test('local data that cannot be opened is explained', async ({ page, launch }) => {
+  await launch({ fail: { settings_get: { code: 'database', message: 'Local database error: disk full' } } });
+  await expect(page.getByRole('alert').filter({ hasText: 'disk full' })).toBeVisible();
+});

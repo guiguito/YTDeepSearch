@@ -27,8 +27,9 @@ export function Chat() {
   const reading = ws.selected.some((v) => (ws.transcripts[v.id]?.status ?? 'loading') === 'loading');
   const { loadQuestions, messages } = ws;
 
-  useEffect(() => void loadQuestions(), [loadQuestions, ws.projectId]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [messages.length, busy]);
+  useEffect(() => { void loadQuestions(); }, [loadQuestions, ws.projectId]);
+  // Braces matter: newer browsers return a promise here, which React would take for a cleanup function.
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages.length, busy]);
 
   const ask = (question: string) => {
     const q = question.trim();

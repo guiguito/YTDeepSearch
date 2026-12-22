@@ -1,0 +1,217 @@
+import { test as base, type Page } from '@playwright/test';
+
+export interface Options {
+  key?: boolean;
+  setupDone?: boolean;
+  settings?: Record<string, unknown>;
+  /** Command name -> error it should answer with. */
+  fail?: Record<string, { code: string; message: string }>;
+  /** Feature name -> error for text_generate. */
+  failFeature?: Record<string, { code: string; message: string }>;
+  /** Milliseconds between streamed chunks. */
+  pace?: number;
+  truncate?: string[];
+  spent?: number;
+}
+
+/** Runs inside the page. A small stand-in for the Rust core, kept across reloads in sessionStorage. */
+function install(o: Options) {
+  type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const fresh = {
+    settings: { setupDone: o.setupDone ?? true, ...o.settings } as Row, key: o.key ?? true, projects: [] as Row[], messages: [] as Row[],
+    contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
+  };
+  const stored = sessionStorage.getItem('fake');
+  const db: typeof fresh = stored ? JSON.parse(stored) : fresh;
+  const persist = () => sessionStorage.setItem('fake', JSON.stringify(db));
+  const id = () => `id${++db.seq}`;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const fail = (code: string, message: string) => { throw { code, message }; };
+  const find = (rows: Row[], i: string) => rows.find((r) => r.id === i) ?? fail('not_found', 'That item no longer exists.');
+
+  const PIXEL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#8d7bd8"/></svg>');
+  const video = (n: number, topic: string): Row => ({
+    id: `vid${String(n).padStart(8, '0')}`, title: `${topic} part ${n}`, description: `What ${topic} is about, part ${n}`, thumbnail: PIXEL,
+    channelName: `Channel ${n % 5}`, channelId: `c${n % 5}`, duration: '20:00', viewCount: 1000 * n, publishedAt: Date.now() - n * 864e5, url: '',
+  });
+  const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9000, 7) * 100;
+  const model = (mid: string, name: string, kind: string, extra: Row = {}) => ({ id: mid, name, kind, description: '', created: 1, context: 128000, promptPrice: 1e-7, completionPrice: 4e-7, aspectRatios: [], ...extra });
+  const models = [
+    model('mistralai/mistral-5-flash', 'Mistral 5 Flash', 'text'),
+    model('deepseek/deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash', 'text'),
+    model('acme/zeta-large', 'Zeta Large', 'text', { created: 9 }),
+    model('black-forest-labs/flux-3-image-klein', 'FLUX 3 Klein', 'image', { aspectRatios: ['1:1', '16:9'] }),
+    model('acme/paint', 'Acme Paint', 'image'),
+  ];
+  const log = (feature: string, cost: number, status = 'ok', projectId: string | null = null, extra: Row = {}) =>
+    db.usage.unshift({ id: id(), createdAt: Date.now(), kind: 'text', feature, model: db.settings.textModel ?? models[0].id, provider: 'Acme', projectId, projectName: null, generationId: 'gen-1', promptTokens: 1000, completionTokens: 200, reasoningTokens: 0, cachedTokens: 0, cost, durationMs: 1200, status, error: null, ...extra });
+  if (!stored && o.spent) log('chat', o.spent);
+
+  const answers: Record<string, (r: Row) => string> = {
+    'search planning': () => JSON.stringify([{ query: 'sourdough starter', reason: 'How to begin' }, { query: 'sourdough baking', reason: 'The oven part' }]),
+    'related searches': () => JSON.stringify([{ query: 'rye bread', reason: 'Another grain' }]),
+    'video selection': (r) => {
+      const ids = [...r.messages[0].content.matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]);
+      return JSON.stringify(ids.map((v, i) => ({ videoId: v, relevanceScore: 90 - i, qualityScore: 80, reasoning: `Covers step ${i + 1}.`, isRecommended: i < 3 })));
+    },
+    'opening questions': () => JSON.stringify([{ question: 'How do I keep a starter alive?', category: 'practical' }]),
+    chat: () => 'Feed it **daily** [1 @ 2:05]. Bake it hot [2 @ 10:00]. This one is invented [9 @ 1:00].',
+    writing: () => '# Sourdough\n\nFeed the starter daily [1 @ 2:05][1 @ 15:30].\n\n| Step | Time |\n| --- | --- |\n| Feed | 1 day |\n\n![x](https://evil.example/leak.png)\n',
+    refining: () => '# Sourdough, shorter\n\nFeed daily [1 @ 2:05].',
+    'image prompt': () => 'A loaf of bread on a wooden table, soft light.',
+  };
+  const stopped = new Set<string>();
+  const matches = (f: Row) => db.usage.filter((u) => (!f.from || u.createdAt >= f.from) && (!f.model || u.model === f.model) && (!f.feature || u.feature === f.feature) && (!f.status || u.status === f.status) && (!f.projectId || u.projectId === f.projectId));
+  const group = (rows: Row[], key: (u: Row) => string, label: (u: Row) => string | null = () => null) => {
+    const m = new Map<string, Row>();
+    for (const u of rows) {
+      const b = m.get(key(u)) ?? { key: key(u), label: label(u), cost: 0, calls: 0, tokens: 0 };
+      b.cost += u.cost; b.calls++; b.tokens += u.promptTokens + u.completionTokens;
+      m.set(key(u), b);
+    }
+    return [...m.values()].sort((a, b) => b.cost - a.cost);
+  };
+  const projectName = (pid: string | null) => db.projects.find((p) => p.id === pid)?.name ?? null;
+  const full = (c: Row) => ({ ...c, projectName: projectName(c.projectId) });
+
+  const commands: Record<string, (a: Row) => unknown> = {
+    settings_get: () => db.settings,
+    settings_set: ({ settings }) => void (db.settings = settings),
+    key_status: () => ({ present: db.key, hint: db.key ? 'abcd' : null }),
+    key_set: ({ key }) => (key.startsWith('sk-or-') ? void (db.key = true) : fail('invalid_key', 'OpenRouter did not accept this key.')),
+    key_remove: () => void (db.key = false),
+    key_info: () => ({ usage: 1.5, limitRemaining: 8.5 }),
+    models_list: () => models,
+    image_price: () => 0.009,
+    text_generate: async ({ request, onDelta }) => {
+      db.requests.push(request);
+      const error = o.failFeature?.[request.feature];
+      if (error) { log(request.feature, 0, 'error', request.projectId ?? null, { error: error.message }); throw error; }
+      const text = answers[request.feature](request);
+      let sent = '';
+      let index = 0;
+      for (const word of text.split(/(?<=\s)/)) {
+        if (stopped.has(request.requestId)) break;
+        await sleep(o.pace ?? 1);
+        sent += word;
+        callbacks.get(Number(String(onDelta.toJSON()).split(':')[1]))?.({ index: index++, message: { type: 'text', text: word } });
+      }
+      const cancelled = stopped.has(request.requestId);
+      log(request.feature, 0.0012, cancelled ? 'stopped' : 'ok', request.projectId ?? null);
+      return { text: sent, model: db.settings.textModel ?? models[0].id, cost: 0.0012, truncated: !!o.truncate?.includes(request.feature), cancelled };
+    },
+    text_stop: ({ requestId }) => void stopped.add(requestId),
+    image_generate: async ({ contentId, prompt }) => {
+      const img = { id: id(), contentId, file: 'x.png', prompt, model: models[3].id, createdAt: Date.now() };
+      const c = find(db.contents, contentId);
+      c.images.push(img); c.coverId ??= img.id;
+      log('illustration', 0.009, 'ok', c.projectId, { kind: 'image' });
+      return img;
+    },
+    projects_list: () => [...db.projects].sort((a, b) => b.openedAt - a.openedAt).map((p) => ({ ...p, messageCount: db.messages.filter((m) => m.projectId === p.id).length, contentCount: db.contents.filter((c) => c.projectId === p.id).length, cost: db.usage.filter((u) => u.projectId === p.id).reduce((n, u) => n + u.cost, 0) })),
+    project_open: ({ id: i }) => find(db.projects, i),
+    project_create: ({ name, topic, videos }) => {
+      const now = Date.now();
+      const p = { id: id(), name, topic, videos, icebreakers: [], createdAt: now, updatedAt: now, openedAt: now, contentCount: 0, messageCount: 0, cost: 0 };
+      db.projects.push(p);
+      return p;
+    },
+    project_update: ({ id: i, patch }) => void Object.assign(find(db.projects, i), patch),
+    project_delete: ({ id: i }) => {
+      db.projects = db.projects.filter((p) => p.id !== i);
+      db.messages = db.messages.filter((m) => m.projectId !== i);
+      db.contents.forEach((c) => { if (c.projectId === i) c.projectId = null; });
+    },
+    messages_list: ({ projectId }) => db.messages.filter((m) => m.projectId === projectId),
+    message_add: ({ message }) => { const m = { ...message, id: id(), createdAt: Date.now() }; db.messages.push(m); return m; },
+    messages_clear: ({ projectId }) => void (db.messages = db.messages.filter((m) => m.projectId !== projectId)),
+    contents_list: ({ projectId }) => db.contents.filter((c) => !projectId || c.projectId === projectId).map(full),
+    content_get: ({ id: i }) => full(find(db.contents, i)),
+    content_create: ({ content }) => {
+      const now = Date.now();
+      const c = { ...content, id: id(), version: 1, coverId: null, createdAt: now, updatedAt: now, images: [], versions: [{ version: 1, note: '', content: content.content, createdAt: now }] };
+      db.contents.unshift(c);
+      return full(c);
+    },
+    content_save: ({ id: i, content, note }) => {
+      const c = find(db.contents, i);
+      c.version++; c.content = content; c.updatedAt = Date.now();
+      c.versions.unshift({ version: c.version, note, content, createdAt: Date.now() });
+      return full(c);
+    },
+    content_rename: ({ id: i, title }) => void (find(db.contents, i).title = title),
+    content_delete: ({ id: i }) => void (db.contents = db.contents.filter((c) => c.id !== i)),
+    image_set_cover: ({ contentId, imageId }) => void (find(db.contents, contentId).coverId = imageId),
+    image_delete: ({ id: i }) => db.contents.forEach((c) => { c.images = c.images.filter((m: Row) => m.id !== i); if (c.coverId === i) c.coverId = c.images[0]?.id ?? null; }),
+    image_export: ({ name }) => { db.files.push({ name: `${name}.png` }); return true; },
+    searches_list: () => db.searches,
+    searches_clear: () => void (db.searches = []),
+    usage_log: ({ filter }) => { const rows = matches(filter); const at = filter.offset ?? 0; return { total: rows.length, rows: rows.slice(at, at + (filter.limit ?? 50)).map((u) => ({ ...u, projectName: projectName(u.projectId) })) }; },
+    usage_summary: ({ filter }) => {
+      const rows = matches(filter);
+      const sum = (k: string) => rows.reduce((n, u) => n + u[k], 0);
+      return { cost: sum('cost'), calls: rows.length, failed: rows.filter((u) => u.status === 'error').length, promptTokens: sum('promptTokens'), completionTokens: sum('completionTokens'),
+        byDay: group(rows, (u) => new Date(u.createdAt).toLocaleDateString('sv')), byModel: group(rows, (u) => u.model), byFeature: group(rows, (u) => u.feature), byProject: group(rows, (u) => u.projectId ?? '', (u) => projectName(u.projectId)) };
+    },
+    youtube_search: ({ query, offset, remember }) => {
+      if (remember) db.searches = [query, ...db.searches.filter((q) => q !== query)];
+      return offset >= 24 ? [] : Array.from({ length: 12 }, (_, i) => video(hash(query) + offset + i + 1, query));
+    },
+    youtube_video: ({ input }) => (/[\w-]{11}/.test(input) ? video(42, 'Linked video') : fail('bad_link', 'That is not a YouTube video link or id.')),
+    youtube_transcript: ({ videoId }) => ({ videoId, language: 'en', auto: true, video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) }),
+    youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
+    ytdlp_version: () => '2026.12.12',
+    ytdlp_update: () => '2026.12.12',
+    save_file: ({ name, base64 }) => { db.files.push({ name, text: atob(base64) }); return true; },
+    print_page: () => void db.files.push({ name: 'print' }),
+    backup_create: ({ name }) => { db.files.push({ name }); return true; },
+    backup_restore: () => true,
+    'plugin:opener|open_url': ({ url }) => void db.opened.push(url),
+  };
+
+  const callbacks = new Map<number, (m: unknown) => void>();
+  let next = 1;
+  Object.assign(window, {
+    fake: db,
+    __TAURI_INTERNALS__: {
+      transformCallback: (cb: (m: unknown) => void) => { callbacks.set(next, cb); return next++; },
+      unregisterCallback: (n: number) => callbacks.delete(n),
+      convertFileSrc: () => PIXEL,
+      invoke: async (command: string, args: Row = {}) => {
+        await sleep(1);
+        const error = o.fail?.[command];
+        if (error) throw error;
+        if (!commands[command]) throw { code: 'missing', message: `The fake has no ${command}` };
+        const out = await commands[command](args);
+        persist();
+        return out === undefined ? null : structuredClone(out);
+      },
+    },
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const state = (page: Page): Promise<any> => page.evaluate(() => (window as any).fake);
+
+/** Opens the app, and fails the test on any uncaught error or unexpected console error. */
+export const test = base.extend<{ launch: (o?: Options, path?: string) => Promise<void> }>({
+  launch: async ({ page }, run) => {
+    const problems: string[] = [];
+    page.on('pageerror', (e) => problems.push(String(e)));
+    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+    await run(async (o = {}, path = '/') => {
+      await page.addInitScript(install, o);
+      await page.goto(path);
+    });
+    base.expect(problems).toEqual([]);
+  },
+});
+export { expect } from '@playwright/test';
+
+/** Search for sourdough and wait until AI has picked three videos. */
+export async function searched(page: Page) {
+  await page.getByRole('combobox', { name: 'Topic or YouTube link' }).fill('sourdough');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await base.expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
+  await base.expect(page.getByRole('button', { name: 'Read transcript' })).toHaveCount(3);
+}
