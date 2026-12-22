@@ -166,16 +166,74 @@ test.describe('watching what matters', () => {
     await page.getByRole('button', { name: 'Find the key moments' }).click();
     const player = page.frameLocator('iframe[title^="Video:"]');
     await expect(page.getByRole('group', { name: 'Passages on the timeline' }).getByRole('button')).toHaveCount(2);
-    await page.getByRole('checkbox', { name: 'Play only the key moments (2m of 20m)' }).check();
+    await expect(page.getByRole('tab', { name: 'Key moments 2' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('2m of 20m')).toBeVisible();
+    await page.getByRole('checkbox', { name: /Play only the key moments/ }).check();
     await expect(player.getByText(/at 125/)).toBeVisible();
     // Choosing a line outside them plays on from there.
+    await page.getByRole('tab', { name: 'Transcript' }).click();
     await page.getByRole('dialog').getByRole('button', { name: /\d line 100$/ }).click();
-    await expect(page.getByRole('checkbox')).not.toBeChecked();
     await expect(player.getByText(/at 500/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Key moments 2' }).click();
+    await expect(page.getByRole('checkbox')).not.toBeChecked();
     await page.keyboard.press('Escape');
     await open.click();
     await expect(page.getByRole('region', { name: 'Key moments' })).toBeVisible();
     expect((await features(page)).filter((f: string) => f === 'key moments')).toHaveLength(1);
+  });
+
+  test('the video window works from the keyboard', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
+    const player = page.frameLocator('iframe[title^="Video:"]');
+    await expect(player.getByText(/^playing .* at 0$/)).toBeVisible();
+    await page.keyboard.press('k');
+    await expect(player.getByText(/^paused/)).toBeVisible();
+    await page.keyboard.press(' ');
+    await expect(player.getByText(/^playing/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Find the key moments' }).click();
+    await expect(page.getByRole('region', { name: 'Key moments' })).toBeVisible();
+    await page.keyboard.press('n');
+    await expect(player.getByText(/at 125$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^2:05 Feeding the starter/ })).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('n');
+    await expect(player.getByText(/at 600$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next moment' })).toBeDisabled();
+    // Once goes back to the start of this one, twice in a row to the one before.
+    await expect(async () => {
+      await page.keyboard.press('p');
+      await expect(player.getByText(/at 125$/)).toBeVisible({ timeout: 200 });
+    }).toPass();
+
+    // Paused, so the line being said stays the same. The fake player leaps five seconds at a time.
+    await page.keyboard.press('k');
+    await expect(player.getByText(/^paused/)).toBeVisible();
+    await page.waitForTimeout(500);
+    const mark = page.getByRole('button', { name: 'Highlight the line being said' });
+    await expect(mark).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('h');
+    await expect(mark).toHaveAttribute('aria-pressed', 'true');
+    expect((await state(page)).highlights).toHaveLength(1);
+
+    // Typed in a field, the same keys are letters.
+    await page.keyboard.press('/');
+    await expect(page.getByLabel('Search in this transcript')).toBeFocused();
+    await page.keyboard.type('nph k');
+    await expect(page.getByLabel('Search in this transcript')).toHaveValue('nph k');
+    expect((await state(page)).highlights).toHaveLength(1);
+  });
+
+  test('keys come back to the app after a click in the player', async ({ page, launch }) => {
+    await launch();
+    await searched(page);
+    await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
+    await page.frameLocator('iframe[title^="Video:"]').getByText(/^playing/).click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+    await page.getByRole('heading', { name: 'Transcript' }).hover();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
   });
 
   test('highlights keep a note and become a document', async ({ page, launch }) => {
@@ -195,6 +253,11 @@ test.describe('watching what matters', () => {
     await expect(page.getByText('No highlights yet')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByLabel('Note on: feed the starter every day')).toHaveValue('Try this');
+
+    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('menuitem', { name: 'Save to notes folder' }).click();
+    await expect(page.getByText(/^Saved as Highlights from/)).toBeVisible();
+    expect((await state(page)).notes[0].text).toMatch(/- \[2:05\]\(https:.*&t=125s\) feed the starter every day\n {2}- Note: Try this/);
 
     await page.getByLabel('Format').selectOption('blog-post');
     await page.getByRole('button', { name: 'Write from 1 highlight' }).click();

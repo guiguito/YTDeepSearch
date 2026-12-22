@@ -1,19 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Copy, Download, History, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileType, Globe, History, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Content, Transcript, Video } from '@/types';
+import { savedChecks } from '@/lib/ai/check';
 import { typeName } from '@/lib/ai/contentTypes';
 import { REFINE_PRESETS, refineRequest } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { useCheck } from '@/lib/checks';
-import { exportDocx, exportMarkdown, firstHeading, withSources } from '@/lib/export';
+import { documentNote, exportDocx, exportPage, firstHeading, withSources } from '@/lib/export';
 import { ago, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
+import { exported, ExportMenu } from './ExportMenu';
 import { Illustrations } from './Illustrations';
 import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
@@ -95,13 +97,6 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
     setRevising(null);
     void refreshCost();
   };
-  const exported = async (work: Promise<boolean>) => {
-    try {
-      if (await work) toast.success('File saved');
-    } catch (e) {
-      toast.error('The file was not saved', { description: errorMessage(e) });
-    }
-  };
   const cover = doc.images.find((i) => i.id === doc.coverId);
   const busy = revising !== null;
 
@@ -127,16 +122,12 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy}><Download />Export</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(withSources(doc)).then(() => toast.success('Copied'), () => toast.error('Copying was refused'))}><Copy className="mr-2 size-4" />Copy as Markdown</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void exported(exportMarkdown(doc))}>Markdown file</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void exported(exportDocx(doc))}>Word document</DropdownMenuItem>
-                {/* After the menu has closed, or it would be printed too. */}
-                <DropdownMenuItem onSelect={() => setTimeout(() => backend.print().catch((e) => toast.error(errorMessage(e))), 250)}>PDF or print</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <ExportMenu name={doc.title} disabled={busy} markdown={() => withSources(doc)} notes={() => [documentNote(doc)]}>
+              <DropdownMenuItem onSelect={() => void exported(exportDocx(doc))}><FileType />Word document</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void exported(savedChecks(doc.content, doc.sources).then((c) => exportPage(doc, c.verdicts)))}><Globe />Web page</DropdownMenuItem>
+              {/* After the menu has closed, or it would be printed too. */}
+              <DropdownMenuItem onSelect={() => setTimeout(() => backend.print().catch((e) => toast.error(errorMessage(e))), 250)}><Printer />PDF or print</DropdownMenuItem>
+            </ExportMenu>
             <Button variant="ghost" size="icon" aria-label="Delete document" disabled={busy} onClick={() => setDeleting(true)}><Trash2 /></Button>
           </>
         ) : (

@@ -3,7 +3,7 @@ import type { Hit, Transcript, Video } from '@/types';
 import { Budget, OverBudget, worstCost } from '@/lib/ai/budget';
 import { checkCitations, excerpt } from '@/lib/ai/check';
 import { around } from '@/lib/ai/highlights';
-import { nextStop, tidyMoments } from '@/lib/ai/moments';
+import { neighbour, nextStop, tidyMoments } from '@/lib/ai/moments';
 import { runResearch, videosFor, type Progress } from '@/lib/ai/research';
 import { findPassages, fuse, videosOf } from '@/lib/ai/retrieve';
 import { passageBlock, withMarkers } from '@/lib/ai/sources';
@@ -110,6 +110,9 @@ describe('key moments', () => {
   it('playing only them jumps the gaps and stops after the last', () => {
     const m = [{ title: '', start: 60, end: 120 }, { title: '', start: 600, end: 660 }];
     expect([0, 59.5, 60, 119, 120, 610, 660].map((at) => nextStop(m, at))).toEqual([60, null, null, null, 600, null, 'end']);
+    expect([-1, 60, 600].map((at) => neighbour(m, at, 1))).toEqual([60, 600, undefined]);
+    // Like a music player: back to the start of this one, or the one before when it has only just begun.
+    expect([61, 90, 602, 610].map((at) => neighbour(m, at, -1))).toEqual([undefined, 60, 60, 600]);
   });
 });
 

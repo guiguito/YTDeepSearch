@@ -230,15 +230,42 @@ test.describe('writing', () => {
     await page.getByRole('button', { name: 'Create illustration' }).click();
     await expect(page.getByText('Cover', { exact: true })).toBeVisible();
 
-    for (const item of ['Markdown file', 'Word document', 'PDF or print']) {
+    const files = async (n: number) => {
+      await expect.poll(async () => (await state(page)).files.length).toBe(n);
+      return (await state(page)).files.at(-1);
+    };
+    const choose = async (item: string) => {
       await page.getByRole('button', { name: 'Export' }).click();
       await page.getByRole('menuitem', { name: item }).click();
-    }
-    await expect.poll(async () => (await state(page)).files.length).toBe(3);
-    const [md, docx] = (await state(page)).files;
+    };
+    await choose('Markdown file');
+    const md = await files(1);
     expect(md.name).toBe('Sourdough.md');
-    expect(md.text).toContain('## Sources');
-    expect(docx.text.slice(0, 2)).toBe('PK');
+    expect(md.text).toMatch(/\[\\\[1 @ 2:05\\\]\]\(https:\/\/www\.youtube\.com\/watch\?v=[\w-]+&t=125s\)/);
+    await choose('Word document');
+    expect((await files(2)).text.slice(0, 2)).toBe('PK');
+    await choose('PDF or print');
+    expect((await files(3)).name).toBe('print');
+    await choose('Web page');
+    const html = await files(4);
+    expect(html.name).toBe('Sourdough.html');
+    expect(html.text).toContain('data:image/png');
+
+    await choose('Copy for Notion or Docs');
+    await expect(page.getByText('Copied')).toBeVisible();
+    const [rich] = (await state(page)).copied;
+    expect(rich.html).toContain('<table>');
+    expect(rich.html).toContain('&#38;t=125s');
+    expect(rich.text).toContain('## Sources');
+
+    // Asks for the folder once, then writes to it.
+    await choose('Save to notes folder');
+    await expect(page.getByText('Saved as Sourdough.md')).toBeVisible();
+    await page.getByRole('button', { name: 'Show' }).click();
+    const s = await state(page);
+    expect(s.notesDir).toBe('/Users/me/Vault');
+    expect(s.notes[0].text).toMatch(/^---\ntitle: "Sourdough"\ncreated: \d{4}-\d\d-\d\d\nvideos:\n {2}- https/);
+    await expect.poll(async () => (await state(page)).opened).toEqual([s.notes[0].key]);
   });
 
   test('edits by hand are kept, even when leaving without saving', async ({ page, launch }) => {
@@ -313,6 +340,8 @@ test('settings: profile reaches the prompt, theme applies, key can be removed', 
   await expect(page.getByText('Version 1.2.3')).toBeVisible();
   await page.getByRole('button', { name: 'Open source licences' }).click();
   await expect.poll(async () => (await state(page)).opened).toEqual(['LICENSES.txt']);
+  await page.getByRole('button', { name: 'Choose folder' }).click();
+  await expect(page.getByText('/Users/me/Vault')).toBeVisible();
   await page.getByLabel('About you').fill('I teach biology');
   // Navigating by keyboard must not lose the field being edited.
   await page.keyboard.press('ControlOrMeta+1');

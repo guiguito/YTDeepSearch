@@ -60,3 +60,7 @@ export function nextStop(moments: KeyMoment[], now: number): number | 'end' | nu
   if (moments.some((m) => now >= m.start - 1 && now < m.end)) return null;
   return moments.find((m) => m.start > now)?.start ?? 'end';
 }
+
+/** Where the moment after (1) or before (-1) `now` starts. Going back in the first seconds of one means the one before it. */
+export const neighbour = (moments: KeyMoment[], now: number, by: 1 | -1): number | undefined =>
+  (by > 0 ? moments.find((m) => m.start > now + 0.5) : moments.findLast((m) => m.start < now - 3))?.start;

@@ -10,7 +10,7 @@
 <body>
 <div id="player"></div>
 <script>
-  // Tells the app { ready }, { time } or { error }. Obeys { seek } and { pause }.
+  // Tells the app { ready }, { time } or { error }. Obeys { seek }, { pause } and { toggle }.
   const query = new URLSearchParams(location.search);
   const id = query.get('v') ?? '';
   let at = Math.max(0, parseInt(query.get('t'), 10) || 0);
@@ -19,6 +19,7 @@
   addEventListener('message', ({ source, data }) => {
     if (source !== parent) return;
     if (data?.pause && ready) player.pauseVideo();
+    if (data?.toggle && ready) player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
     if (!Number.isFinite(data?.seek)) return;
     at = data.seek;
     if (ready) { player.seekTo(at, true); player.playVideo(); }

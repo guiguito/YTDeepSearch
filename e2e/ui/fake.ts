@@ -22,6 +22,7 @@ function install(o: Options) {
   const fresh = {
     settings: { setupDone: o.setupDone ?? true, ...o.settings } as Row, key: o.key ?? true, projects: [] as Row[], messages: [] as Row[],
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
+    notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
     kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
   };
   const stored = sessionStorage.getItem('fake');
@@ -216,11 +217,25 @@ function install(o: Options) {
     'plugin:app|version': () => '1.2.3',
     licenses_open: () => void db.opened.push('LICENSES.txt'),
     save_file: ({ name, base64 }) => { db.files.push({ name, text: atob(base64) }); return true; },
+    image_data: () => 'data:image/png;base64,iVBORw0KGgo=',
+    notes_dir: () => db.notesDir,
+    notes_choose: () => (db.notesDir = '/Users/me/Vault'),
+    notes_save: ({ notes }) => {
+      if (!db.notesDir) fail('no_folder', 'Choose a notes folder first.');
+      return notes.map((n: Row) => { db.notes = [...db.notes.filter((x) => x.key !== n.key), n]; return { name: `${n.title}.md`, beside: false }; });
+    },
+    notes_show: ({ key }) => void db.opened.push(key),
     print_page: () => void db.files.push({ name: 'print' }),
     backup_create: ({ name }) => { db.files.push({ name }); return true; },
     backup_restore: () => true,
     'plugin:opener|open_url': ({ url }) => void db.opened.push(url),
   };
+
+  // Tests may not read the real clipboard in every engine.
+  Object.defineProperty(navigator, 'clipboard', { value: {
+    writeText: async (text: string) => { db.copied.push({ text }); persist(); },
+    write: async ([item]: ClipboardItem[]) => { db.copied.push({ html: await (await item.getType('text/html')).text(), text: await (await item.getType('text/plain')).text() }); persist(); },
+  } });
 
   const callbacks = new Map<number, (m: unknown) => void>();
   let next = 1;
@@ -254,11 +269,13 @@ export const youtube = (error?: number) => `
       this.box = document.getElementById(id); this.id = o.videoId; this.seekTo(o.playerVars.start);
       setTimeout(() => ${error ? `o.events.onError({ data: ${error} })` : 'o.events.onReady()'});
     }
-    seekTo(at) { this.at = at; this.box.textContent = 'playing ' + this.id + ' at ' + at; }
+    state = 1;
+    seekTo(at) { this.at = at; this.show(); }
+    show() { this.box.textContent = (this.state === 1 ? 'playing ' : 'paused ') + this.id + ' at ' + this.at; }
     getCurrentTime() { return this.at + 5; }
-    getPlayerState() { return 1; }
-    playVideo() {}
-    pauseVideo() {}
+    getPlayerState() { return this.state; }
+    playVideo() { this.state = 1; this.show(); }
+    pauseVideo() { this.state = 2; this.show(); }
   } };
   onYouTubeIframeAPIReady();`;
 

@@ -6,6 +6,7 @@ use crate::{
     error::{AppError, Result},
     openrouter::{Delta, KeyInfo, Model, TextRequest, TextResult, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL},
     library::*,
+    notes,
     speech::Progress,
     ytdlp::{parse_list, parse_video_id, valid_id, ListLink, Transcript, VideoList},
     App,
@@ -469,6 +470,41 @@ pub async fn image_export(handle: AppHandle, app: S<'_>, id: String, name: Strin
     let Some(path) = ask_save(&handle, &format!("{name}.{ext}")).await else { return Ok(false) };
     fs::copy(app.images.join(file), path)?;
     Ok(true)
+}
+/// The image itself, to put inside an exported page.
+#[tauri::command]
+pub fn image_data(app: S, id: String) -> Result<String> {
+    let file = app.db.image_file(&id)?;
+    let ext = file.rsplit('.').next().unwrap_or("png").replace("jpg", "jpeg");
+    Ok(format!("data:image/{ext};base64,{}", base64::engine::general_purpose::STANDARD.encode(fs::read(app.images.join(&file))?)))
+}
+#[tauri::command]
+pub fn notes_dir(app: S) -> Result<Option<PathBuf>> {
+    notes::dir(&app.db)
+}
+/// Returns None when the user closed the dialog.
+#[tauri::command]
+pub async fn notes_choose(handle: AppHandle, app: S<'_>) -> Result<Option<PathBuf>> {
+    let dir = if let Some(d) = debug_env("YDS_NOTES_DIR") {
+        d.into()
+    } else {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        handle.dialog().file().pick_folder(move |p| {
+            let _ = tx.send(p);
+        });
+        let Some(d) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        d
+    };
+    notes::choose(&app.db, dir.clone())?;
+    Ok(Some(dir))
+}
+#[tauri::command]
+pub fn notes_save(app: S, notes: Vec<notes::Note>) -> Result<Vec<notes::Saved>> {
+    notes::save(&app.db, &notes)
+}
+#[tauri::command]
+pub fn notes_show(app: S, key: String) -> Result<()> {
+    tauri_plugin_opener::reveal_item_in_dir(notes::path(&app.db, &key)?).map_err(|e| AppError::new("file", e.to_string()))
 }
 #[tauri::command]
 pub fn print_page(window: tauri::WebviewWindow) -> Result<()> {

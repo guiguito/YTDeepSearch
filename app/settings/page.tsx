@@ -38,6 +38,7 @@ export default function Settings() {
   const [updating, setUpdating] = useState(false);
   const info = useLoad(() => (key.present ? backend.keyInfo() : Promise.resolve(null)), [key.present, key.hint]);
   const version = useLoad(() => backend.ytdlpVersion(), []);
+  const notes = useLoad(() => backend.notesDir(), []);
   const app = useLoad(() => backend.appVersion(), []);
 
   const change = async (patch: Partial<Values>) => {
@@ -115,6 +116,17 @@ export default function Settings() {
         </div>
       </Section>
 
+      <Section title="Notes folder" description="Where documents and highlights go as Markdown files. Choose a folder in your Obsidian vault, or any other.">
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 break-words">{notes.data ?? 'None chosen yet'}</p>
+          <Button variant="outline" size="sm" onClick={() => void run(async () => {
+            if (!(await backend.chooseNotesDir())) return false;
+            await notes.reload();
+            return 'Notes folder changed';
+          }, 'The folder was not changed')}>{notes.data ? 'Change folder' : 'Choose folder'}</Button>
+        </div>
+      </Section>
+
       <Section title="Your data" description="Projects, documents, images and costs live only on this computer.">
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => void run(async () => (await backend.createBackup(`yt-deepsearch-backup-${new Date().toLocaleDateString('sv')}.zip`)) && 'Backup saved', 'The backup was not saved')}>Save a backup</Button>
@@ -125,7 +137,7 @@ export default function Settings() {
 
       <Section title="Keyboard" description="Use Ctrl instead of Cmd on Windows and Linux.">
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2">
-          {[['Cmd K or Cmd N', 'New search'], ['Cmd 1 to Cmd 7', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question']].map(([k, what]) => (
+          {[['Cmd K or Cmd N', 'New search'], ['Cmd 1 to Cmd 7', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question'], ['Space or K', 'Play or pause a video'], ['Left, Right', 'Back or forward 5 seconds'], ['N, P', 'Next or previous key moment'], ['H', 'Highlight the line being said'], ['/', 'Search the transcript']].map(([k, what]) => (
             <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted-foreground">{what}</dd></div>
           ))}
         </dl>

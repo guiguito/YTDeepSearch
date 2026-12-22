@@ -7,10 +7,12 @@ import type { Highlight } from '@/types';
 import { CONTENT_TYPES } from '@/lib/ai/contentTypes';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
+import { highlightNotes, highlightsMarkdown } from '@/lib/export';
 import { clock, count } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { useLoad } from '@/lib/useLoad';
 import { Cited } from './Cited';
+import { ExportMenu } from './ExportMenu';
 import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -80,7 +82,10 @@ export function Highlights() {
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0">
-        <Input aria-label="Search highlights" placeholder="Search lines, notes and videos" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="flex items-center gap-2">
+          <Input aria-label="Search highlights" placeholder="Search lines, notes and videos" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <ExportMenu name="Highlights" disabled={!chosen.length} markdown={() => highlightsMarkdown(chosen)} notes={() => highlightNotes(chosen)} />
+        </div>
         {!shown.length && <p className="py-10 text-center text-muted-foreground">No highlight matches “{query}”.</p>}
         {videos.map((v) => (
           <section key={v.id} className="mt-7">

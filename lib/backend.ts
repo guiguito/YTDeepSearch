@@ -32,6 +32,9 @@ export interface TextRequest {
   reasoningEffort?: 'low' | 'medium' | 'high';
 }
 
+/** One Markdown file. Saving under the same key again updates it, unless the user changed it. */
+export interface Note { key: string; title: string; text: string }
+
 export interface TextOptions {
   /** Called with everything written so far. */
   onText?: (soFar: string) => void;
@@ -158,6 +161,12 @@ export const backend = {
     });
     return call<boolean>('save_file', { name, base64: url.slice(url.indexOf(',') + 1) });
   },
+  imageData: (id: string) => call<string>('image_data', { id }),
+  /** The folder "Save to notes folder" writes to. Null until one is chosen. */
+  notesDir: () => call<string | null>('notes_dir'),
+  chooseNotesDir: () => call<string | null>('notes_choose'),
+  saveNotes: (notes: Note[]) => call<{ name: string; beside: boolean }[]>('notes_save', { notes }),
+  showNote: (key: string) => call<void>('notes_show', { key }),
   createBackup: (name: string) => call<boolean>('backup_create', { name }),
   restoreBackup: () => call<boolean>('backup_restore'),
   /** The system print dialog, which also saves as PDF. */

@@ -3,6 +3,7 @@ mod commands;
 mod db;
 mod error;
 mod library;
+mod notes;
 mod openrouter;
 mod player;
 mod secrets;
@@ -136,6 +137,11 @@ pub fn run() {
             commands::ytdlp_update,
             commands::licenses_open,
             commands::save_file,
+            commands::image_data,
+            commands::notes_dir,
+            commands::notes_choose,
+            commands::notes_save,
+            commands::notes_show,
             commands::print_page,
             commands::backup_create,
             commands::backup_restore,

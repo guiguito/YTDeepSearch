@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bookmark, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Bookmark, ExternalLink, Loader2, SkipBack, SkipForward, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Highlight, Transcript } from '@/types';
-import { findMoments, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
+import { findMoments, neighbour, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
 import { useApp } from '@/lib/app';
 import { backend, errorCode, errorMessage } from '@/lib/backend';
 import { videoUrl } from '@/lib/citations';
@@ -41,7 +41,7 @@ export function VideoDialog({ moment, onClose }: { moment: Moment | null; onClos
       <DialogContent
         // Not the player: keys pressed there never reach the app, so Escape would not close the dialog.
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
-        className="h-[min(37rem,88vh,calc(36vw+10rem))] has-[[aria-label='Key moments']]:h-[min(46rem,90vh,calc(36vw+17rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
+        className="h-[min(41rem,90vh,calc(36vw+13rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
       >
         {moment && <Body key={`${moment.videoId}:${moment.seconds}`} {...moment} />}
       </DialogContent>
@@ -59,10 +59,15 @@ function Body({ videoId, title, seconds }: Moment) {
   const frame = useRef<HTMLIFrameElement>(null);
   const here = useRef<HTMLLIElement>(null);
   const reading = useRef(false);
+  const search = useRef<HTMLInputElement>(null);
+  const marking = useRef(false);
   const { key, refreshCost } = useApp();
   const [moments, setMoments] = useState<KeyMoment[]>([]);
   const [finding, setFinding] = useState(false);
   const [onlyKey, setOnlyKey] = useState(false);
+  // Whoever comes for a cited moment wants its words, everyone else an overview. Until chosen by hand.
+  const [chosen, setChosen] = useState<'transcript' | 'moments' | null>(seconds === undefined ? null : 'transcript');
+  const panel = moments.length ? chosen ?? 'moments' : 'transcript';
   const [marks, setMarks] = useState<Highlight[]>([]);
   // Where the video was last sent. Until it gets there, the times it reports are old news.
   const sent = useRef<{ to: number; at: number } | null>(null);
@@ -90,7 +95,7 @@ function Body({ videoId, title, seconds }: Moment) {
     return () => abort.abort();
   }, []);
 
-  const tell = useCallback((message: { seek: number } | { pause: true }) => frame.current?.contentWindow?.postMessage(message, '*'), []);
+  const tell = useCallback((message: { seek: number } | { pause: true } | { toggle: true }) => frame.current?.contentWindow?.postMessage(message, '*'), []);
   const seek = useCallback((to: number) => {
     sent.current = { to, at: Date.now() };
     setNow(to);
@@ -129,13 +134,21 @@ function Body({ videoId, title, seconds }: Moment) {
     if (onlyKey && nextStop(moments, start) !== null) setOnlyKey(false);
     seek(start);
   };
+  const playOnly = (on: boolean) => {
+    setOnlyKey(on);
+    const to = on ? nextStop(moments, now ?? 0) : null;
+    if (to !== null) seek(to === 'end' ? moments[0].start : to);
+  };
   const find = async () => {
     if (!data) return;
     const { signal } = asking.current;
     setFinding(true);
     try {
       const found = await findMoments(data, title, signal);
-      if (!signal.aborted) setMoments(found);
+      if (!signal.aborted) {
+        setMoments(found);
+        setChosen('moments');
+      }
     } catch (e) {
       if (!signal.aborted) toast.error('No key moments', { description: errorMessage(e) });
     }
@@ -143,6 +156,8 @@ function Body({ videoId, title, seconds }: Moment) {
     void refreshCost();
   };
   const mark = async (s: { start: number; text: string }) => {
+    if (marking.current) return;
+    marking.current = true;
     const old = marks.find((m) => m.start === s.start);
     try {
       if (!old) {
@@ -156,6 +171,7 @@ function Body({ videoId, title, seconds }: Moment) {
     } catch (e) {
       toast.error('The highlight was not changed', { description: errorMessage(e) });
     }
+    marking.current = false;
   };
   const note = async (id: string, text: string) => {
     if (marks.find((m) => m.id === id)?.note === text) return;
@@ -174,14 +190,51 @@ function Body({ videoId, title, seconds }: Moment) {
   // Follow the video, but never pull the text away from someone pointing at it.
   useEffect(() => {
     if (!query && !reading.current) here.current?.scrollIntoView({ block: 'center' });
-  }, [current, query]);
+  }, [current, query, panel]);
+
+  const line = data?.segments[current];
+  const marked = !!line && marks.some((m) => m.start === line.start);
+  const next = failed ? undefined : neighbour(moments, now ?? -1, 1);
+  const previous = failed ? undefined : neighbour(moments, now ?? 0, -1);
+  const keys: Record<string, (() => void) | undefined> = {
+    ' ': failed ? undefined : () => tell({ toggle: true }),
+    k: failed ? undefined : () => tell({ toggle: true }),
+    arrowleft: failed || now === undefined ? undefined : () => watchFrom(Math.max(0, now - 5)),
+    arrowright: failed || now === undefined ? undefined : () => watchFrom(Math.min(length, now + 5)),
+    n: next === undefined ? undefined : () => watchFrom(next),
+    p: previous === undefined ? undefined : () => watchFrom(previous),
+    h: line && (() => void mark(line)),
+    '/': data ? () => { setChosen('transcript'); setTimeout(() => search.current?.focus()); } : undefined,
+  };
+  const pressed = useRef(keys);
+  useEffect(() => { pressed.current = keys; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const on = e.target as HTMLElement;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || on.closest('input:not([type=checkbox]), textarea, select')) return;
+      // Space presses the button that has the focus.
+      if (e.key === ' ' && on.closest('button, input')) return;
+      const run = pressed.current[e.key.toLowerCase()];
+      if (!run) return;
+      e.preventDefault();
+      if (!e.repeat || e.key.startsWith('Arrow')) run();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const words = query.trim().toLowerCase();
   const lines = data?.segments.map((s, i) => ({ ...s, i })).filter((s) => !words || s.text.toLowerCase().includes(words)) ?? [];
   return (
     <>
       <div className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
-        <div className="relative aspect-video w-full shrink-0 bg-black">
+        <div
+          className="relative aspect-video w-full shrink-0 bg-black"
+          // Keys pressed in the player stay in the player. Once the pointer leaves it, they are the app's again.
+          onPointerLeave={(e) => {
+            if (document.activeElement === frame.current && !document.fullscreenElement) e.currentTarget.closest<HTMLElement>('[role=dialog]')?.focus();
+          }}
+        >
           {failed ? (
             <div role="alert" className="absolute inset-0 grid place-content-center justify-items-center gap-4 p-6 text-center text-white">
               <p>{failed}</p>
@@ -209,57 +262,86 @@ function Body({ videoId, title, seconds }: Moment) {
         {length > 0 && (moments.length > 0 || marks.length > 0) && (
           <div className="px-5 pb-3"><Timeline length={length} moments={moments} highlights={marks} now={now} onSeek={watchFrom} /></div>
         )}
-        {moments.length > 0 ? (
-          <section aria-label="Key moments" className="px-5 pb-5">
-            {!failed && <Check label={`Play only the key moments (${hoursMinutes(moments.reduce((n, m) => n + m.end - m.start, 0))} of ${hoursMinutes(length)})`} checked={onlyKey} onChange={(on) => { setOnlyKey(on); if (on) { const next = nextStop(moments, now ?? 0); if (next !== null) seek(next === 'end' ? moments[0].start : next); } }} />}
-            <ol className="mt-2 -ml-2">
-              {moments.map((m) => (
-                <li key={m.start}>
-                  <button type="button" onClick={() => watchFrom(m.start)} className="flex w-full gap-3 rounded-md px-2 py-1 text-left hover:bg-accent">
-                    <span className="w-11 shrink-0 text-right text-moment">{clock(m.start)}</span><span className="min-w-0">{m.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : data && key.present && length > 180 && (
-          <div className="px-5 pb-5">
-            <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
+        {data && (
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+            {moments.length > 0 ? !failed && (
+              <>
+                <Button size="icon" variant="secondary" className="size-8" title="Previous moment (P)" aria-label="Previous moment" disabled={previous === undefined} onClick={keys.p}><SkipBack /></Button>
+                <Button size="sm" variant="secondary" disabled={next === undefined} onClick={keys.n}><SkipForward />Next moment<Key>N</Key></Button>
+              </>
+            ) : key.present && length > 180 && (
+              <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
+            )}
+            {line && <Button size="sm" variant="secondary" aria-pressed={marked} aria-label="Highlight the line being said" title={line.text} onClick={keys.h}><Bookmark className={cn(marked && 'fill-current text-primary')} />{marked ? 'Highlighted' : 'Highlight this line'}<Key>H</Key></Button>}
           </div>
         )}
       </div>
-      <section aria-label="Transcript" className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
-        <h3 className="px-4 text-base">Transcript</h3>
-        {data && <div className="px-4"><Input className="bg-background" placeholder="Search in this transcript" aria-label="Search in this transcript" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
-        {error && <div className="space-y-4 px-4 text-xs"><Notice className="text-sm">{error.message}</Notice>{error.code === 'no_captions' && <SpeechButton videoId={videoId} onDone={() => void load()} />}</div>}
-        {!data && !error && <div className="px-4"><Busy>Reading captions</Busy></div>}
-        {data && (
-          <ol
-            className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
-            onPointerEnter={() => { reading.current = true; }}
-            onPointerLeave={() => { reading.current = false; }}
-          >
-            {lines.map((s) => (
-              <li key={s.i} ref={s.i === current ? here : undefined} className="group relative">
-                <button
-                  type="button"
-                  aria-current={s.i === current || undefined}
-                  onClick={() => watchFrom(s.start)}
-                  className={cn('flex w-full gap-3 rounded-md px-2 py-1 pr-8 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface hover:bg-moment-surface')}
-                >
-                  <span className="w-11 shrink-0 text-right text-moment">{clock(s.start)}</span>
-                  <span className="min-w-0">{s.text}</span>
-                </button>
-                <MarkButton text={s.text} mark={marks.find((m) => m.start === s.start)} onMark={() => void mark(s)} onNote={note} />
-              </li>
+      <section aria-label={panel === 'moments' ? 'Key moments' : 'Transcript'} className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
+        {moments.length > 0 ? (
+          <div role="tablist" aria-label="Beside the video" className="flex gap-5 border-b px-4">
+            {([['moments', 'Key moments'], ['transcript', 'Transcript']] as const).map(([id, label]) => (
+              <button
+                key={id} type="button" role="tab" aria-selected={panel === id} onClick={() => setChosen(id)}
+                className={cn('-mb-px border-b-2 border-transparent pb-2 font-medium text-muted-foreground hover:text-foreground', panel === id && 'border-primary text-foreground')}
+              >
+                {label}{' '}{id === 'moments' && <span className="ml-1 font-normal text-muted-foreground">{moments.length}</span>}
+              </button>
             ))}
-            {words && !lines.length && <li className="px-2 py-6 text-center text-muted-foreground">No line contains “{query}”.</li>}
-          </ol>
+          </div>
+        ) : <h3 className="px-4 text-base">Transcript</h3>}
+        {panel === 'moments' ? (
+          <>
+            {!failed && <div className="px-4"><Check label="Play only the key moments" hint={`${hoursMinutes(moments.reduce((n, m) => n + m.end - m.start, 0))} of ${hoursMinutes(length)}`} checked={onlyKey} onChange={playOnly} /></div>}
+            <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+              {moments.map((m) => {
+                const on = now !== undefined && now >= m.start && now < m.end;
+                return (
+                  <li key={m.start}>
+                    <button type="button" aria-current={on || undefined} onClick={() => watchFrom(m.start)} className={cn('flex w-full gap-3 rounded-md px-2 py-2 text-left leading-relaxed hover:bg-accent', on && 'bg-moment-surface hover:bg-moment-surface')}>
+                      <span className="w-11 shrink-0 text-right text-moment">{clock(m.start)}</span>
+                      <span className="min-w-0"><span className="block font-medium">{m.title}</span><span className="block text-xs text-muted-foreground">Until {clock(m.end)}</span></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ) : (
+          <>
+            {data && <div className="px-4"><Input ref={search} className="bg-background" placeholder="Search in this transcript" aria-label="Search in this transcript" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
+            {error && <div className="space-y-4 px-4 text-xs"><Notice className="text-sm">{error.message}</Notice>{error.code === 'no_captions' && <SpeechButton videoId={videoId} onDone={() => void load()} />}</div>}
+            {!data && !error && <div className="px-4"><Busy>Reading captions</Busy></div>}
+            {data && (
+              <ol
+                className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+                onPointerEnter={() => { reading.current = true; }}
+                onPointerLeave={() => { reading.current = false; }}
+              >
+                {lines.map((s) => (
+                  <li key={s.i} ref={s.i === current ? here : undefined} className="group relative">
+                    <button
+                      type="button"
+                      aria-current={s.i === current || undefined}
+                      onClick={() => watchFrom(s.start)}
+                      className={cn('flex w-full gap-3 rounded-md px-2 py-1 pr-8 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface hover:bg-moment-surface')}
+                    >
+                      <span className="w-11 shrink-0 text-right text-moment">{clock(s.start)}</span>
+                      <span className="min-w-0">{s.text}</span>
+                    </button>
+                    <MarkButton text={s.text} mark={marks.find((m) => m.start === s.start)} onMark={() => void mark(s)} onNote={note} />
+                  </li>
+                ))}
+                {words && !lines.length && <li className="px-2 py-6 text-center text-muted-foreground">No line contains “{query}”.</li>}
+              </ol>
+            )}
+          </>
         )}
       </section>
     </>
   );
 }
+
+const Key = ({ children }: { children: ReactNode }) => <kbd aria-hidden className="ml-1 rounded border border-input px-1.5 font-sans text-xs leading-4 font-normal text-muted-foreground">{children}</kbd>;
 
 function MarkButton({ text, mark, onMark, onNote }: { text: string; mark?: Highlight; onMark: () => void; onNote: (id: string, note: string) => Promise<void> }) {
   return (
