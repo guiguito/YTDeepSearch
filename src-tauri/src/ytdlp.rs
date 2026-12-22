@@ -1,0 +1,471 @@
+use crate::error::{AppError, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::RwLock,
+    time::Duration,
+};
+use tokio::{process::Command, sync::Semaphore};
+
+const RELEASES: &str = "https://github.com/yt-dlp/yt-dlp/releases";
+const TIMEOUT: Duration = Duration::from_secs(60);
+
+#[cfg(target_os = "macos")]
+const BUILD: (&str, &str) = ("yt-dlp_macos.zip", "yt-dlp_macos");
+#[cfg(all(windows, target_arch = "x86_64"))]
+const BUILD: (&str, &str) = ("yt-dlp_win.zip", "yt-dlp.exe");
+#[cfg(all(windows, target_arch = "aarch64"))]
+const BUILD: (&str, &str) = ("yt-dlp_win_arm64.zip", "yt-dlp_arm64.exe");
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const BUILD: (&str, &str) = ("yt-dlp_linux.zip", "yt-dlp_linux");
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+const BUILD: (&str, &str) = ("yt-dlp_linux_aarch64.zip", "yt-dlp_linux_aarch64");
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Segment {
+    pub text: String,
+    pub start: f64,
+    pub duration: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Transcript {
+    pub video_id: String,
+    pub language: String,
+    /// Machine-made captions, as opposed to captions the creator uploaded.
+    pub auto: bool,
+    pub segments: Vec<Segment>,
+    /// Full metadata, which search results lack (likes, exact date, description).
+    pub video: Value,
+}
+
+pub struct YtDlp {
+    /// Folder shipped with the app.
+    bundled: PathBuf,
+    /// Newer copies downloaded by the user, one folder per version.
+    updates: PathBuf,
+    exe: RwLock<PathBuf>,
+    slots: Semaphore,
+}
+
+pub fn valid_id(id: &str) -> bool {
+    id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Accepts a bare id or any common YouTube link.
+pub fn parse_video_id(input: &str) -> Option<String> {
+    let s = input.trim();
+    if valid_id(s) {
+        return Some(s.into());
+    }
+    let rest = s.strip_prefix("https://").or_else(|| s.strip_prefix("http://")).unwrap_or(s);
+    let (host, path) = rest.split_once('/')?;
+    let host = host.strip_prefix("www.").or_else(|| host.strip_prefix("m.")).or_else(|| host.strip_prefix("music.")).unwrap_or(host);
+    let first = |p: &str| p.split(['?', '&', '#', '/']).next().unwrap_or("").to_string();
+    let id = match host {
+        "youtu.be" => first(path),
+        "youtube.com" | "youtube-nocookie.com" => {
+            if let Some(p) = ["shorts/", "live/", "embed/", "v/"].iter().find_map(|k| path.strip_prefix(k)) {
+                first(p)
+            } else {
+                let query = path.split_once('?')?.1;
+                first(query.split('&').find_map(|kv| kv.strip_prefix("v="))?)
+            }
+        }
+        _ => return None,
+    };
+    valid_id(&id).then_some(id)
+}
+
+fn clock(seconds: i64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
+/// yt-dlp's record -> the shape the UI uses. Also drops live streams and removed videos (no duration).
+pub fn to_video(v: &Value) -> Option<Value> {
+    let id = v["id"].as_str().filter(|i| valid_id(i))?;
+    let duration = v["duration"].as_f64()? as i64;
+    Some(json!({
+        "id": id,
+        "title": v["title"].as_str().unwrap_or("Untitled"),
+        "description": v["description"].as_str().unwrap_or("").chars().take(1000).collect::<String>(),
+        "thumbnail": format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"),
+        "channelName": v["channel"].as_str().or(v["uploader"].as_str()).unwrap_or("Unknown channel"),
+        "channelId": v["channel_id"].as_str().unwrap_or(""),
+        "duration": clock(duration),
+        "viewCount": v["view_count"].as_i64().unwrap_or(0),
+        "likeCount": v["like_count"].as_i64(),
+        "subscriberCount": v["channel_follower_count"].as_i64(),
+        "publishedAt": v["timestamp"].as_i64().map(|t| t * 1000),
+        "url": format!("https://www.youtube.com/watch?v={id}"),
+    }))
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Track {
+    pub key: String,
+    pub auto: bool,
+}
+
+/// Picks captions in the language actually spoken. YouTube also lists a machine
+/// translation per language, and answers those with HTTP 429, so they are never chosen
+/// while an original exists.
+pub fn pick_track(info: &Value) -> Option<Track> {
+    let keys = |k: &str| -> Vec<String> {
+        info[k].as_object().into_iter().flat_map(|o| o.keys().cloned()).filter(|k| k != "live_chat").collect()
+    };
+    let (manual, auto) = (keys("subtitles"), keys("automatic_captions"));
+    let base = |s: &str| s.split('-').next().unwrap_or(s).to_string();
+    let originals: Vec<&String> = auto.iter().filter(|k| k.ends_with("-orig")).collect();
+    // Without a declared language, a single original track identifies it.
+    let lang = info["language"].as_str().map(String::from).or_else(|| match originals.as_slice() {
+        [only] => only.strip_suffix("-orig").map(String::from),
+        _ => None,
+    });
+    let track = |key: &String, auto| Some(Track { key: key.clone(), auto });
+
+    if let Some(lang) = &lang {
+        if let Some(k) = manual.iter().find(|k| *k == lang).or_else(|| manual.iter().find(|k| base(k) == base(lang))) {
+            return track(k, false);
+        }
+        for want in [format!("{lang}-orig"), format!("{}-orig", base(lang))] {
+            if let Some(k) = auto.iter().find(|k| **k == want) {
+                return track(k, true);
+            }
+        }
+        if originals.is_empty() {
+            if let Some(k) = auto.iter().find(|k| *k == lang).or_else(|| auto.iter().find(|k| **k == base(lang))) {
+                return track(k, true);
+            }
+        }
+    }
+    let english = |k: &&String| base(k) == "en";
+    manual
+        .iter()
+        .find(english)
+        .or(manual.first())
+        .and_then(|k| track(k, false))
+        .or_else(|| originals.iter().copied().find(english).or(originals.first().copied()).and_then(|k| track(k, true)))
+}
+
+pub fn parse_json3(v: &Value) -> Vec<Segment> {
+    v["events"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let raw: String = e["segs"].as_array()?.iter().filter_map(|s| s["utf8"].as_str()).collect();
+            let text = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+            (!text.is_empty()).then(|| Segment {
+                text,
+                start: e["tStartMs"].as_f64().unwrap_or(0.0) / 1000.0,
+                duration: e["dDurationMs"].as_f64().unwrap_or(0.0) / 1000.0,
+            })
+        })
+        .collect()
+}
+
+fn explain(stderr: &str) -> AppError {
+    let line = stderr.lines().rev().find(|l| l.contains("ERROR")).unwrap_or(stderr.lines().last().unwrap_or("")).trim();
+    let has = |needles: &[&str]| needles.iter().any(|n| stderr.contains(n));
+    if has(&["429", "Too Many Requests", "confirm you’re not a bot", "confirm you're not a bot"]) {
+        AppError::new("youtube_busy", "YouTube is limiting requests from your connection. Wait a few minutes and try again.")
+    } else if has(&["Failed to resolve", "getaddrinfo", "Network is unreachable", "Connection refused", "timed out", "No route to host"]) {
+        AppError::new("network", "Could not reach YouTube. Check your internet connection.")
+    } else if has(&["Private video", "Video unavailable", "This video is unavailable", "removed", "members-only", "not available"]) {
+        AppError::new("video_unavailable", "This video is private, removed or not available in your region.")
+    } else if has(&["confirm your age"]) {
+        AppError::new("video_unavailable", "This video is age-restricted, so its captions can't be read.")
+    } else {
+        let detail: String = line.trim_start_matches("ERROR:").trim().chars().take(200).collect();
+        AppError::new("ytdlp", format!("YouTube reader failed: {detail}. Updating it in Settings often fixes this."))
+    }
+}
+
+fn version_in(dir: &Path) -> Option<String> {
+    let v = fs::read_to_string(dir.join("VERSION")).ok()?;
+    v.split_whitespace().next().map(String::from)
+}
+
+impl YtDlp {
+    pub fn new(bundled: PathBuf, updates: PathBuf) -> Self {
+        let me = Self { bundled, updates, exe: RwLock::default(), slots: Semaphore::new(4) };
+        me.select();
+        me
+    }
+    /// For tests and debugging: always run this executable.
+    pub fn with_exe(exe: PathBuf) -> Self {
+        Self { bundled: PathBuf::new(), updates: PathBuf::new(), exe: RwLock::new(exe), slots: Semaphore::new(4) }
+    }
+
+    /// Uses the newest copy: a downloaded update, or the bundled one after an app upgrade.
+    /// Versions are dates (2026.12.12), so text order is time order.
+    fn select(&self) {
+        let mut best = (version_in(&self.bundled).unwrap_or_default(), self.bundled.clone());
+        for e in fs::read_dir(&self.updates).into_iter().flatten().flatten() {
+            if let Some(v) = version_in(&e.path()).filter(|v| *v > best.0) {
+                best = (v, e.path());
+            }
+        }
+        *self.exe.write().unwrap_or_else(|e| e.into_inner()) = best.1.join(BUILD.1);
+    }
+
+    fn exe(&self) -> PathBuf {
+        self.exe.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    async fn run(&self, args: &[&str]) -> Result<Vec<u8>> {
+        let _slot = self.slots.acquire().await.map_err(|_| AppError::new("ytdlp", "The app is closing."))?;
+        run_exe(&self.exe(), args).await
+    }
+
+    pub async fn version(&self) -> Result<String> {
+        Ok(String::from_utf8_lossy(&self.run(&["--version"]).await?).trim().into())
+    }
+
+    pub async fn search(&self, query: &str, offset: usize, limit: usize) -> Result<Vec<Value>> {
+        let (from, to) = (offset + 1, offset + limit);
+        let out = self
+            .run(&[
+                "--flat-playlist",
+                "-J",
+                "--extractor-args",
+                "youtubetab:approximate_date",
+                "--playlist-items",
+                &format!("{from}-{to}"),
+                "--",
+                &format!("ytsearch{to}:{query}"),
+            ])
+            .await?;
+        let v: Value = serde_json::from_slice(&out)?;
+        Ok(v["entries"].as_array().into_iter().flatten().filter_map(to_video).collect())
+    }
+
+    async fn info(&self, id: &str) -> Result<Value> {
+        if !valid_id(id) {
+            return Err(AppError::new("bad_link", "That is not a YouTube video link or id."));
+        }
+        let out = self.run(&["--skip-download", "-J", "--", &format!("https://www.youtube.com/watch?v={id}")]).await?;
+        Ok(serde_json::from_slice(&out)?)
+    }
+
+    pub async fn video(&self, id: &str) -> Result<Value> {
+        to_video(&self.info(id).await?).ok_or_else(|| AppError::new("video_unavailable", "Live streams and upcoming videos can't be used yet."))
+    }
+
+    pub async fn transcript(&self, id: &str) -> Result<Transcript> {
+        let info = self.info(id).await?;
+        let none = || AppError::new("no_captions", "This video has no captions.");
+        let track = pick_track(&info).ok_or_else(none)?;
+        let dir = tempfile::tempdir()?;
+        let info_file = dir.path().join("info.json");
+        fs::write(&info_file, serde_json::to_vec(&info)?)?;
+        let output = dir.path().join("captions.%(ext)s");
+        self.run(&[
+            "--load-info-json",
+            &info_file.to_string_lossy(),
+            "--skip-download",
+            // A video whose formats need a login can still have readable captions.
+            "--ignore-no-formats-error",
+            if track.auto { "--write-auto-subs" } else { "--write-subs" },
+            "--sub-langs",
+            &regex_escape(&track.key),
+            "--sub-format",
+            "json3",
+            "-o",
+            &output.to_string_lossy(),
+        ])
+        .await?;
+        let file = fs::read_dir(dir.path())?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "json3")).ok_or_else(none)?;
+        let segments = parse_json3(&serde_json::from_slice(&fs::read(file)?)?);
+        if segments.is_empty() {
+            return Err(none());
+        }
+        Ok(Transcript {
+            video_id: id.into(),
+            language: track.key.trim_end_matches("-orig").into(),
+            auto: track.auto,
+            segments,
+            video: to_video(&info).unwrap_or(Value::Null),
+        })
+    }
+
+    pub async fn latest(&self, http: &reqwest::Client) -> Result<String> {
+        // The web redirect carries the tag and, unlike the API, is not rate limited.
+        let res = http.get(format!("{RELEASES}/latest")).timeout(Duration::from_secs(20)).send().await?.error_for_status()?;
+        let tag = res.url().path().rsplit('/').next().unwrap_or("").to_string();
+        if tag.len() < 10 || !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            return Err(AppError::new("update", "Could not read the latest version."));
+        }
+        Ok(tag)
+    }
+
+    /// Downloads, verifies and tries the latest release before switching to it.
+    pub async fn update(&self, http: &reqwest::Client) -> Result<String> {
+        let tag = self.latest(http).await?;
+        if self.version().await.is_ok_and(|v| v >= tag) {
+            return Ok(tag);
+        }
+        let get = |name: &str| http.get(format!("{RELEASES}/download/{tag}/{name}")).timeout(Duration::from_secs(300)).send();
+        let sums = get("SHA2-256SUMS").await?.error_for_status()?.text().await?;
+        let archive = get(BUILD.0).await?.error_for_status()?.bytes().await?;
+        verify(&archive, &sums, BUILD.0)?;
+
+        fs::create_dir_all(&self.updates)?;
+        let staging = tempfile::Builder::new().prefix(".new-").tempdir_in(&self.updates)?;
+        zip::ZipArchive::new(std::io::Cursor::new(&archive[..]))?.extract(staging.path())?;
+        let exe = staging.path().join(BUILD.1);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&exe, fs::Permissions::from_mode(0o755))?;
+        }
+        run_exe(&exe, &["--version"]).await?;
+        fs::write(staging.path().join("VERSION"), &tag)?;
+        let dest = self.updates.join(&tag);
+        if dest.exists() {
+            fs::remove_dir_all(&dest)?;
+        }
+        fs::rename(staging.keep(), &dest)?;
+        self.select();
+        // Older downloads are dead weight (about 130 MB each). One still in use just stays until next time.
+        for e in fs::read_dir(&self.updates)?.flatten().filter(|e| e.path() != dest) {
+            let _ = fs::remove_dir_all(e.path());
+        }
+        Ok(tag)
+    }
+}
+
+/// --sub-langs takes regular expressions.
+fn regex_escape(s: &str) -> String {
+    s.chars().flat_map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { vec![c] } else { vec!['\\', c] }).collect()
+}
+
+fn verify(bytes: &[u8], sums: &str, name: &str) -> Result<()> {
+    let actual: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let listed = sums.lines().filter_map(|l| l.split_once(char::is_whitespace)).find(|(_, n)| n.trim() == name).map(|(h, _)| h);
+    if listed != Some(actual.as_str()) {
+        return Err(AppError::new("update", "The download did not match its checksum, so it was discarded."));
+    }
+    Ok(())
+}
+
+async fn run_exe(exe: &Path, args: &[&str]) -> Result<Vec<u8>> {
+    let mut cmd = Command::new(exe);
+    cmd.args(["--ignore-config", "--no-update", "--no-warnings", "--socket-timeout", "20", "--retries", "2"])
+        .args(args)
+        .stdin(Stdio::null())
+        .env("PYTHONIOENCODING", "utf-8")
+        // Set by AppImage launchers; would make yt-dlp load the wrong libraries.
+        .env_remove("LD_LIBRARY_PATH")
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000); // no console window
+    let out = tokio::time::timeout(TIMEOUT, cmd.output())
+        .await
+        .map_err(|_| AppError::new("network", "YouTube took too long to answer. Try again."))?
+        .map_err(|e| AppError::new("ytdlp", format!("The YouTube reader could not start: {e}")))?;
+    if !out.status.success() {
+        return Err(explain(&String::from_utf8_lossy(&out.stderr)));
+    }
+    Ok(out.stdout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_every_common_link() {
+        for s in [
+            "dQw4w9WgXcQ",
+            " https://www.youtube.com/watch?v=dQw4w9WgXcQ ",
+            "https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&t=3s",
+            "youtu.be/dQw4w9WgXcQ?si=x",
+            "https://youtube.com/shorts/dQw4w9WgXcQ",
+            "https://www.youtube.com/live/dQw4w9WgXcQ?x=1",
+        ] {
+            assert_eq!(parse_video_id(s).as_deref(), Some("dQw4w9WgXcQ"), "{s}");
+        }
+        for s in ["", "hello", "https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=../../etc", "--exec=rm"] {
+            assert_eq!(parse_video_id(s), None, "{s}");
+        }
+    }
+
+    fn info(lang: Option<&str>, subs: &[&str], auto: &[&str]) -> Value {
+        let m = |k: &[&str]| k.iter().map(|k| (k.to_string(), json!([]))).collect::<serde_json::Map<_, _>>();
+        json!({"language": lang, "subtitles": m(subs), "automatic_captions": m(auto)})
+    }
+    fn pick(lang: Option<&str>, subs: &[&str], auto: &[&str]) -> Option<(String, bool)> {
+        pick_track(&info(lang, subs, auto)).map(|t| (t.key, t.auto))
+    }
+
+    #[test]
+    fn picks_the_spoken_language_and_never_a_translation() {
+        let some = |k: &str, a| Some((k.to_string(), a));
+        assert_eq!(pick(Some("en"), &["de-DE", "en", "ja"], &["en", "en-orig"]), some("en", false));
+        assert_eq!(pick(Some("en-US"), &[], &["de", "en", "en-orig", "fr-orig"]), some("en-orig", true));
+        assert_eq!(pick(None, &[], &["en", "fr", "fr-orig"]), some("fr-orig", true));
+        assert_eq!(pick(Some("fr"), &["en"], &["en", "fr-orig"]), some("fr-orig", true));
+        assert_eq!(pick(Some("pt"), &["pt-BR"], &[]), some("pt-BR", false));
+        assert_eq!(pick(Some("ko"), &["en", "fr"], &[]), some("en", false));
+        assert_eq!(pick(None, &["live_chat"], &["en", "fr"]), None);
+        assert_eq!(pick(None, &[], &[]), None);
+    }
+
+    #[test]
+    fn json3_becomes_clean_segments() {
+        let v = json!({"events": [
+            {"tStartMs": 0, "id": 1},
+            {"tStartMs": 719, "dDurationMs": 4001, "segs": [{"utf8": "in this"}, {"utf8": " video\nwe"}]},
+            {"tStartMs": 2470, "aAppend": 1, "segs": [{"utf8": "\n"}]},
+        ]});
+        assert_eq!(parse_json3(&v), [Segment { text: "in this video we".into(), start: 0.719, duration: 4.001 }]);
+    }
+
+    #[test]
+    fn live_and_removed_entries_are_dropped() {
+        assert!(to_video(&json!({"id": "dQw4w9WgXcQ", "title": "live", "duration": null})).is_none());
+        let v = to_video(&json!({"id": "dQw4w9WgXcQ", "title": "x", "duration": 3723.0, "timestamp": 5})).unwrap();
+        assert_eq!((v["duration"].as_str(), v["publishedAt"].as_i64()), (Some("1:02:03"), Some(5000)));
+    }
+
+    #[test]
+    fn errors_are_explained() {
+        for (s, code) in [
+            ("ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests", "youtube_busy"),
+            ("ERROR: [youtube] x: Private video. Sign in", "video_unavailable"),
+            ("ERROR: Failed to resolve 'www.youtube.com'", "network"),
+            ("ERROR: something new", "ytdlp"),
+        ] {
+            assert_eq!(explain(s).code, code, "{s}");
+        }
+    }
+
+    #[test]
+    fn tampered_downloads_are_refused() {
+        let sums = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  a.zip\n";
+        assert!(verify(b"abc", sums, "a.zip").is_ok());
+        assert!(verify(b"abd", sums, "a.zip").is_err());
+        assert!(verify(b"abc", sums, "b.zip").is_err());
+    }
+
+    #[test]
+    fn newest_copy_wins() {
+        let d = tempfile::tempdir().unwrap();
+        let (b, u) = (d.path().join("bundled"), d.path().join("updates"));
+        for (dir, v) in [(b.clone(), "2026.12.12 x.zip"), (u.join("a"), "2026.10.01"), (u.join("b"), "2027.01.02")] {
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("VERSION"), v).unwrap();
+        }
+        assert_eq!(YtDlp::new(b.clone(), u.clone()).exe(), u.join("b").join(BUILD.1));
+        fs::remove_dir_all(u.join("b")).unwrap();
+        assert_eq!(YtDlp::new(b.clone(), u).exe(), b.join(BUILD.1));
+    }
+}

@@ -48,3 +48,10 @@ lib/db/
 
 # Firebase service account key (NEVER commit!)
 serviceKey.json
+
+# tauri
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/resources/
+/test-results/
+/playwright-report/

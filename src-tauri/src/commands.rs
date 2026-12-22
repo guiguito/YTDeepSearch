@@ -1,0 +1,335 @@
+//! What the UI may ask for. Thin: validate, delegate, shape the answer.
+use crate::{
+    backup,
+    db::*,
+    debug_env,
+    error::{AppError, Result},
+    openrouter::{Delta, KeyInfo, Model, TextRequest, TextResult, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL},
+    ytdlp::{parse_video_id, valid_id, Transcript},
+    App,
+};
+use base64::Engine;
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::{fs, path::PathBuf, time::Duration};
+use tauri::{ipc::Channel, AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+use tokio_util::sync::CancellationToken;
+
+type S<'a> = State<'a, App>;
+const DAY: i64 = 86_400_000;
+
+// --- settings and key ---
+
+#[tauri::command]
+pub fn settings_get(app: S) -> Result<Value> {
+    Ok(app.db.setting("app")?.unwrap_or(json!({})))
+}
+#[tauri::command]
+pub fn settings_set(app: S, settings: Value) -> Result<()> {
+    app.db.set_setting("app", &settings)
+}
+fn model(app: &App, field: &str, fallback: &str) -> Result<String> {
+    let s = app.db.setting("app")?.unwrap_or(Value::Null);
+    Ok(s[field].as_str().filter(|m| !m.is_empty()).unwrap_or(fallback).into())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyStatus {
+    present: bool,
+    /// Last four characters, so two keys can be told apart.
+    hint: Option<String>,
+}
+#[tauri::command]
+pub async fn key_status(app: S<'_>) -> Result<KeyStatus> {
+    let key = app.keys.get()?;
+    let hint = key.as_deref().filter(|k| k.len() > 12).and_then(|k| k.get(k.len() - 4..)).map(String::from);
+    Ok(KeyStatus { present: key.is_some(), hint })
+}
+/// Saved only once OpenRouter accepts it.
+#[tauri::command]
+pub async fn key_set(app: S<'_>, key: String) -> Result<KeyInfo> {
+    let key = key.trim().to_string();
+    if key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(AppError::new("invalid_key", "That does not look like an OpenRouter key."));
+    }
+    let info = app.router.key_info(&key).await?;
+    app.keys.set(Some(key))?;
+    Ok(info)
+}
+#[tauri::command]
+pub async fn key_remove(app: S<'_>) -> Result<()> {
+    app.keys.set(None)
+}
+#[tauri::command]
+pub async fn key_info(app: S<'_>) -> Result<KeyInfo> {
+    app.router.key_info(&app.keys.require()?).await
+}
+
+// --- models ---
+
+/// Cached for a day, and used however old it is when offline.
+#[tauri::command]
+pub async fn models_list(app: S<'_>, refresh: bool) -> Result<Vec<Model>> {
+    let cached = app.db.setting("models")?;
+    let read = |v: &Value| serde_json::from_value::<Vec<Model>>(v["models"].clone()).ok().filter(|m| !m.is_empty());
+    if let Some(v) = &cached {
+        if !refresh && now() - v["at"].as_i64().unwrap_or(0) < DAY {
+            if let Some(m) = read(v) {
+                return Ok(m);
+            }
+        }
+    }
+    match app.router.models().await {
+        Ok(m) => {
+            app.db.set_setting("models", &json!({ "at": now(), "models": m }))?;
+            Ok(m)
+        }
+        Err(e) => cached.as_ref().and_then(read).ok_or(e),
+    }
+}
+#[tauri::command]
+pub async fn image_price(app: S<'_>, model: String) -> Result<Option<f64>> {
+    app.router.image_price(&model).await
+}
+
+// --- AI ---
+
+#[tauri::command]
+pub async fn text_generate(app: S<'_>, request: TextRequest, on_delta: Channel<Delta>) -> Result<TextResult> {
+    let model = model(&app, "textModel", DEFAULT_TEXT_MODEL)?;
+    let token = CancellationToken::new();
+    let id = request.request_id.clone();
+    let running = || app.running.lock().unwrap_or_else(|e| e.into_inner());
+    running().insert(id.clone(), token.clone());
+    let out = app
+        .router
+        .text(&app.db, &app.keys, &model, &request, token, move |d| {
+            let _ = on_delta.send(d);
+        })
+        .await;
+    running().remove(&id);
+    out
+}
+#[tauri::command]
+pub fn text_stop(app: S, request_id: String) {
+    if let Some(t) = app.running.lock().unwrap_or_else(|e| e.into_inner()).get(&request_id) {
+        t.cancel();
+    }
+}
+
+fn with_path(app: &App, mut img: Image) -> Image {
+    img.file = app.images.join(&img.file).to_string_lossy().into();
+    img
+}
+fn with_paths(app: &App, mut c: Content) -> Content {
+    c.images = c.images.into_iter().map(|i| with_path(app, i)).collect();
+    c
+}
+
+#[tauri::command]
+pub async fn image_generate(app: S<'_>, content_id: String, prompt: String, aspect: Option<String>) -> Result<Image> {
+    let project = app.db.content(&content_id)?.project_id;
+    let model = model(&app, "imageModel", DEFAULT_IMAGE_MODEL)?;
+    let (bytes, ext, _) = app.router.image(&app.db, &app.keys, &model, &prompt, aspect.as_deref(), project).await?;
+    let file = format!("{}.{ext}", new_id());
+    fs::write(app.images.join(&file), bytes)?;
+    Ok(with_path(&app, app.db.add_image(&content_id, &file, &prompt, &model)?))
+}
+
+// --- projects and chat ---
+
+#[tauri::command]
+pub fn projects_list(app: S) -> Result<Vec<Project>> {
+    app.db.projects()
+}
+#[tauri::command]
+pub fn project_open(app: S, id: String) -> Result<Project> {
+    app.db.open_project(&id)
+}
+#[tauri::command]
+pub fn project_create(app: S, name: String, topic: String, videos: Value) -> Result<Project> {
+    app.db.create_project(&name, &topic, &videos)
+}
+#[tauri::command]
+pub fn project_update(app: S, id: String, patch: ProjectPatch) -> Result<()> {
+    app.db.update_project(&id, &patch)
+}
+#[tauri::command]
+pub fn project_delete(app: S, id: String) -> Result<()> {
+    app.db.delete_project(&id)
+}
+#[tauri::command]
+pub fn messages_list(app: S, project_id: String) -> Result<Vec<Message>> {
+    app.db.messages(&project_id)
+}
+#[tauri::command]
+pub fn message_add(app: S, message: Message) -> Result<Message> {
+    app.db.add_message(message)
+}
+#[tauri::command]
+pub fn messages_clear(app: S, project_id: String) -> Result<()> {
+    app.db.clear_messages(&project_id)
+}
+
+// --- library ---
+
+#[tauri::command]
+pub fn contents_list(app: S, project_id: Option<String>) -> Result<Vec<Content>> {
+    Ok(app.db.contents(project_id.as_deref())?.into_iter().map(|c| with_paths(&app, c)).collect())
+}
+#[tauri::command]
+pub fn content_get(app: S, id: String) -> Result<Content> {
+    Ok(with_paths(&app, app.db.content(&id)?))
+}
+#[tauri::command]
+pub fn content_create(app: S, content: NewContent) -> Result<Content> {
+    app.db.create_content(&content)
+}
+#[tauri::command]
+pub fn content_save(app: S, id: String, content: String, note: String) -> Result<Content> {
+    Ok(with_paths(&app, app.db.save_version(&id, &content, &note)?))
+}
+#[tauri::command]
+pub fn content_rename(app: S, id: String, title: String) -> Result<()> {
+    app.db.rename_content(&id, &title)
+}
+#[tauri::command]
+pub fn content_delete(app: S, id: String) -> Result<()> {
+    for f in app.db.delete_content(&id)? {
+        let _ = fs::remove_file(app.images.join(f));
+    }
+    Ok(())
+}
+#[tauri::command]
+pub fn image_set_cover(app: S, content_id: String, image_id: String) -> Result<()> {
+    app.db.set_cover(&content_id, &image_id)
+}
+#[tauri::command]
+pub fn image_delete(app: S, id: String) -> Result<()> {
+    let _ = fs::remove_file(app.images.join(app.db.delete_image(&id)?));
+    Ok(())
+}
+
+// --- search history and usage ---
+
+#[tauri::command]
+pub fn searches_list(app: S) -> Result<Vec<String>> {
+    app.db.searches()
+}
+#[tauri::command]
+pub fn searches_clear(app: S) -> Result<()> {
+    app.db.clear_searches()
+}
+#[tauri::command]
+pub fn usage_log(app: S, filter: UsageFilter) -> Result<UsagePage> {
+    app.db.usage_log(&filter)
+}
+#[tauri::command]
+pub fn usage_summary(app: S, filter: UsageFilter) -> Result<UsageSummary> {
+    app.db.usage_summary(&filter)
+}
+
+// --- YouTube ---
+
+#[tauri::command]
+pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: bool) -> Result<Vec<Value>> {
+    let query = query.trim();
+    if query.is_empty() || query.len() > 300 {
+        return Err(AppError::new("bad_query", "Type something to search for."));
+    }
+    if remember {
+        app.db.add_search(query)?;
+    }
+    app.ytdlp.search(query, offset.min(200), 12).await
+}
+#[tauri::command]
+pub async fn youtube_video(app: S<'_>, input: String) -> Result<Value> {
+    let id = parse_video_id(&input).ok_or_else(|| AppError::new("bad_link", "That is not a YouTube video link or id."))?;
+    app.ytdlp.video(&id).await
+}
+#[tauri::command]
+pub async fn youtube_transcript(app: S<'_>, video_id: String) -> Result<Transcript> {
+    if !valid_id(&video_id) {
+        return Err(AppError::new("bad_link", "That is not a YouTube video id."));
+    }
+    if let Some(t) = app.db.transcript(&video_id)? {
+        return Ok(t);
+    }
+    let t = app.ytdlp.transcript(&video_id).await?;
+    app.db.save_transcript(&t)?;
+    Ok(t)
+}
+/// Suggestions are a nicety: any failure is an empty list.
+#[tauri::command]
+pub async fn youtube_suggest(app: S<'_>, query: String) -> Result<Vec<String>> {
+    if debug_env("YDS_DATA_DIR").is_some() {
+        return Ok(vec![]);
+    }
+    let url = "https://suggestqueries.google.com/complete/search";
+    let req = app.router.http.get(url).query(&[("client", "firefox"), ("ds", "yt"), ("oe", "utf-8"), ("q", query.trim())]);
+    let Ok(res) = req.timeout(Duration::from_secs(4)).send().await else { return Ok(vec![]) };
+    let v: Value = res.json().await.unwrap_or(Value::Null);
+    Ok(v[1].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).take(6).collect())
+}
+#[tauri::command]
+pub async fn ytdlp_version(app: S<'_>) -> Result<String> {
+    app.ytdlp.version().await
+}
+#[tauri::command]
+pub async fn ytdlp_update(app: S<'_>) -> Result<String> {
+    app.ytdlp.update(&app.router.http).await
+}
+
+// --- files: the user always picks the place, except in test runs ---
+
+async fn ask_save(handle: &AppHandle, name: &str) -> Option<PathBuf> {
+    let name: String = name.chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '-' } else { c }).collect();
+    if let Some(dir) = debug_env("YDS_SAVE_DIR") {
+        return Some(PathBuf::from(dir).join(name));
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    handle.dialog().file().set_file_name(name).save_file(move |p| {
+        let _ = tx.send(p);
+    });
+    rx.await.ok().flatten().and_then(|p| p.into_path().ok())
+}
+
+/// Returns false when the user closed the dialog.
+#[tauri::command]
+pub async fn save_file(handle: AppHandle, name: String, base64: String) -> Result<bool> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(base64).map_err(|_| AppError::new("data", "Nothing to save."))?;
+    let Some(path) = ask_save(&handle, &name).await else { return Ok(false) };
+    fs::write(path, bytes)?;
+    Ok(true)
+}
+#[tauri::command]
+pub async fn image_export(handle: AppHandle, app: S<'_>, id: String, name: String) -> Result<bool> {
+    let file = app.db.image_file(&id)?;
+    let ext = file.rsplit('.').next().unwrap_or("png").to_string();
+    let Some(path) = ask_save(&handle, &format!("{name}.{ext}")).await else { return Ok(false) };
+    fs::copy(app.images.join(file), path)?;
+    Ok(true)
+}
+#[tauri::command]
+pub async fn backup_create(handle: AppHandle, app: S<'_>, name: String) -> Result<bool> {
+    let Some(path) = ask_save(&handle, &name).await else { return Ok(false) };
+    backup::create(&app.db, &app.images, &path)?;
+    Ok(true)
+}
+#[tauri::command]
+pub async fn backup_restore(handle: AppHandle, app: S<'_>) -> Result<bool> {
+    let path = if let Some(p) = debug_env("YDS_RESTORE_FILE") {
+        p.into()
+    } else {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        handle.dialog().file().add_filter("Backup", &["zip"]).pick_file(move |p| {
+            let _ = tx.send(p);
+        });
+        let Some(p) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(false) };
+        p
+    };
+    backup::restore(&app.db, &app.images, &path)?;
+    Ok(true)
+}

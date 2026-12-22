@@ -1,0 +1,118 @@
+mod backup;
+mod commands;
+mod db;
+mod error;
+mod openrouter;
+mod secrets;
+mod ytdlp;
+
+use std::{collections::HashMap, env, fs, path::PathBuf, sync::Mutex};
+use tauri::Manager;
+use tokio_util::sync::CancellationToken;
+
+pub struct App {
+    pub db: db::Db,
+    pub keys: secrets::KeyStore,
+    pub router: openrouter::OpenRouter,
+    pub ytdlp: ytdlp::YtDlp,
+    pub images: PathBuf,
+    pub running: Mutex<HashMap<String, CancellationToken>>,
+}
+
+/// Test overrides. Compiled out of release builds, where it always returns None.
+pub fn debug_env(name: &str) -> Option<String> {
+    if cfg!(debug_assertions) { env::var(name).ok().filter(|v| !v.is_empty()) } else { None }
+}
+
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let test_dir = debug_env("YDS_DATA_DIR").map(PathBuf::from);
+    let data = test_dir.clone().unwrap_or(app.path().app_data_dir()?);
+    let images = data.join("images");
+    fs::create_dir_all(&images)?;
+    app.asset_protocol_scope().allow_directory(&images, false)?;
+    let keys = match &test_dir {
+        // Test runs must never read or overwrite the real key.
+        Some(_) => secrets::KeyStore::in_memory(debug_env("YDS_OPENROUTER_KEY")),
+        None => secrets::KeyStore::system(),
+    };
+    let ytdlp = match debug_env("YDS_YTDLP") {
+        Some(exe) => ytdlp::YtDlp::with_exe(exe.into()),
+        None => ytdlp::YtDlp::new(app.path().resource_dir()?.join("yt-dlp"), data.join("yt-dlp")),
+    };
+    app.manage(App {
+        db: db::Db::open(&data.join("data.db"))?,
+        keys,
+        router: openrouter::OpenRouter::new(&debug_env("YDS_OPENROUTER_URL").unwrap_or("https://openrouter.ai/api/v1".into()))?,
+        ytdlp,
+        images,
+        running: Mutex::default(),
+    });
+    Ok(())
+}
+
+pub fn run() {
+    let mut builder = tauri::Builder::default();
+    // Must be the first plugin. Off in test runs, so they can sit beside the installed app.
+    if debug_env("YDS_DATA_DIR").is_none() {
+        builder = builder
+            .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }))
+            .plugin(tauri_plugin_window_state::Builder::default().build());
+    }
+    builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init());
+    #[cfg(all(debug_assertions, feature = "mcp"))]
+    {
+        builder = builder.plugin(tauri_plugin_mcp_bridge::Builder::new().bind_address("127.0.0.1").build());
+    }
+    builder
+        .setup(setup)
+        .invoke_handler(tauri::generate_handler![
+            commands::settings_get,
+            commands::settings_set,
+            commands::key_status,
+            commands::key_set,
+            commands::key_remove,
+            commands::key_info,
+            commands::models_list,
+            commands::image_price,
+            commands::text_generate,
+            commands::text_stop,
+            commands::image_generate,
+            commands::projects_list,
+            commands::project_open,
+            commands::project_create,
+            commands::project_update,
+            commands::project_delete,
+            commands::messages_list,
+            commands::message_add,
+            commands::messages_clear,
+            commands::contents_list,
+            commands::content_get,
+            commands::content_create,
+            commands::content_save,
+            commands::content_rename,
+            commands::content_delete,
+            commands::image_set_cover,
+            commands::image_delete,
+            commands::image_export,
+            commands::searches_list,
+            commands::searches_clear,
+            commands::usage_log,
+            commands::usage_summary,
+            commands::youtube_search,
+            commands::youtube_video,
+            commands::youtube_transcript,
+            commands::youtube_suggest,
+            commands::ytdlp_version,
+            commands::ytdlp_update,
+            commands::save_file,
+            commands::backup_create,
+            commands::backup_restore,
+        ])
+        .run(tauri::generate_context!())
+        .expect("the app could not start");
+}
