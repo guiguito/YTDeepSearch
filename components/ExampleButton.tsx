@@ -1,13 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { toast } from 'sonner';
 import { backend, errorMessage } from '@/lib/backend';
 import { Button } from './ui/button';
 
 /** Opens a finished project, so someone without a key can see what the app does. */
-export function ExampleButton({ onOpen, className }: { onOpen?: () => Promise<void>; className?: string }) {
+export function ExampleButton({ onOpen, label = 'Open the example', ...props }: { onOpen?: () => Promise<void>; label?: string } & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const open = async () => {
@@ -21,5 +21,5 @@ export function ExampleButton({ onOpen, className }: { onOpen?: () => Promise<vo
       setBusy(false);
     }
   };
-  return <Button variant="secondary" className={className} disabled={busy} onClick={() => void open()}>Open the example</Button>;
+  return <Button variant="secondary" {...props} disabled={busy} onClick={() => void open()}>{label}</Button>;
 }

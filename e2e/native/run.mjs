@@ -45,9 +45,9 @@ const file = (end) => { const f = readdirSync(saves).find((n) => n.endsWith(end)
 try {
   app = await launch(binary, { ...env, YDS_DATA_DIR: join(dir, 'example') });
   await step('the example opens without a key', async () => {
-    await app.sees('Learn from YouTube, in depth');
+    await app.sees('The answer is somewhere in 30 videos');
     await watch();
-    await app.click('Open the example');
+    await app.click('Look around an example');
     await app.sees('How does the spacecraft survive the heat?');
     await app.sees('checked against the transcripts');
     await app.click('Source 1 at 1:07');
@@ -84,16 +84,17 @@ try {
   await step('first run asks for a key and checks it', async () => {
     await app.close();
     app = await launch(binary, env);
-    await app.sees('Learn from YouTube, in depth');
+    await app.sees('The answer is somewhere in 30 videos');
     await watch();
+    await app.click('Get started');
     await app.fill('#api-key', 'sk-or-wrong');
     await app.click('Save key');
     await app.sees('rejected your API key');
     await app.fill('#api-key', 'sk-or-test');
     await app.click('Save key');
-    await app.sees('OpenRouter key saved');
-    await app.click('Start searching');
-    await app.sees('What do you want to learn?');
+    await app.sees('What do you want to learn first?');
+    await app.click('Go to the home screen');
+    await app.until('the home screen', () => !!document.querySelector('nav'));
   });
   await step('search, AI selection, captions', async () => {
     await app.fill('[role=combobox]', 'alpha');

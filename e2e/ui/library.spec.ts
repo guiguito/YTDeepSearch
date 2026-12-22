@@ -331,7 +331,7 @@ test('a playlist or channel link adds its videos in one go', async ({ page, laun
 
 test('someone without a key can look around the example first', async ({ page, launch }) => {
   await launch({ key: false, setupDone: false });
-  await page.getByRole('button', { name: 'Open the example' }).click();
+  await page.getByRole('button', { name: 'Look around an example' }).click();
   await expect(page.getByText('How does it survive?')).toBeVisible();
   await page.getByRole('button', { name: /^Source 1 at 2:05/ }).click();
   await expect(page.frameLocator('iframe[title^="Video:"]').getByText(/at 125/)).toBeVisible();

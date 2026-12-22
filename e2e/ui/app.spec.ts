@@ -3,21 +3,42 @@ import { expect, searched, state, test, youtube, YOUTUBE_API } from './fake';
 test.describe('setup', () => {
   test('refuses a bad key, accepts a good one, and is shown once', async ({ page, launch }) => {
     await launch({ key: false, setupDone: false });
-    await expect(page.getByRole('heading', { name: 'Learn from YouTube, in depth' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Start searching' })).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'The answer is somewhere in 30 videos' })).toBeVisible();
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await expect(page.getByRole('heading', { name: 'Connect your AI' })).toBeFocused();
     await page.getByLabel('OpenRouter API key').fill('nope');
     await page.getByRole('button', { name: 'Save key' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'did not accept' })).toBeVisible();
     await page.getByLabel('OpenRouter API key').fill('sk-or-good');
     await page.getByRole('button', { name: 'Save key' }).click();
-    await page.getByRole('button', { name: 'Start searching' }).click();
-    await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+    // The last step is a real search.
+    await expect(page.getByRole('combobox', { name: 'Topic or YouTube link' })).toBeFocused();
+    await page.getByRole('button', { name: 'How sourdough works' }).click();
+    await expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
     await page.reload();
+    await expect(page.getByRole('link', { name: 'Home' })).toBeVisible();
+  });
+
+  test('can be done without a key, and goes back', async ({ page, launch }) => {
+    await launch({ key: false, setupDone: false });
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await expect(page.getByText('Without a key you can search')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Change models' })).toBeHidden();
+    await page.getByRole('combobox').fill('https://www.youtube.com/playlist?list=empty');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'private or empty' })).toBeVisible();
+    await page.getByRole('button', { name: 'Go to the home screen' }).click();
     await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
   });
 
-  test('recommended models come first and any other can be found', async ({ page, launch }) => {
+  test('a saved key skips its step; recommended models come first and any other can be found', async ({ page, launch }) => {
     await launch({ setupDone: false });
+    await expect(page.getByRole('list', { name: 'Setup' }).getByRole('listitem')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Change models' }).click();
     await page.getByRole('button', { name: /Mistral 5 Flash/ }).click();
     const rows = page.getByRole('dialog').getByRole('listitem');
     await expect(rows.nth(0)).toContainText('Mistral 5 Flash');
