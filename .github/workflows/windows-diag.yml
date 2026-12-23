@@ -1,0 +1,22 @@
+name: Windows diagnosis
+on:
+  push:
+    branches: [windows]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: ./src-tauri -> target, save-if: true, cache-on-failure: true }
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run app:debug
+      - run: node e2e/native/diag.mjs
+        continue-on-error: true
+      - run: npm run test:native
