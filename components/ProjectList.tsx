@@ -80,6 +80,7 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
           confirmLabel="Delete"
           onConfirm={async () => {
             try {
+              ws.stopWork(deleting.id);
               await backend.deleteProject(deleting.id);
               if (ws.projectId === deleting.id) ws.close();
               await onChange();

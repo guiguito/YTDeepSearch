@@ -10,6 +10,8 @@ export interface Options {
   failFeature?: Record<string, { code: string; message: string }>;
   /** Milliseconds between streamed chunks. */
   pace?: number;
+  /** The only feature `pace` slows down. */
+  slow?: string;
   truncate?: string[];
   spent?: number;
   /** Videos have no captions until they are transcribed here. */
@@ -80,6 +82,8 @@ function install(o: Options) {
     'research reading': () => JSON.stringify([{ at: '2:05', point: 'It works at low temperature' }]),
     'research report': () => '# It depends on the radiators\n\nLarge radiators help [1 @ 2:05].',
     refining: () => '# Sourdough, shorter\n\nFeed daily [1 @ 2:05].',
+    'passage edit': () => 'Feed the starter twice a day [1 @ 2:05].',
+    converting: () => 'Your starter is hungry [2 @ 2:05].\n\n#sourdough',
     'image prompt': () => 'A loaf of bread on a wooden table, soft light.',
   };
   const stopped = new Set<string>();
@@ -116,7 +120,7 @@ function install(o: Options) {
       let index = 0;
       for (const word of text.split(/(?<=\s)/)) {
         if (stopped.has(request.requestId)) break;
-        await sleep(o.pace ?? 1);
+        await sleep(!o.slow || o.slow === request.feature ? o.pace ?? 1 : 1);
         sent += word;
         callbacks.get(Number(String(onDelta.toJSON()).split(':')[1]))?.({ index: index++, message: { type: 'text', text: word } });
       }

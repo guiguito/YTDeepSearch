@@ -145,6 +145,23 @@ try {
     assert.match(file('.md').toString(), /## Sources/);
     assert.equal(file('.docx').subarray(0, 2).toString(), 'PK');
   });
+  await step('change one passage, then turn the document into another', async () => {
+    await app.until('a passage is selected', () => {
+      const el = [...document.querySelectorAll('p[data-lines]')].find((p) => p.innerText.length > 10);
+      if (!el) return false;
+      getSelection().selectAllChildren(el);
+      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      return true;
+    });
+    await app.click('Shorter', '[aria-label="Change this passage"]');
+    await app.sees('1 passage changed since version 1');
+    await app.click('Undo this change');
+    await app.sees('Version 3');
+    await app.click('Turn into');
+    await app.click('Blog post');
+    await app.sees('Turned into a post');
+    await app.sees('Version 1');
+  });
   await step('ask the library: exact words, then AI', async () => {
     await app.click('Ask', 'nav');
     await app.sees('Searches the 3 transcripts');

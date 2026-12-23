@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import type { Content, Follow, Highlight, NewContent, Source, SpeechProgress, TextResult, Transcript, Video } from '@/types';
 import { BRIEF_VIDEOS, writeBrief } from './ai/brief';
 import type { ContentType } from './ai/contentTypes';
+import { convertRequest } from './ai/edit';
 import { runResearch, type Progress } from './ai/research';
 import { findPassages, libraryRequest, videosOf } from './ai/retrieve';
 import { fromHighlights } from './ai/highlights';
@@ -18,10 +19,10 @@ import { deliver, docHref } from './documents';
 import { firstHeading } from './export';
 import { count } from './format';
 
-export type Kind = 'answer' | 'brief' | 'highlights';
+export type Kind = 'answer' | 'brief' | 'highlights' | 'convert';
 /** The page each kind is started from. */
-const PAGE: Record<Kind | 'research', string> = { answer: '/ask', brief: '/following', highlights: '/highlights', research: '/research' };
-const NAME: Record<Kind | 'research', string> = { answer: 'answer', brief: 'brief', highlights: 'document', research: 'research report' };
+const PAGE: Record<Kind | 'research', string> = { answer: '/ask', brief: '/following', highlights: '/highlights', research: '/research', convert: '/documents' };
+const NAME: Record<Kind | 'research', string> = { answer: 'answer', brief: 'brief', highlights: 'document', research: 'research report', convert: 'document' };
 
 const CHECK_EVERY = 6 * 3600_000;
 const LOOK_EVERY = 3600_000;
@@ -29,12 +30,15 @@ const LOOK_EVERY = 3600_000;
 export type Research = Progress & { running: boolean; error?: string };
 
 interface Jobs {
-  writing: Partial<Record<Kind, { label: string; text: string; sources: Source[] }>>;
+  writing: Partial<Record<Kind, { label: string; text: string; sources: Source[]; /** The document it is made from. */ from?: string }>>;
   failed: Partial<Record<Kind, string>>;
   stop: (kind: Kind) => void;
   askLibrary: (question: string) => Promise<void>;
   brief: (videos: Video[]) => Promise<void>;
   writeHighlights: (highlights: Highlight[], type: ContentType, instructions: string) => Promise<void>;
+
+  /** The same content in another format, as a new document. */
+  convert: (doc: Content, type: ContentType) => Promise<void>;
 
   research: Research | null;
   startResearch: (question: string, limit: number) => Promise<void>;
@@ -81,16 +85,17 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   const [speech, setSpeech] = useState<Jobs['speech']>({});
   const aborts = useRef(new Map<string, AbortController>());
 
-  const show = useCallback((kind: Kind | 'research', doc: Content) => {
-    deliver(`Your ${NAME[kind]} is ready`, doc, () => router.push(docHref(doc)), path.current.startsWith(PAGE[kind]));
+  const show = useCallback((kind: Kind | 'research', doc: Content, from?: string) => {
+    const waiting = from ? new URLSearchParams(location.search).get('doc') === from : path.current.startsWith(PAGE[kind]);
+    deliver(`Your ${NAME[kind]} is ready`, doc, () => router.push(docHref(doc)), waiting);
   }, [router]);
 
-  const write = useCallback(async (kind: Kind, label: string, work: Work) => {
+  const write = useCallback(async (kind: Kind, label: string, work: Work, from?: string) => {
     if (aborts.current.has(kind)) return;
     const abort = new AbortController();
     aborts.current.set(kind, abort);
     setFailed((f) => ({ ...f, [kind]: undefined }));
-    setWriting((w) => ({ ...w, [kind]: { label, text: '', sources: [] } }));
+    setWriting((w) => ({ ...w, [kind]: { label, text: '', sources: [], from } }));
     const change = (patch: { text: string } | { sources: Source[] }) => setWriting((w) => (w[kind] ? { ...w, [kind]: { ...w[kind], ...patch } } : w));
     try {
       const done = await work({ signal: abort.signal, onText: (text) => change({ text }) }, (sources) => change({ sources }));
@@ -100,13 +105,13 @@ export function JobsProvider({ children }: { children: ReactNode }) {
         if (!done.result.cancelled) check(doc.content, doc.sources, doc.projectId);
         await done.saved?.();
         if (done.result.truncated) toast.warning('This hit the model’s length limit and may end early.');
-        show(kind, doc);
+        show(kind, doc, from);
       }
     } catch (e) {
       const message = errorMessage(e);
       setFailed((f) => ({ ...f, [kind]: message }));
       const title = `Your ${NAME[kind]} was not written`;
-      if (!path.current.startsWith(PAGE[kind])) toast.error(title, { description: message });
+      if (from || !path.current.startsWith(PAGE[kind])) toast.error(title, { description: message });
       backend.notify(title, message, () => router.push(PAGE[kind]));
     } finally {
       aborts.current.delete(kind);
@@ -152,6 +157,12 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     const result = await backend.generate(request, o);
     return { result, content: { projectId: null, typeId: type.id, title: firstHeading(result.text) || `${type.name}: ${topic}`, topic, content: result.text, sources: toSources(videos) } };
   }), [settings, textModel, write]);
+
+  const convert = useCallback((doc: Content, type: ContentType) => write('convert', type.name, async (o, setSources) => {
+    setSources(doc.sources);
+    const result = await backend.generate(convertRequest(doc, type, settings), o);
+    return { result, content: { projectId: doc.projectId, typeId: type.id, title: firstHeading(result.text) || `${type.name}: ${doc.title}`.slice(0, 200), topic: doc.topic, content: result.text, sources: doc.sources } };
+  }, doc.id), [settings, write]);
 
   const enough = useRef<AbortController | null>(null);
   const startResearch = useCallback(async (question: string, limit: number) => {
@@ -251,14 +262,14 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Jobs>(() => ({
-    writing, failed, stop: (kind) => aborts.current.get(kind)?.abort(), askLibrary, brief, writeHighlights,
+    writing, failed, stop: (kind) => aborts.current.get(kind)?.abort(), askLibrary, brief, writeHighlights, convert,
     research, startResearch,
     finishResearch: () => enough.current?.abort(),
     cancelResearch: () => aborts.current.get('research')?.abort(),
     clearResearch: () => setResearch(null),
     follows, followsError, checking, reloadFollows, checkFollows: () => checkFollows(),
     speech, transcribe, stopSpeech: (id) => aborts.current.get(`speech:${id}`)?.abort(),
-  }), [writing, failed, askLibrary, brief, writeHighlights, research, startResearch, follows, followsError, checking, reloadFollows, checkFollows, speech, transcribe]);
+  }), [writing, failed, askLibrary, brief, writeHighlights, convert, research, startResearch, follows, followsError, checking, reloadFollows, checkFollows, speech, transcribe]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

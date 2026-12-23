@@ -55,11 +55,15 @@ interface WorkspaceState {
   questions: Icebreaker[];
   /** The answer being written, or null. Empty string while the model thinks. */
   answer: string | null;
+  /** The question it answers. */
+  asked: string;
   chatError: { message: string; question: string } | null;
   draft: { type: ContentType; text: string } | null;
   start: (topic: string) => void;
   open: (projectId: string) => Promise<void>;
   close: () => void;
+  /** Stops what a project is still writing, before it goes. No id: every project. */
+  stopWork: (projectId?: string) => void;
   stopSearch: () => void;
   search: (query: string, reason?: string) => Promise<void>;
   more: (groupId: string) => Promise<void>;
@@ -90,7 +94,7 @@ const EMPTY = {
   topic: '', name: '', projectId: null as string | null, loading: false, error: null as string | null, phase: 'idle' as Phase,
   notice: null as string | null, groups: [] as Group[], filters: NO_FILTERS, related: [] as SearchQuery[], selected: [] as SelectedVideo[],
   transcripts: {} as Record<string, TranscriptState | undefined>, messages: [] as Message[], questions: [] as Icebreaker[],
-  answer: null as string | null, chatError: null as { message: string; question: string } | null,
+  answer: null as string | null, asked: '', chatError: null as { message: string; question: string } | null,
   draft: null as { type: ContentType; text: string } | null,
 };
 type Data = typeof EMPTY;
@@ -105,16 +109,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Bumped whenever another project takes over. Late results of the old one are dropped.
   const session = useRef(0);
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const aborts = useRef<{ search?: AbortController; chat?: AbortController; write?: AbortController }>({});
+  const searching = useRef<AbortController | null>(null);
+  // Answers and documents still being written, by project. They go on while another project is open.
+  const chats = useRef(new Map<string, { abort: AbortController; asked: string; answer: string }>());
+  const drafts = useRef(new Map<string, { abort: AbortController; draft: { type: ContentType; text: string } }>());
 
   const patch = useCallback((change: Partial<Data> | ((d: Data) => Partial<Data>)) => {
     live.current = { ...live.current, ...(typeof change === 'function' ? change(live.current) : change) };
     setData(live.current);
   }, []);
   const begin = useCallback((initial: Partial<Data>) => {
-    aborts.current.search?.abort();
-    aborts.current.chat?.abort();
-    aborts.current = {};
+    searching.current?.abort();
+    searching.current = null;
     session.current += 1;
     live.current = { ...EMPTY, ...initial };
     setData(live.current);
@@ -184,7 +190,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const start = useCallback(async (topic: string) => {
     const s = begin({ topic, name: topic, phase: 'planning' });
     const current = () => session.current === s;
-    const abort = (aborts.current.search = new AbortController());
+    const abort = (searching.current = new AbortController());
     let queries: SearchQuery[] = [];
     if (key.present) {
       relatedSearches(topic, abort.signal).then((related) => current() && patch({ related }), () => {});
@@ -224,7 +230,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const [p, messages] = await Promise.all([backend.openProject(projectId), backend.messages(projectId)]);
       if (session.current !== s) return;
-      patch({ topic: p.topic, name: p.name, selected: p.videos, questions: p.icebreakers, messages, loading: false });
+      const chat = chats.current.get(projectId);
+      patch({
+        topic: p.topic, name: p.name, selected: p.videos, questions: p.icebreakers, messages, loading: false,
+        answer: chat?.answer ?? null, asked: chat?.asked ?? '', draft: drafts.current.get(projectId)?.draft ?? null,
+      });
       for (const v of p.videos) void loadTranscript(v.id);
     } catch (e) {
       if (session.current === s) patch({ projectId: null, loading: false, error: errorMessage(e) });
@@ -242,53 +252,60 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const ask = useCallback(async (question: string) => {
     await saving.current;
-    const s = session.current;
-    const { projectId, answer, messages: history, selected } = live.current;
-    if (!projectId || answer !== null) return;
-    const abort = (aborts.current.chat = new AbortController());
-    const current = () => session.current === s;
+    const { projectId, name, messages: history, selected } = live.current;
+    if (!projectId || chats.current.has(projectId)) return;
+    const abort = new AbortController();
+    const work = { abort, asked: question, answer: '' };
+    chats.current.set(projectId, work);
+    // The project may be closed and opened again meanwhile.
+    const current = () => live.current.projectId === projectId;
     const sources = toSources(selected);
     const c = context();
-    patch({ answer: '', chatError: null });
-    const push = (m: Message) => current() && patch((d) => ({ messages: [...d.messages, m] }));
+    patch({ answer: '', asked: question, chatError: null });
+    const watching = () => current() && location.pathname.startsWith('/workspace') && new URLSearchParams(location.search).get('tab') === 'chat';
+    const show = () => router.push(`/workspace?project=${projectId}&tab=chat`);
     try {
       let found: string | undefined;
       if (tooLongToChat(c)) {
         // "And why?" only makes sense with the question before it.
         const asked = [history.findLast((m) => m.role === 'user')?.content, question].filter(Boolean).join('\n');
         const hits = await findPassages(asked, { videos: c.videos, maxChars: 40_000, projectId, signal: abort.signal });
-        if (abort.signal.aborted) {
-          if (current()) patch({ answer: null });
-          return;
-        }
+        if (abort.signal.aborted) return;
         found = passageBlock(c.videos, hits) || undefined;
       }
-      const r = await backend.generate(chatRequest(c, history, question, found), { signal: abort.signal, onText: (answer) => current() && patch({ answer }) });
+      const r = await backend.generate(chatRequest(c, history, question, found), { signal: abort.signal, onText: (answer) => { work.answer = answer; if (current()) patch({ answer }); } });
       // Question and answer are saved together, so a failed answer never leaves a question without a reply.
       if (r.text) {
         if (!r.cancelled) check(r.text, sources, projectId);
-        push(await backend.addMessage({ projectId, role: 'user', content: question, sources: [], cost: null, model: null }));
-        push(await backend.addMessage({ projectId, role: 'assistant', content: r.text, sources, cost: r.cost, model: r.model }));
+        await backend.addMessage({ projectId, role: 'user', content: question, sources: [], cost: null, model: null });
+        await backend.addMessage({ projectId, role: 'assistant', content: r.text, sources, cost: r.cost, model: r.model });
+        const messages = await backend.messages(projectId);
+        if (current()) patch({ messages });
+        if (!r.cancelled) deliver('Your answer is ready', { id: `chat:${projectId}`, title: `${question} (${name})` }, () => { if (!watching()) show(); }, watching());
       }
       if (r.truncated) toast.warning('This answer hit the model’s length limit. Ask it to continue.');
     } catch (e) {
       if (current()) patch({ chatError: { message: errorMessage(e), question } });
+      else if (!abort.signal.aborted) toast.error(`No answer in ${name}`, { description: errorMessage(e) });
+    } finally {
+      chats.current.delete(projectId);
+      if (current()) patch({ answer: null });
+      void refreshCost();
     }
-    if (current()) patch({ answer: null });
-    void refreshCost();
-  }, [check, context, patch, refreshCost]);
+  }, [check, context, patch, refreshCost, router]);
 
   const write = useCallback(async (type: ContentType, instructions?: string) => {
     await saving.current;
-    const s = session.current;
-    const { projectId, topic, selected, draft } = live.current;
-    if (draft) return;
-    const abort = (aborts.current.write = new AbortController());
-    const current = () => session.current === s;
+    const { projectId, topic, selected } = live.current;
+    if (!projectId || drafts.current.has(projectId)) return;
+    const abort = new AbortController();
+    const work = { abort, draft: { type, text: '' } };
+    drafts.current.set(projectId, work);
+    const current = () => live.current.projectId === projectId;
     const request = draftRequest(context(), type, instructions);
-    patch({ draft: { type, text: '' } });
+    patch({ draft: work.draft });
     try {
-      const r = await backend.generate(request, { signal: abort.signal, onText: (text) => current() && patch({ draft: { type, text } }) });
+      const r = await backend.generate(request, { signal: abort.signal, onText: (text) => { work.draft = { type, text }; if (current()) patch({ draft: work.draft }); } });
       if (!r.text.trim()) return;
       const saved = await backend.createContent({ projectId, typeId: type.id, title: firstHeading(r.text) || `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
       if (!r.cancelled) check(r.text, saved.sources, projectId);
@@ -301,6 +318,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toast.error('The document was not written', { description: errorMessage(e) });
       backend.notify('Your document was not written', errorMessage(e));
     } finally {
+      drafts.current.delete(projectId);
       if (current()) patch({ draft: null });
       void refreshCost();
     }
@@ -328,7 +346,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     start: (topic) => void start(topic),
     open,
     close: () => void begin({}),
-    stopSearch: () => aborts.current.search?.abort(),
+    stopSearch: () => searching.current?.abort(),
+    stopWork: (id) => { for (const work of [chats, drafts]) for (const [of, w] of work.current) if (!id || of === id) w.abort.abort(); },
     search: async (query, reason) => {
       const group = newGroup(query, reason);
       patch((d) => ({ groups: [group, ...d.groups], topic: d.topic || query, name: d.name || query }));
@@ -363,13 +382,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     loadQuestions,
     ask,
-    stopAnswer: () => aborts.current.chat?.abort(),
+    stopAnswer: () => chats.current.get(live.current.projectId ?? '')?.abort.abort(),
     clearChat: async () => {
       if (live.current.projectId) await backend.clearMessages(live.current.projectId);
       patch({ messages: [], chatError: null });
     },
     write,
-    stopWriting: () => aborts.current.write?.abort(),
+    stopWriting: () => drafts.current.get(live.current.projectId ?? '')?.abort.abort(),
     context,
   }), [data, start, open, begin, patch, runGroup, select, persist, loadTranscript, loadQuestions, ask, write, context]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

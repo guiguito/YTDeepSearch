@@ -166,6 +166,7 @@ export default function Settings() {
         confirmLabel="Choose a backup"
         onConfirm={() => run(async () => {
           if (!(await backend.restoreBackup())) return false;
+          ws.stopWork();
           ws.close();
           await Promise.all([reload(), reloadFollows()]);
           router.push('/');

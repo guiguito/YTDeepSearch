@@ -69,6 +69,9 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
   without a web address.
 - Documents are what people come for. They are shown as readable pages, never as rows in a side column, and a
   project opens on them once it has any. An open document has the page to itself.
+- Changing a passage sends the document and the transcript around it, and gets only the passage back. The app puts
+  it in place by line number, so nothing else can move. Every rewrite is a new version, shown against the last one.
+- Work belongs to a project, not to the screen: answers and documents go on while another project is open.
 - Cyan always means a point in a video. Violet is for actions, amber for warnings.
 
 ## Recommended models

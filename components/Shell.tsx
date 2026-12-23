@@ -30,7 +30,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { phase, answer, draft } = useWorkspace();
   const news = newVideos(follows ?? []).length;
   const busy: Record<string, boolean> = {
-    '/research': !!research?.running, '/ask': !!writing.answer, '/following': !!writing.brief, '/highlights': !!writing.highlights, '/projects': phase !== 'idle' || answer !== null || !!draft,
+    '/research': !!research?.running, '/ask': !!writing.answer, '/following': !!writing.brief, '/highlights': !!writing.highlights, '/documents': !!writing.convert, '/projects': phase !== 'idle' || answer !== null || !!draft,
   };
   const path = usePathname().replace(/\/$/, '') || '/';
   const router = useRouter();

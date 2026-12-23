@@ -13,18 +13,32 @@ import { External } from './ui/misc';
 
 type Open = (moment: Moment) => void;
 
+interface Node { type: string; tagName?: string; children?: Node[]; properties?: Record<string, unknown>; position?: { start: { line: number }; end: { line: number } } }
+/** Tells each block, and each item of a list, which lines of the Markdown it came from. */
+const withLines = () => (tree: Node) => {
+  for (const n of tree.children ?? []) {
+    for (const el of [n, ...(/^[uo]l$/.test(n.tagName ?? '') ? n.children! : [])]) {
+      if (el.type === 'element' && el.position) el.properties = { ...el.properties, dataLines: `${el.position.start.line}-${el.position.end.line}` };
+    }
+  }
+};
+const lineCount = (s: string) => s.split('\n').length;
+
 /** Markdown whose [n @ m:ss] citations play the video from that moment. */
 export const Cited = memo(function Cited({ markdown, sources, onOpen, verdicts }: { markdown: string; sources: Source[]; onOpen: Open; verdicts?: (Verdict | null)[] }) {
   const linked = useMemo(() => linkCitations(markdown, sources), [markdown, sources]);
+  // A citation broken over two lines is joined above, and would shift every line after it.
+  const traced = lineCount(linked) === lineCount(markdown);
   return (
     <div className="doc">
       <ReactMarkdown
+        rehypePlugins={traced ? [withLines] : []}
         remarkPlugins={[remarkGfm]}
         urlTransform={(url) => (url.startsWith(CITE) ? url : defaultUrlTransform(url))}
         components={{
           // A remote image in a model's answer could be used to leak what it read.
           img: ({ alt }) => <span className="text-muted-foreground">{alt}</span>,
-          table: ({ children }) => <div className="table"><table>{children}</table></div>,
+          table: ({ children, ...props }) => <div className="table" data-lines={(props as Record<string, unknown>)['data-lines']}><table>{children}</table></div>,
           a: ({ href = '', children }) => {
             if (!href.startsWith(CITE)) return /^https:/.test(href) ? <External href={href} className="link">{children}</External> : <>{children}</>;
             const [n, t, i] = href.slice(CITE.length).split(':');

@@ -23,6 +23,8 @@ function answer(prompt) {
   if (prompt.includes('Take notes from one video')) return '[{"at":"1:30","point":"Line 18 matters"}]';
   if (prompt.includes('You write a research report')) return '# Delta explained\n\nLine 18 matters most here [1 @ 1:30].';
   if (prompt.includes('You are a study assistant')) return 'Alpha comes first [1 @ 1:30], é ü 漢字.';
+  if (prompt.includes('Rewrite only the passage')) return 'Alpha always comes first [1 @ 1:30].';
+  if (prompt.includes('You turn a finished document')) return '# Turned into a post\n\nAlpha comes first [1 @ 1:30].';
   return '# Findings\n\nAlpha comes first [1 @ 1:30].';
 }
 

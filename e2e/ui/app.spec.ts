@@ -240,6 +240,9 @@ test.describe('writing', () => {
     await expect(page.getByRole('group', { name: 'Moments used from source 1' }).getByRole('button')).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Shorter' }).click();
+    // What changed is shown first.
+    await expect(page.getByRole('region', { name: 'What changed' }).locator('ins').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('heading', { name: 'Sourdough, shorter' })).toBeVisible();
     await page.getByRole('button', { name: 'Version 2' }).click();
     await page.getByRole('menuitem', { name: /First draft/ }).click();

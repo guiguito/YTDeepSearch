@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import type { Message } from '@/types';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
-import { docHref } from '@/lib/documents';
+import { docHref, seen } from '@/lib/documents';
 import { withSources } from '@/lib/export';
 import { usd } from '@/lib/format';
 import { shortModel } from '@/lib/models';
@@ -25,7 +25,6 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
   const ws = useWorkspace();
   const { key } = useApp();
   const [text, setText] = useState('');
-  const [asked, setAsked] = useState('');
   const [moment, setMoment] = useState<Moment | null>(null);
   const [clearing, setClearing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -34,13 +33,13 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
   const { loadQuestions, messages } = ws;
 
   useEffect(() => { void loadQuestions(); }, [loadQuestions, ws.projectId]);
+  useEffect(() => seen(`chat:${ws.projectId}`), [ws.projectId]);
   // Braces matter: newer browsers return a promise here, which React would take for a cleanup function.
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages.length, busy]);
 
   const ask = (question: string) => {
     const q = question.trim();
     if (!q || busy || reading || !key.present) return;
-    setAsked(q);
     setText('');
     void ws.ask(q);
   };
@@ -81,7 +80,7 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
         ))}
         {busy && (
           <>
-            <Question>{asked}</Question>
+            <Question>{ws.asked}</Question>
             {ws.answer ? <Cited markdown={ws.answer} sources={toSources(ws.selected)} onOpen={setMoment} /> : <p role="status" className="animate-pulse text-muted-foreground">Reading the transcripts</p>}
           </>
         )}

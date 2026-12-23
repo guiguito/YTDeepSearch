@@ -2,38 +2,46 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ClipboardType, Copy, FileType, Globe, History, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ClipboardType, Copy, FileType, Globe, History, Replace, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Content, Transcript, Video } from '@/types';
 import { savedChecks } from '@/lib/ai/check';
-import { contentType, typeName } from '@/lib/ai/contentTypes';
+import { CATEGORIES, contentType, typeName } from '@/lib/ai/contentTypes';
+import { passageRequest, replaceLines, unfenced, type Lines } from '@/lib/ai/edit';
 import { REFINE_PRESETS, refineRequest } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
-import { backend, errorMessage } from '@/lib/backend';
+import { backend, errorMessage, type TextRequest } from '@/lib/backend';
 import { useCheck } from '@/lib/checks';
 import { plain } from '@/lib/citations';
 import { copyRich, documentNote, exportDocx, exportPage, firstHeading, outline, withSources } from '@/lib/export';
+import { seen } from '@/lib/documents';
 import { ago, dateTime } from '@/lib/format';
+import { useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
+import { Changes } from './Changes';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
 import { copied, exported, ExportMenu } from './ExportMenu';
 import { Illustrations } from './Illustrations';
+import { Passage } from './Passage';
 import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
 import { ConfirmDialog } from './ui/confirm-dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Busy, Notice } from './ui/misc';
 import { Textarea } from './ui/textarea';
 
 export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: () => void; backLabel: string }) {
   const { settings, textModel, key, refreshCost } = useApp();
   const { auto: check } = useCheck();
+  const { writing, convert, stop: stopJob } = useJobs();
   const [doc, setDoc] = useState<Content | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moment, setMoment] = useState<Moment | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [revising, setRevising] = useState<string | null>(null);
+  /** The whole text as it is being rewritten. `part`: only one passage of it is. */
+  const [revising, setRevising] = useState<{ text: string; part: boolean } | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [change, setChange] = useState('');
   const [deleting, setDeleting] = useState(false);
   const stop = useRef<AbortController | null>(null);
@@ -56,6 +64,8 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   const loaded = !!doc;
   useEffect(() => { if (loaded) top.current?.scrollIntoView({ block: 'start' }); }, [loaded]);
 
+  useEffect(() => seen(id), [id]);
+
   // Leaving with unsaved edits keeps them as a version instead of dropping them.
   const unsaved = useRef<string | null>(null);
   useEffect(() => {
@@ -74,30 +84,29 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
       const saved = await backend.saveContent(id, text, note);
       setDoc(saved);
       setEditing(null);
+      setComparing(false);
       toast.success(`Saved as version ${saved.version}`);
+      return true;
     } catch (e) {
       toast.error('Not saved', { description: errorMessage(e) });
     }
   };
-  const refine = async (instruction: string) => {
+  /** `put`: where what the model writes goes in the document. */
+  const rewrite = async (note: string, part: boolean, prepare: () => Promise<TextRequest>, put: (text: string) => string) => {
     const abort = (stop.current = new AbortController());
-    setRevising('');
+    setComparing(false);
+    setRevising({ text: doc.content, part });
     try {
-      const found = await Promise.allSettled(doc.sources.map((s) => backend.transcript(s.videoId)));
-      const transcripts: Record<string, Transcript | undefined> = {};
-      found.forEach((r) => { if (r.status === 'fulfilled') transcripts[r.value.videoId] = r.value; });
-      const videos = doc.sources.map((s) => ({ ...s, id: s.videoId, description: transcripts[s.videoId]?.video?.description ?? '' }) as unknown as Video);
-      const request = refineRequest(
-        { topic: doc.topic, videos, transcripts, settings, modelContext: textModel?.context ?? 0, projectId: doc.projectId },
-        typeName(doc.typeId), doc.content, instruction,
-      );
-      const r = await backend.generate(request, { signal: abort.signal, onText: setRevising });
-      if (r.cancelled) toast.info('Stopped. The document is unchanged.');
+      const request = await prepare();
+      const r = abort.signal.aborted ? null : await backend.generate(request, { signal: abort.signal, onText: (t) => t.trim() && setRevising({ text: put(t), part }) });
+      const text = r?.text.trim() ? put(unfenced(r.text)) : '';
+      if (!r || r.cancelled) toast.info('Stopped. The document is unchanged.');
       else if (r.truncated) toast.error('The revision was cut off by the model’s length limit, so it was not saved.', { description: 'Ask for something shorter, or pick a model with a longer output.' });
-      else if (r.text.trim()) {
+      else if (!text || text === doc.content) toast.info('Nothing changed. Try saying it differently.');
+      else {
         setChange('');
-        check(r.text, doc.sources, doc.projectId);
-        await save(r.text, instruction.length > 60 ? `${instruction.slice(0, 57)}…` : instruction);
+        check(text, doc.sources, doc.projectId);
+        if (await save(text, note.length > 60 ? `${note.slice(0, 57)}…` : note)) setComparing(true);
       }
     } catch (e) {
       toast.error('The document is unchanged', { description: errorMessage(e) });
@@ -105,10 +114,26 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
     setRevising(null);
     void refreshCost();
   };
+  const refine = (instruction: string, label = instruction) => rewrite(label, false, async () => {
+    const found = await Promise.allSettled(doc.sources.map((s) => backend.transcript(s.videoId)));
+    const transcripts: Record<string, Transcript | undefined> = {};
+    found.forEach((r) => { if (r.status === 'fulfilled') transcripts[r.value.videoId] = r.value; });
+    const videos = doc.sources.map((s) => ({ ...s, id: s.videoId, description: transcripts[s.videoId]?.video?.description ?? '' }) as unknown as Video);
+    return refineRequest(
+      { topic: doc.topic, videos, transcripts, settings, modelContext: textModel?.context ?? 0, projectId: doc.projectId },
+      typeName(doc.typeId), doc.content, instruction,
+    );
+  }, (text) => text);
+  const edit = (lines: Lines, instruction: string, label: string) =>
+    void rewrite(`${label}, one passage`, true, () => passageRequest(doc, lines, instruction, settings), (text) => replaceLines(doc.content, lines, text));
   const cover = doc.images.find((i) => i.id === doc.coverId);
   const busy = revising !== null;
+  const titled = firstHeading(doc.content) === doc.title ? 'titled' : undefined;
   const post = contentType(doc.typeId)?.category === 'social';
-  const sections = busy || editing !== null ? [] : outline(doc.content);
+  const making = writing.convert?.from === id ? writing.convert : null;
+  const previous = doc.versions.find((v) => v.version === doc.version - 1);
+  const compared = comparing && !busy && editing === null ? previous : undefined;
+  const sections = busy || compared || editing !== null ? [] : outline(doc.content);
 
   return (
     <article ref={top} className="mx-auto w-full max-w-6xl px-8 pb-10 print:block">
@@ -117,7 +142,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
         <span className="flex-1" />
         {editing === null ? (
           <>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditing(doc.content)}><Pencil />Edit</Button>
+            <Button variant="outline" size="sm" disabled={busy} aria-label="Edit" onClick={() => setEditing(doc.content)}><Pencil /><span className="max-lg:hidden">Edit</span></Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy}><History />Version {doc.version}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-h-80 w-80 overflow-y-auto">
@@ -132,8 +157,19 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy || !key.present || !!writing.convert} title={key.present ? undefined : 'Needs an OpenRouter key, in Settings'}><Replace />Turn into</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {CATEGORIES.map((c) => (
+                  <div key={c.label} role="group" aria-label={c.label}>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">{c.label}</DropdownMenuLabel>
+                    {c.types.filter((t) => t.id !== doc.typeId).map((t) => <DropdownMenuItem key={t.id} onSelect={() => void convert(doc, t)}>{t.name}</DropdownMenuItem>)}
+                  </div>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {/* A post goes out as it reads. Anything else takes its links to the videos along. */}
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => copied(post ? navigator.clipboard.writeText(plain(doc.content)) : copyRich(withSources(doc)))}><Copy />Copy</Button>
+            <Button variant="outline" size="sm" aria-label="Copy" disabled={busy} onClick={() => copied(post ? navigator.clipboard.writeText(plain(doc.content)) : copyRich(withSources(doc)))}><Copy /><span className="max-lg:hidden">Copy</span></Button>
             <ExportMenu name={doc.title} disabled={busy} markdown={() => withSources(doc)} notes={() => [documentNote(doc)]}>
               <DropdownMenuItem onSelect={() => copied(navigator.clipboard.writeText(plain(doc.content)))}><ClipboardType />Copy without citations</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exported(exportDocx(doc))}><FileType />Word document</DropdownMenuItem>
@@ -151,18 +187,30 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
         )}
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem] print:block">
+      {making ? (
+        <section aria-label={`New ${making.label}`} className="mx-auto max-w-[72ch] space-y-6">
+          <div className="sticky top-16 z-10"><Busy action={<Button size="sm" variant="outline" onClick={() => stopJob('convert')}>Stop and keep</Button>}>Turning this into a new document: {making.label}. You can leave this page.</Busy></div>
+          <Cited markdown={making.text} sources={making.sources} onOpen={setMoment} />
+        </section>
+      ) : <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_17rem] print:block">
         <div className="min-w-0">
-          <Title key={doc.id + doc.title} doc={doc} onRenamed={load} />
+          <Title key={doc.id + doc.title} doc={doc} onRenamed={load} onCompare={previous && !compared && !busy && editing === null ? () => setComparing(true) : undefined} />
           {editing !== null ? (
             <Textarea aria-label="Document text, in Markdown" value={editing} onChange={(e) => setEditing(e.target.value)} className="min-h-[65vh] max-w-[80ch] font-mono text-[0.85rem] leading-6" />
           ) : (
             <>
-              {busy && <Busy action={<Button size="sm" variant="outline" onClick={() => stop.current?.abort()}>Stop</Button>}>Revising. The current version stays until this is done.</Busy>}
-              {cover && !busy && <img src={backend.imageUrl(cover)} alt="" className="mb-8 aspect-video w-full max-w-[72ch] rounded-lg object-cover" />}
-              <div ref={body} className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}>{busy
-                ? <Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} />
-                : <Checked markdown={doc.content} sources={doc.sources} projectId={doc.projectId} onOpen={setMoment} />}</div>
+              {busy && <div className="sticky top-16 z-10 mb-6"><Busy action={<Button size="sm" variant="outline" onClick={() => stop.current?.abort()}>Stop</Button>}>{revising.part ? 'Changing this passage.' : 'Revising.'} The current version stays until this is done.</Busy></div>}
+              {cover && !compared && (!busy || revising.part) && <img src={backend.imageUrl(cover)} alt="" className="mb-8 aspect-video w-full max-w-[72ch] rounded-lg object-cover" />}
+              {compared ? (
+                <div className={titled}><Changes before={compared.content} after={doc.content} version={compared.version} sources={doc.sources} busy={busy} onOpen={setMoment} onUndo={() => void save(compared.content, `Restored version ${compared.version}`)} onClose={() => setComparing(false)} /></div>
+              ) : (
+                <div className="relative">
+                  <div ref={body} className={titled}>{busy
+                    ? <Cited markdown={revising.text} sources={doc.sources} onOpen={setMoment} />
+                    : <Checked markdown={doc.content} sources={doc.sources} projectId={doc.projectId} onOpen={setMoment} />}</div>
+                  {!busy && key.present && <Passage key={doc.version} body={body} onChange={edit} />}
+                </div>
+              )}
               {!busy && <Illustrations content={doc} onChange={load} />}
             </>
           )}
@@ -184,12 +232,13 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
               {key.present ? (
                 <>
                   <div className="mb-3 flex flex-wrap gap-1.5">
-                    {REFINE_PRESETS.map((p) => <Button key={p.label} size="sm" variant="secondary" disabled={busy} onClick={() => void refine(p.change)}>{p.label}</Button>)}
+                    {REFINE_PRESETS.map((p) => <Button key={p.label} size="sm" variant="secondary" disabled={busy} onClick={() => void refine(p.change, p.label)}>{p.label}</Button>)}
                   </div>
                   <form className="space-y-2" onSubmit={(e: FormEvent) => { e.preventDefault(); if (change.trim()) void refine(change.trim()); }}>
                     <Textarea aria-label="What to change" placeholder="Or say what to change" rows={3} value={change} onChange={(e) => setChange(e.target.value)} disabled={busy} />
                     <Button type="submit" size="sm" disabled={busy || !change.trim()}>Revise document</Button>
                   </form>
+                  <p className="mt-3 text-xs text-muted-foreground">To change one passage and leave the rest alone, select it in the text.</p>
                 </>
               ) : <p className="text-muted-foreground">Add an OpenRouter key in Settings to revise with AI.</p>}
             </section>
@@ -201,7 +250,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
             </section>
           )}
         </aside>
-      </div>
+      </div>}
       <VideoDialog moment={moment} onClose={() => setMoment(null)} />
       <ConfirmDialog
         open={deleting}
@@ -222,7 +271,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   );
 }
 
-function Title({ doc, onRenamed }: { doc: Content; onRenamed: () => Promise<void> }) {
+function Title({ doc, onRenamed, onCompare }: { doc: Content; onRenamed: () => Promise<void>; onCompare?: () => void }) {
   const [title, setTitle] = useState(doc.title);
   const commit = async () => {
     const next = title.trim();
@@ -250,7 +299,7 @@ function Title({ doc, onRenamed }: { doc: Content; onRenamed: () => Promise<void
           className="resize-none overflow-hidden bg-transparent hover:border-input"
         />
       </div>
-      <p className="mt-1 text-muted-foreground">{typeName(doc.typeId)}{doc.projectId && <> in <Link href={`/workspace?project=${doc.projectId}`} className="text-primary hover:underline">{doc.projectName}</Link></>}, updated {ago(doc.updatedAt)}</p>
+      <p className="mt-1 text-muted-foreground">{typeName(doc.typeId)}{doc.projectId && <> in <Link href={`/workspace?project=${doc.projectId}`} className="text-primary hover:underline">{doc.projectName}</Link></>}, updated {ago(doc.updatedAt)}{onCompare && <>. <button type="button" className="text-primary hover:underline" onClick={onCompare}>See what changed</button></>}</p>
     </header>
   );
 }

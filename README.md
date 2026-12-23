@@ -39,7 +39,7 @@ Key moments and chapters sit beside the video and on its timeline, under a curve
 
 ### Turn it into something you can use
 
-Reports, articles, tutorials and posts, written from your videos with a citation behind each claim. Revise them by asking, go back to any version, add an illustration. One click copies a post ready to paste.
+Reports, articles, tutorials and posts, written from your videos with a citation behind each claim. Select a passage and say what to change: only that passage is rewritten, and you see each word that changed, with a way back. Turn a report into a thread or a summary, edits included. One click copies a post ready to paste.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/documents-dark.png"><img src="docs/images/documents-light.png" alt="A project's documents: the latest report at reading size, then an illustrated post and a tutorial."></picture>
 

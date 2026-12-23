@@ -30,6 +30,20 @@ Only with Mistral 5 Flash: a full report on each of the 5 topics, and 2 deep res
 
 A long report has many citations, so expect a handful of weak ones in each.
 
+## Editing a passage, turning a report into something else
+
+Measured on 23 December 2026 with Mistral 5 Flash, on the 5 reports above: 20 passages changed, 15 conversions (LinkedIn post, X thread, executive summary). 40 new or reworded citations from the edits and 40 from the conversions were judged.
+
+| | Passage edits | Conversions |
+| --- | --- | --- |
+| The passage backs up the sentence | **95%** (38 of 40) | **80 to 88%** (32 and 35 of 40) |
+| It backs up only part of it | 5% (2) | 10 to 18% (4 and 7) |
+| It does not back it up | 0 | 3% (1) |
+| Citations that point nowhere, or were made up | 0 | 0 |
+| Average cost | $0.0004 | $0.0011 |
+
+The conversions were judged twice, on the same texts, which shows how much the referee itself varies. A post squeezes several points into one sentence, so more of its citations back up only a part. They go through the same check as everything else.
+
 ## The check that turns citations amber
 
 74 correct citations were spoiled on purpose: 35 now point to another part of the video, and 39 had one fact changed. The models had also written 22 weak ones by themselves.
@@ -65,6 +79,7 @@ It is good at catching what is wrong, and lets about a third of the small overst
 npm run app:debug
 npm run eval -- quality   # answers: about 6 minutes, $1.05
 npm run eval -- reports   # reports and research: about 10 minutes, $0.43
+npm run eval -- edits     # passage edits and conversions: a minute, $0.25
 npm run eval -- check     # only the check, against the rulings above: a minute, a few cents
 ```
 
