@@ -89,7 +89,7 @@ function Finder({ choose, onPlay, onTopic }: { choose: (run: () => void) => void
     { id: 'documents', icon: FileText, label: 'Documents', also: 'library reports written', run: to('/documents') },
     { id: 'highlights', icon: Bookmark, label: 'Highlights', also: 'notes library', run: to('/highlights') },
     { id: 'usage', icon: ChartColumn, label: 'Usage', also: 'cost spending money', run: to('/usage') },
-    { id: 'settings', icon: Settings, label: 'Settings', also: 'key model budget backup', run: to('/settings') },
+    { id: 'settings', icon: Settings, label: 'Settings', also: 'key model budget backup assistants mcp claude', run: to('/settings') },
     { id: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Use the light theme' : 'Use the dark theme', also: 'mode appearance', run: () => void save({ theme: dark ? 'light' : 'dark' }).catch(() => toast.error('The theme was not saved')) },
   ];
 

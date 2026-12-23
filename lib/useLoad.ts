@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from './backend';
 
-/** Runs `load` now and whenever `deps` change. Only the latest answer is kept. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+/** Sent to the window when an AI assistant changed the library. */
+export const OUTSIDE = 'outside-change';
+
+/** Runs `load` now and whenever `deps` change. Only the latest answer is kept. `live`: also when an assistant changed something. */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], live = false) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const turn = useRef(0);
@@ -25,5 +28,11 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a DOM node: the live value is the point
     return () => { turn.current++; };
   }, [reload]);
+  useEffect(() => {
+    if (!live) return;
+    const again = () => void reload();
+    window.addEventListener(OUTSIDE, again);
+    return () => window.removeEventListener(OUTSIDE, again);
+  }, [live, reload]);
   return { data, error, reload };
 }

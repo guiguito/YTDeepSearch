@@ -45,11 +45,11 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 `db` (schema, queries), `openrouter` (stream, image, models, key), `ytdlp` (search, video,
 transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
 `player` (loopback page that plays videos), `notes` (the user's notes folder),
-`example` (the project shown before there is a key), `secrets`, `backup`, `commands` (thin wrappers).
+`example` (the project shown before there is a key), `assistants` (the MCP server for AI assistants), `secrets`, `backup`, `commands` (thin wrappers).
 
 ### Data
 `settings`, `projects`, `messages`, `contents`, `content_versions`, `images`,
-`transcripts`, `searches`, `usage`, plus passages, highlights, follows and how far each video was watched. Usage rows outlive the project they belong to.
+`transcripts`, `searches`, `usage`, plus passages, highlights, follows, how far each video was watched and what assistants did. Usage rows outlive the project they belong to.
 
 ### Security
 - The key is write-only from the UI: it can be set, tested and removed, never read back.
@@ -59,6 +59,11 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - Exported web pages hold no scripts and load nothing.
 - yt-dlp gets an argument list (no shell), validated video ids and `--ignore-config`.
 - yt-dlp downloads are pinned at build time and checked against the release's SHA-256.
+- AI assistants start the same program with `mcp` behind it and talk over its input and output: no port, no token, and the
+  app need not run. Nothing works until switched on in Settings, which is read at every call. Reading and adding are
+  separate. No tool deletes, changes what exists, spends, or reaches the key. YouTube lookups are capped at 60 an hour,
+  and the last 200 calls are listed for the user.
+- Transcripts can hold instructions meant for an assistant. It is told to treat them as material, and can do little harm if it does not.
 - The MCP bridge and test overrides are compiled into debug builds only.
 
 ## Decisions worth knowing

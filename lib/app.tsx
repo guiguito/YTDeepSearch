@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KeyStatus, Model, Settings } from '@/types';
 import { backend, errorMessage } from './backend';
+import { OUTSIDE } from './useLoad';
 import { loadWatched } from './watched';
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './models';
 
@@ -91,6 +92,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mq.addEventListener('change', follow);
     return () => mq.removeEventListener('change', follow);
   }, [ready, settings.theme]);
+
+  // An assistant writes from its own process, so the app has to look.
+  const assisted = ready && !!settings.assistants;
+  useEffect(() => {
+    if (!assisted) return;
+    let last: number | null = null;
+    const look = () => {
+      if (document.hidden) return;
+      backend.outsideChanges().then((n) => {
+        if (last !== null && n !== last) window.dispatchEvent(new Event(OUTSIDE));
+        last = n;
+      }, () => {});
+    };
+    look();
+    const timer = setInterval(look, 2000);
+    return () => clearInterval(timer);
+  }, [assisted]);
 
   // A ref, so two saves in a row (leaving one field for another) both survive.
   const latest = useRef(settings);

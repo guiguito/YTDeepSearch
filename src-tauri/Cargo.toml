@@ -35,6 +35,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4"] }
 whisper-rs = "0.16"
+rmcp = { version = "3.17.0", default-features = false, features = ["server", "macros", "transport-io"] }
+dirs = "7"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "0.16", features = ["metal"] }
@@ -44,6 +46,7 @@ mac-usernotifications = "0.3"
 notify-rust = "4.19"
 
 [dev-dependencies]
+rmcp = { version = "3.17", default-features = false, features = ["client"] }
 wiremock = "0.6"
 
 [features]

@@ -53,6 +53,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## And also
 
+- **Give Claude your library.** Switch on AI assistants in Settings, and Claude, Cursor and others that speak MCP can search your transcripts and cite the second. If you allow it, they add videos and save documents too. No OpenRouter key needed.
 - **Find anything with ⌘K** (Ctrl K on Windows and Linux). A project, a document, a video, or the second something was said.
 - **Choose good videos.** Narrow results by length and date, sort them, and see which ones you already have.
 - **Leave and come back.** Videos go on where you left them, and a notification says when long work is done.
@@ -70,6 +71,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 | --- | --- |
 | **Stays with you** | Projects, transcripts, notes, documents, costs. Your key is in the system keychain. |
 | **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, and the profile and style you wrote in Settings, if any. |
+| **Goes to your AI assistant** | Nothing, unless you allow it in Settings. Then whatever it reads from your library goes to the company behind it. |
 | **Goes to YouTube** | Searches, captions and playback. |
 | **Downloaded on request** | The speech model from Hugging Face, and yt-dlp updates from GitHub. |
 

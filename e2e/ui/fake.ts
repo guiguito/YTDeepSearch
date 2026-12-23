@@ -20,6 +20,8 @@ export interface Options {
   misheard?: boolean;
   /** What YouTube says about every video: chapters, what is replayed. */
   details?: Record<string, unknown>;
+  /** The app runs from a disk image. */
+  temporary?: boolean;
   /** Notifications are shown, as if another app were in front. The user clicks them. */
   away?: boolean;
 }
@@ -32,7 +34,7 @@ function install(o: Options) {
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
     notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
     kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
-    watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
+    outside: 1, activity: [] as Row[], watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
   };
   const stored = sessionStorage.getItem('fake');
   const db: typeof fresh = stored ? JSON.parse(stored) : fresh;
@@ -253,6 +255,9 @@ function install(o: Options) {
     youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
     ytdlp_version: () => '2026.12.12',
     ytdlp_update: () => '2026.12.12',
+    assistant_launch: () => ({ command: "/Applications/YT DeepSearch.app/Contents/MacOS/yt-deepsearch", lasting: !o.temporary }),
+    assistant_log: ({ limit }) => db.activity.slice(0, limit),
+    outside_changes: () => db.outside,
     'plugin:app|version': () => '1.2.3',
     licenses_open: () => void db.opened.push('LICENSES.txt'),
     save_file: ({ name, base64 }) => { db.files.push({ name, text: atob(base64) }); return true; },

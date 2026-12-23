@@ -27,7 +27,7 @@ export const CATEGORIES: { label: string; types: ContentType[] }[] = [
 
 export const contentType = (id: string) => CONTENT_TYPES.find((t) => t.id === id);
 /** Documents the app writes outside a project's Write screen. */
-const OTHER_NAMES: Record<string, string> = { 'deep-research': 'Deep research', brief: 'Brief', 'library-answer': 'Library answer', answer: 'Answer' };
+const OTHER_NAMES: Record<string, string> = { 'deep-research': 'Deep research', brief: 'Brief', 'library-answer': 'Library answer', answer: 'Answer', assistant: 'Written by an assistant' };
 export const typeName = (id: string) => contentType(id)?.name ?? OTHER_NAMES[id] ?? 'Document';
 
 export const FORMAT_RULES: Record<ContentType['category'], string> = {

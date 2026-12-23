@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './app.mjs';
+import { assistant } from './assistant.mjs';
 import { mockOpenRouter } from './openrouter.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -212,6 +213,54 @@ try {
     // The player itself needs YouTube, so the place in the video is told by hand.
     await app.run(() => { const id = document.querySelector('img[src*="/vi/"]')?.src.match(/vi\/([^/]+)/)?.[1]; window.__TAURI_INTERNALS__.invoke('watched_set', { videoId: id ?? 'vid00000001', at: 600, length: 1200 }); return true; });
   });
+  await step('an AI assistant uses the library, once allowed', async () => {
+    const old = assistant(binary, env);
+    const hello = await old.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Old client', version: '1' } });
+    assert.equal(hello.result.serverInfo.name, 'yt-deepsearch');
+    old.notify('notifications/initialized');
+    const refused = await old.call('search_library', { query: 'line 18' });
+    assert(!refused.ok && refused.text.includes('has not allowed'), refused.text);
+
+    await app.click('Settings', 'nav');
+    const tick = (label) => app.until(label, (l) => { const el = [...document.querySelectorAll('label')].find((x) => x.innerText.includes(l)); el?.querySelector('input').click(); return !!el; }, label);
+    await tick('Let AI assistants read your library');
+    await app.sees(' mcp');
+    // The same session, without a restart.
+    let found;
+    for (let i = 0; i < 40 && !found?.ok; i++) { found = await old.call('search_library', { query: 'line 18' }); if (!found.ok) await new Promise((r) => setTimeout(r, 50)); }
+    assert.match(found.text, /@ 1:30\] .* part \d+ by Channel/);
+    assert.match(found.text, /watch\?v=vid\d+&t=90s/);
+    await app.sees('Old client searched your library for “line 18”');
+    assert(!(await old.ask('tools/list')).result.tools.some((t) => t.name === 'add_video'));
+    assert.equal(await old.close(), true, 'it ends when its input closes');
+    assert.deepEqual(old.stray, []);
+
+    await tick('Also let them find and add videos');
+    await app.sees('never change or delete');
+    // Since July 2026 there is no handshake: every request says who is asking.
+    const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'New client', version: '1' } };
+    const modern = assistant(binary, env);
+    const discovered = await modern.ask('server/discover', { _meta: meta });
+    assert(discovered.result?.supportedVersions.includes('2026-07-28'), JSON.stringify(discovered));
+    const tools = (await modern.ask('tools/list', { _meta: meta })).result.tools;
+    assert.equal(tools.length, 12);
+    const call = async (name, args) => { const r = await modern.call(name, args, { _meta: meta }); assert(r.ok, r.text); return r.text; };
+    const project = (await call('list_projects', { query: 'alpha' })).split(' ')[0];
+    assert.match(await call('search_youtube', { query: 'omega' }), /vid\d+ \| omega part 1/);
+    assert.match(await call('add_video', { video: 'https://youtu.be/vid00000777', project_id: project }), /Added to the library.*Put in the project “alpha”/);
+    assert.match(await call('read_transcript', { video: 'vid00000777', from: '1:30', to: '2:00' }), /\(1:30\) vid00000777 says line 18/);
+    await call('save_document', { title: 'Notes by an assistant', markdown: 'Line 18 matters [1 @ 1:30].', videos: ['vid00000777'], project_id: project });
+    assert.equal(await modern.close(), true);
+    assert.deepEqual(modern.stray, []);
+
+    await app.click('Projects', 'nav');
+    await app.click('alpha', 'main ul.divide-y');
+    await app.sees('Notes by an assistant');
+    await app.click('Notes by an assistant');
+    await app.click('Source 1 at 1:30');
+    await app.sees('says line 18');
+    await app.click('Close');
+  });
   await step('usage matches what was billed', async () => {
     await app.click('Usage', 'nav');
     await app.sees('Every call');
@@ -252,7 +301,7 @@ try {
     // It opens on what was written from it.
     await app.until('the documents tab', () => /^Documents/.test(document.querySelector('[role=tab][aria-selected=true]')?.innerText ?? ''));
     await app.click('Sources', '[role=tablist]');
-    await app.sees('3 selected videos');
+    await app.sees('4 selected videos');
     await app.until('how far a video was watched', () => !!document.querySelector('[aria-label$=", watched up to 10:00"]'));
     await clean();
   });

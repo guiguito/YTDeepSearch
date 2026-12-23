@@ -29,7 +29,7 @@ function Workspace() {
   const doc = params.get('doc');
   const { open, projectId, draft } = ws;
   const opened = !wanted || (projectId === wanted && !ws.loading);
-  const docs = useLoad(async () => ({ of: projectId, list: projectId ? await backend.contents(projectId) : [] }), [projectId, doc, !draft]);
+  const docs = useLoad(async () => ({ of: projectId, list: projectId ? await backend.contents(projectId) : [] }), [projectId, doc, !draft], true);
   const documents = docs.data?.of === projectId ? docs.data.list : null;
   // A project opens on what came out of it, once that is known.
   const tab = params.get('tab') ?? (!wanted ? 'sources' : !opened || !(documents || docs.error) ? null : documents?.length ? 'documents' : ws.messages.length ? 'chat' : 'sources');

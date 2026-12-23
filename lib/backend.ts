@@ -1,7 +1,7 @@
 // The only file that talks to the Rust core.
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type {
-  Content, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Activity, Content, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
   Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
@@ -178,6 +178,11 @@ export const backend = {
   chooseNotesDir: () => call<string | null>('notes_choose'),
   saveNotes: (notes: Note[]) => call<{ name: string; beside: boolean }[]>('notes_save', { notes }),
   showNote: (key: string) => call<void>('notes_show', { key }),
+  /** How an AI assistant starts this app as a server. `lasting`: false while it runs from somewhere temporary. */
+  assistantLaunch: () => call<{ command: string; lasting: boolean }>('assistant_launch'),
+  assistantLog: (limit: number) => call<Activity[]>('assistant_log', { limit }),
+  /** A number that changes when something else, such as an assistant, wrote to the library. */
+  outsideChanges: () => call<number>('outside_changes'),
   createBackup: (name: string) => call<boolean>('backup_create', { name }),
   restoreBackup: () => call<boolean>('backup_restore'),
   /** The system print dialog, which also saves as PDF. */

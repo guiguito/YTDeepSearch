@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Settings as Values } from '@/types';
+import { Assistants } from '@/components/Assistants';
 import { KeyForm } from '@/components/KeyForm';
 import { ModelPicker } from '@/components/ModelPicker';
 import { Button } from '@/components/ui/button';
@@ -127,6 +128,10 @@ export default function Settings() {
         </div>
       </Section>
 
+      <Section title="AI assistants" description="Give Claude, Cursor and others that speak MCP your video library. It needs no OpenRouter key and costs nothing here.">
+        <Assistants onChange={(patch) => void change(patch)} />
+      </Section>
+
       <Section title="Your data" description="Projects, documents, images and costs live only on this computer.">
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => void run(async () => (await backend.createBackup(`yt-deepsearch-backup-${new Date().toLocaleDateString('sv')}.zip`)) && 'Backup saved', 'The backup was not saved')}>Save a backup</Button>
@@ -137,7 +142,7 @@ export default function Settings() {
 
       <Section title="Keyboard" description="Use Ctrl instead of Cmd on Windows and Linux.">
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2">
-          {[['Cmd K or Cmd N', 'New search'], ['Cmd 1 to Cmd 7', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question'], ['Space or K', 'Play or pause a video'], ['Left, Right', 'Back or forward 5 seconds'], ['N, P', 'Next or previous key moment'], ['H', 'Highlight the line being said'], ['/', 'Search the transcript']].map(([k, what]) => (
+          {[['Cmd K', 'Find anything'], ['Cmd N', 'New search'], ['Cmd 1 to Cmd 7', 'Switch section'], ['Cmd ,', 'Settings'], ['Enter', 'Send a question'], ['Shift Enter', 'New line in a question'], ['Space or K', 'Play or pause a video'], ['Left, Right', 'Back or forward 5 seconds'], ['N, P', 'Next or previous key moment'], ['H', 'Highlight the line being said'], ['/', 'Search the transcript']].map(([k, what]) => (
             <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted-foreground">{what}</dd></div>
           ))}
         </dl>

@@ -3,7 +3,7 @@
 // The open project. Lives above the pages, so searches, answers and drafts keep
 // running while the user looks at something else.
 import { useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { Filters, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
 import { openingQuestions, pickVideos, planSearches, relatedSearches, type SearchQuery } from './ai/tasks';
@@ -19,6 +19,7 @@ import { deliver, docHref } from './documents';
 import { firstHeading } from './export';
 import { NO_FILTERS } from './filters';
 import { count } from './format';
+import { OUTSIDE } from './useLoad';
 
 export interface Group {
   id: string;
@@ -240,6 +241,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (session.current === s) patch({ projectId: null, loading: false, error: errorMessage(e) });
     }
   }, [begin, patch, loadTranscript]);
+
+  // An assistant may have put videos in the project that is open.
+  useEffect(() => {
+    const sync = async () => {
+      await saving.current;
+      const { projectId } = live.current;
+      const saved = projectId && (await backend.projects()).find((p) => p.id === projectId);
+      if (!saved || live.current.projectId !== projectId || live.current.loading) return;
+      const have = new Set(live.current.selected.map((v) => v.id));
+      const added = saved.videos.filter((v) => !have.has(v.id));
+      if (!added.length) return;
+      patch((d) => ({ selected: [...d.selected, ...added] }));
+      for (const v of added) void loadTranscript(v.id);
+    };
+    const onChange = () => void sync().catch(() => {});
+    window.addEventListener(OUTSIDE, onChange);
+    return () => window.removeEventListener(OUTSIDE, onChange);
+  }, [patch, loadTranscript]);
 
   const context = useCallback((): Context => ({
     topic: live.current.topic,

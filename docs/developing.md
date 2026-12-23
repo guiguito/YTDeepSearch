@@ -32,6 +32,8 @@ The example project for people without a key is `src-tauri/src/example.json`. To
 
 `.mcp.json` registers the [Tauri MCP server](https://github.com/hypothesi/mcp-server-tauri). Start the app with `npm run app:mcp`, and an agent such as Claude Code can take screenshots, click, type, run scripts and watch calls between the page and Rust. The bridge listens on 127.0.0.1 only and is never part of a release build.
 
+That server drives the app's window, for development. The one users can switch on, which gives assistants their library, is `src-tauri/src/assistants.rs`. To try it by hand: `npx @modelcontextprotocol/inspector -e YDS_DATA_DIR=/some/folder src-tauri/target/debug/yt-deepsearch mcp`. Without `YDS_DATA_DIR` it opens your own library.
+
 Debug builds also read these variables:
 
 | Variable | Effect |
@@ -54,7 +56,7 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | `lib/backend.ts` | The only file that calls Rust |
 | `e2e/` | Interface tests, tests of the real app, and the README's pictures |
 | `eval/` | Measures the answers, and makes the example project |
-| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `commands` |
+| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `assistants`, `commands` |
 
 The reasons behind it are in [design.md](design.md).
 

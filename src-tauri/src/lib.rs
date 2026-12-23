@@ -1,3 +1,4 @@
+mod assistants;
 mod backup;
 mod commands;
 mod db;
@@ -59,6 +60,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         running: Mutex::default(),
     });
     Ok(())
+}
+
+/// Once: it holds the whole interface.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// What an AI assistant starts, instead of the window.
+pub fn serve_assistants() {
+    if let Err(e) = assistants::serve(&context()) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
 }
 
 pub fn run() {
@@ -152,9 +166,12 @@ pub fn run() {
             commands::print_page,
             notify::notify_allow,
             notify::notify,
+            commands::assistant_launch,
+            commands::assistant_log,
+            commands::outside_changes,
             commands::backup_create,
             commands::backup_restore,
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("the app could not start");
 }

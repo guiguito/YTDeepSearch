@@ -20,8 +20,8 @@ export default function Home() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const { go, adding, error } = useOpenTopic();
-  const projects = useLoad(() => backend.projects(), []);
-  const documents = useLoad(async () => (await backend.contents()).filter((c) => c.typeId !== 'library-answer'), []);
+  const projects = useLoad(() => backend.projects(), [], true);
+  const documents = useLoad(async () => (await backend.contents()).filter((c) => c.typeId !== 'library-answer'), [], true);
   const searches = useLoad(() => backend.searches(), []);
 
   useEffect(() => {

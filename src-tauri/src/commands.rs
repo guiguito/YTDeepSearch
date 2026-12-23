@@ -1,6 +1,6 @@
 //! What the UI may ask for. Thin: validate, delegate, shape the answer.
 use crate::{
-    backup,
+    assistants, backup,
     db::*,
     debug_env,
     error::{AppError, Result},
@@ -471,6 +471,21 @@ pub fn follow_seen(app: S, video_ids: Vec<String>) -> Result<()> {
 #[tauri::command]
 pub fn follow_remove(app: S, id: String) -> Result<()> {
     app.db.delete_follow(&id)
+}
+
+// --- AI assistants ---
+
+#[tauri::command]
+pub fn assistant_launch() -> Result<assistants::Launch> {
+    assistants::launch()
+}
+#[tauri::command]
+pub fn assistant_log(app: S, limit: i64) -> Result<Vec<assistants::Activity>> {
+    app.db.assistant_log(limit)
+}
+#[tauri::command]
+pub fn outside_changes(app: S) -> Result<i64> {
+    app.db.outside_changes()
 }
 
 // --- files: the user always picks the place, except in test runs ---

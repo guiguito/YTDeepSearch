@@ -63,6 +63,8 @@ CREATE INDEX follow_videos_video ON follow_videos(video_id);
 CREATE TABLE kept (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at INTEGER NOT NULL);
 ", "
 CREATE TABLE watched (video_id TEXT PRIMARY KEY, at REAL NOT NULL, length REAL NOT NULL, updated_at INTEGER NOT NULL);
+", "
+CREATE TABLE assistant_log (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, client TEXT NOT NULL, tool TEXT NOT NULL, detail TEXT NOT NULL);
 "];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

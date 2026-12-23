@@ -18,7 +18,7 @@ function Documents() {
   const params = useSearchParams();
   const open = params.get('doc');
   // Answers from the library have their own list, on Ask.
-  const { data, error } = useLoad(async () => (await backend.contents()).filter((c) => c.typeId !== 'library-answer'), [open]);
+  const { data, error } = useLoad(async () => (await backend.contents()).filter((c) => c.typeId !== 'library-answer'), [open], true);
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [project, setProject] = useState('');

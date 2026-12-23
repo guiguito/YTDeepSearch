@@ -11,7 +11,7 @@ import { backend } from '@/lib/backend';
 import { useLoad } from '@/lib/useLoad';
 
 export default function Projects() {
-  const { data, error, reload } = useLoad(() => backend.projects(), []);
+  const { data, error, reload } = useLoad(() => backend.projects(), [], true);
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const shown = data?.filter((p) => `${p.name} ${p.topic} ${p.videos.map((v) => v.title).join(' ')}`.toLowerCase().includes(q));
