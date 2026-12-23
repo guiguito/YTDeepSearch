@@ -22,6 +22,7 @@ import { Button } from '../ui/button';
 import { Busy, Notice, Select } from '../ui/misc';
 import { Skeleton } from '../ui/skeleton';
 import { Thumb, VideoRow } from '../VideoRow';
+import { VideoStats } from '../VideoStats';
 
 /** Captions are read a few at a time, so a whole channel would keep YouTube busy for long. */
 const ADD_AT_ONCE = 50;
@@ -144,6 +145,7 @@ function Selection({ wide, onPlay, onAsk, onWrite }: { wide: boolean; onPlay: (v
                 <div className="min-w-0 flex-1">
                   <p className={cn('line-clamp-2 leading-snug font-medium', wide && 'text-base')}><span className="mr-1 text-moment">{i + 1}</span>{v.title}</p>
                   <p className="truncate text-xs text-muted-foreground">{v.channelName}</p>
+                  <VideoStats video={v} className="mt-1 gap-x-2.5 text-xs" />
                   {wide && about}
                 </div>
                 <Button size="icon" variant="ghost" className="-mt-1 -mr-2 size-7" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><X /></Button>

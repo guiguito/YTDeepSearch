@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import type { Video } from '@/types';
-import { ago, clock, compact } from '@/lib/format';
+import { clock } from '@/lib/format';
+import { VideoStats } from './VideoStats';
 import { finished, started, useWatched } from '@/lib/watched';
 
 /** The video's picture. Clicking it plays the video in the app. */
@@ -29,9 +30,8 @@ export function VideoRow({ video, onPlay, children, action }: { video: Video; on
       <div className="min-w-0 flex-1">
         {/* The picture is the control for keyboards and screen readers; the title is a bigger target for the mouse. */}
         <p className="line-clamp-2 cursor-pointer font-medium hover:underline" onClick={onPlay}>{video.title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {video.channelName}, {compact(video.viewCount)} views{video.publishedAt ? `, ${ago(video.publishedAt)}` : ''}
-        </p>
+        <p className="mt-0.5 truncate text-muted-foreground">{video.channelName}</p>
+        <VideoStats video={video} className="mt-1" />
         {children}
       </div>
       <div className="shrink-0">{action}</div>

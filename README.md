@@ -66,6 +66,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Send from YouTube.** A bookmark in your browser opens the video, playlist or channel you are on in the app.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
+- **Know what your videos are worth.** Each project has an overview: whether one channel dominates, how old the videos are, how much is said, and which ones your documents never cite. Free and offline.
 - **Read what's on screen.** Code, charts, slides and quantities that are shown but never said. AI reads them when you ask, on the videos you choose, for a price it tells you first. Answers and reports then cite them like the rest. Needs Claude Code, Codex, or an OpenRouter model that can see.
 - **Nothing is lost by accident.** Deletions can be undone for 30 days, and the app backs itself up every day you use it.
 - **Use the plan you have.** Choose Claude Code, Codex, Vibe or Antigravity in Settings, and the app runs it on your computer instead of OpenRouter. No key needed, except for illustrations. See [the conditions](#using-a-plan-you-have).

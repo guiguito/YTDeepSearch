@@ -11,7 +11,7 @@ import { backend, errorCode, errorMessage } from '@/lib/backend';
 import { languageName, misheard } from '@/lib/captions';
 import { chapterLines, mostReplayed } from '@/lib/chapters';
 import { videoUrl } from '@/lib/citations';
-import { clock, compact, day, hoursMinutes, parseDuration } from '@/lib/format';
+import { clock, compact, hoursMinutes, parseDuration } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
 import { TRANSCRIPT } from '@/lib/useLoad';
@@ -20,6 +20,7 @@ import { useWorkspace } from '@/lib/workspace';
 import { ScreenButton } from './ScreenButton';
 import { SpeechButton } from './SpeechButton';
 import { Timeline } from './Timeline';
+import { VideoStats } from './VideoStats';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -331,13 +332,10 @@ function Body({ videoId, title, seconds }: Moment) {
           <div className="min-w-0 flex-1">
             <DialogTitle className="line-clamp-3 text-lg leading-snug">{title}</DialogTitle>
             {about && (
-              <p className="mt-1 text-muted-foreground">
-                <span className="font-medium text-foreground">{about.channelName}</span>
-                {about.subscriberCount ? `, ${compact(about.subscriberCount)} subscribers` : ''}.{' '}
-                <span className="whitespace-nowrap">
-                  {[`${compact(about.viewCount)} views`, about.likeCount && `${compact(about.likeCount)} likes`, about.publishedAt && day(about.publishedAt)].filter(Boolean).join(', ')}
-                </span>
-              </p>
+              <>
+                <p className="mt-1 text-muted-foreground"><span className="font-medium text-foreground">{about.channelName}</span>{about.subscriberCount ? `, ${compact(about.subscriberCount)} subscribers` : ''}</p>
+                <VideoStats video={about} exact className="my-1" />
+              </>
             )}
             <DialogDescription className="mt-0.5 inline">
               {data && mute ? 'No captions, only what the picture shows' : data ? `Captions in ${languageName(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}

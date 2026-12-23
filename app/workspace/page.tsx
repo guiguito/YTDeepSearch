@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Empty, Notice } from '@/components/ui/misc';
 import { Chat } from '@/components/workspace/Chat';
 import { Documents, Draft } from '@/components/workspace/Documents';
+import { Overview } from '@/components/workspace/Overview';
 import { Sources } from '@/components/workspace/Sources';
 import { Write } from '@/components/workspace/Write';
 import { backend, errorMessage } from '@/lib/backend';
@@ -19,7 +20,7 @@ import { useLoad } from '@/lib/useLoad';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
 
-const TABS = [['sources', 'Sources'], ['chat', 'Chat'], ['documents', 'Documents']] as const;
+const TABS = [['sources', 'Sources'], ['chat', 'Chat'], ['documents', 'Documents'], ['overview', 'Overview']] as const;
 
 function Workspace() {
   const params = useSearchParams();
@@ -55,7 +56,7 @@ function Workspace() {
   const written = documents?.length ?? 0;
   const choosing = tab === 'documents' && !draft && !locked && (!written || params.has('new'));
   // Kept videos may all be gone while what was written from them is still here.
-  const shut = (id: string) => locked && (id === 'chat' || (id === 'documents' && !written));
+  const shut = (id: string) => locked && (id === 'chat' || id === 'overview' || (id === 'documents' && !written));
   const shown = shut(tab) ? 'sources' : tab;
   const totals: Record<string, number> = { sources: ws.selected.length, documents: written };
   const busy: Record<string, boolean> = { chat: ws.answer !== null, documents: !!draft };
@@ -90,6 +91,7 @@ function Workspace() {
       <div role="tabpanel" className={shown === 'chat' ? undefined : 'pb-10'}>
         {shown === 'chat' ? <Chat key={projectId} onSaved={docs.reload} />
           : shown === 'sources' ? <Sources onAsk={() => go('chat')} onWrite={() => go('documents', '&new=1')} />
+          : shown === 'overview' ? documents && <Overview documents={documents} />
           : draft ? <Draft />
           : choosing ? <Write key={projectId} />
           : documents && <Documents documents={documents} onOpen={(d) => router.push(docHref(d))} />}

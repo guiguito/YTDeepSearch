@@ -16,8 +16,8 @@ test.describe('the video window', () => {
     await searched(page);
     await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText('1.7M subscribers.')).toBeVisible();
-    await expect(dialog.getByText('1.2M views, 33K likes, Jun 15, 2024')).toBeVisible();
+    await expect(dialog.getByText('1.7M subscribers')).toBeVisible();
+    await expect(dialog.getByText(/^1\.2M views\s*33K likes\s*Jun 15, 2024$/)).toBeVisible();
     await expect(dialog.getByRole('tab', { name: 'Chapters', selected: true })).toBeVisible();
     await dialog.getByRole('button', { name: /The daily feeding/ }).click();
     await expect(player(page).getByText(/at 122$/)).toBeVisible();
