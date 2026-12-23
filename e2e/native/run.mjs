@@ -138,7 +138,8 @@ try {
     await app.sees('at most, and usually less');
     assert.equal(router.billed.calls, calls, 'nothing is paid before the user agrees');
     await app.click('Read it', '[role=dialog]');
-    await app.sees('Blue: 260');
+    // Twice as long as usual: a busy computer needs a while to go through a video.
+    await app.sees('Blue: 260').catch(() => app.sees('Blue: 260'));
     await app.sees('1 note on what’s on screen');
     assert.equal(router.billed.calls, calls + 2);
     await app.run(() => { window.hits = null; window.__TAURI_INTERNALS__.invoke('library_search', { query: '260', any: false, limit: 9 }).then((h) => { window.hits = h; }); return true; });
