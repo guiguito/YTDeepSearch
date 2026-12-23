@@ -86,3 +86,18 @@ npm run eval -- check     # only the check, against the rulings above: a minute,
 They need an OpenRouter key in `OPENROUTER_API_KEY` or `.env`, and must first run in this order. Nearly all of the cost is the referee. `EVAL_MODELS` and `EVAL_REFEREE` choose other models. Paid results are kept in `eval/.data`, so a run that stops goes on from there. Delete that folder to start over. The questions are in [questions.json](../eval/questions.json).
 
 After changing `lib/ai/check.ts`, run the last one: it replays what the referee already judged.
+
+## Reading the screen
+
+A small trial in December 2026: five videos (a coding tutorial, a review with charts, a slide talk, a silent recipe, an
+interview) and 18 questions about things that were shown, written with their answers before any model ran.
+
+| | Fully right |
+| --- | --- |
+| Captions only | 2 of 18 |
+| With the screen read, first try | 15 of 18 |
+| After silent videos got more, smaller pictures | 18 of 18 |
+
+Claude Sonnet read and answered. The last step was tuned on the same recipe it was measured on, so expect less elsewhere.
+Mistral 5 Flash, tried on two of the videos, got the chart values that were checked right for half a cent per video, but
+misread one number and missed one function in the coding tutorial. Check code against the video.
