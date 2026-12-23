@@ -110,4 +110,8 @@ If searches or captions stop working, YouTube has probably changed something. Th
 
 [Developing](docs/developing.md) covers setup, tests, debugging and releases. [Design](docs/design.md) explains how it is built and why.
 
+## Licence
+
+[MIT](LICENSE). Free to use, change and share, at your own risk and without any warranty.
+
 <sub>Not affiliated with YouTube, Google, OpenRouter, Anthropic, OpenAI or Mistral AI. Their names and logos are theirs. The licences of the open source software inside are listed in Settings, under About.</sub>

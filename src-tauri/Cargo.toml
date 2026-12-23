@@ -2,6 +2,7 @@
 name = "yt-deepsearch"
 version = "0.0.0" # The app version is in package.json.
 description = "Learn from YouTube, locally."
+license = "MIT"
 edition = "2021"
 rust-version = "1.94"
 
