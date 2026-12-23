@@ -1,5 +1,5 @@
 // Stands in for yt-dlp: same arguments and output shapes, no network.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const after = (flag) => args[args.indexOf(flag) + 1];
@@ -10,7 +10,9 @@ const info = (n, topic = 'Topic') => ({
   like_count: 4200, channel_follower_count: 98000, chapters: [{ start_time: 0, end_time: 300, title: 'Opening part' }, { start_time: 300, end_time: 1200, title: 'Second part' }],
   heatmap: Array.from({ length: 100 }, (_, i) => ({ start_time: i * 12, end_time: i * 12 + 12, value: i === 50 ? 1 : 0.2 })),
 });
-if (args.includes('--version')) console.log('2026.01.01');
+// Three pictures in 24 seconds: someone talking, then two "slides".
+if (args.includes('--max-filesize')) copyFileSync(new URL('../picture.mp4', import.meta.url), after('-o').replace('%(ext)s', 'mp4'));
+else if (args.includes('--version')) console.log('2026.01.01');
 else if (args.includes('--flat-playlist')) {
   const [, topic] = last.match(/^ytsearch\d+:(.*)$/) ?? [];
   // Channels, playlists and "this week" results come as pages.

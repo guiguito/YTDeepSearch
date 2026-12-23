@@ -20,7 +20,7 @@ import { firstHeading } from './export';
 import { NO_FILTERS } from './filters';
 import { count } from './format';
 import { undoDelete } from './undo';
-import { OUTSIDE } from './useLoad';
+import { OUTSIDE, TRANSCRIPT } from './useLoad';
 
 export interface Group {
   id: string;
@@ -260,6 +260,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     window.addEventListener(OUTSIDE, onChange);
     return () => window.removeEventListener(OUTSIDE, onChange);
   }, [patch, loadTranscript]);
+
+  useEffect(() => {
+    const again = (e: Event) => {
+      const { detail: id } = e as CustomEvent<string>;
+      if (live.current.selected.some((v) => v.id === id)) void loadTranscript(id);
+    };
+    window.addEventListener(TRANSCRIPT, again);
+    return () => window.removeEventListener(TRANSCRIPT, again);
+  }, [loadTranscript]);
 
   const context = useCallback((): Context => ({
     topic: live.current.topic,

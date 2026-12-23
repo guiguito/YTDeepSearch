@@ -34,7 +34,8 @@ export interface SelectedVideo extends Video {
   reason?: string;
 }
 
-export interface Segment { text: string; start: number; duration: number }
+/** `shown`: read from the picture rather than heard. */
+export interface Segment { text: string; start: number; duration: number; shown?: boolean }
 
 export interface Transcript {
   videoId: string;
@@ -170,6 +171,8 @@ export interface Model {
   promptPrice: number;
   completionPrice: number;
   aspectRatios: string[];
+  /** Whether it can be shown pictures. */
+  sees?: boolean | null;
 }
 
 /** Something an AI assistant did. */

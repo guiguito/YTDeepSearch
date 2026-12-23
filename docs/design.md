@@ -86,6 +86,12 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - Deep research prices each call at its worst before making it, so a budget is a ceiling.
 - Going deeper sends the whole report back with notes on new videos, and asks to leave alone every sentence that still
   stands, so that what changed can be shown. Old sources keep their numbers, because earlier versions use them too.
+- What a video shows is read only when the user asks, after the price is shown, and never by itself. It fetches a 144p
+  video without sound, keeps the last picture before each change, and shows the model numbered contact sheets. Only the
+  pictures it picks (at most 40) are read in 720p. When next to nothing is said, a 360p picture every four seconds is read
+  instead (at most 200), because captions there come and go. The web view takes the pictures, so no ffmpeg is shipped.
+- What was read becomes lines of the transcript, marked `shown`. Search, answers, citation checks and assistants need to
+  know nothing about it. New captions replace the words and leave these lines.
 - The bookmark is a link, not a browser extension: nothing to publish or keep up to date, and it works in any browser
   that runs bookmarks on YouTube's pages. Tested in Chromium.
 - Videos play from a page served on 127.0.0.1, because YouTube refuses to play in a page

@@ -24,6 +24,8 @@ On a Mac, `app:build` asks Finder to arrange the disk image window. If that step
 
 `npm run shots` retakes the pictures in the README, with made-up videos.
 
+`YDS_PICTURE=chart.jpg cargo test --manifest-path src-tauri/Cargo.toml real_tools_see -- --ignored --nocapture` shows a picture to the real Claude Code and Codex.
+
 `EVAL_PROVIDER=claude npm run eval -- research` measures one deep research run: time, tokens, and how many citations hold up. Leave the variable out for OpenRouter. `EVAL_DEEPER=1` then takes the report further, and counts how much of it was left alone.
 
 None of the tests use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. After changing the check, `npm run eval -- check` says whether it got better. See [quality.md](quality.md).

@@ -54,9 +54,12 @@ pub struct Follow {
 /// Lines are too short to find or to understand alone, so they are searched in half-minute pieces.
 pub fn passages(segments: &[Segment]) -> Vec<(f64, String)> {
     let mut out: Vec<(f64, String)> = vec![];
+    let mut alone = false;
     for s in segments {
+        // What was on screen is a find of its own, not part of a sentence.
+        let apart = s.shown || std::mem::replace(&mut alone, s.shown);
         match out.last_mut() {
-            Some((start, text)) if s.start - *start < PASSAGE_SECONDS && text.len() < PASSAGE_CHARS => {
+            Some((start, text)) if !apart && s.start - *start < PASSAGE_SECONDS && text.len() < PASSAGE_CHARS => {
                 text.push(' ');
                 text.push_str(&s.text);
             }
@@ -324,7 +327,7 @@ mod tests {
     use crate::ytdlp::Transcript;
 
     fn save(db: &Db, id: &str, lines: &[&str]) {
-        let segments = lines.iter().enumerate().map(|(i, t)| Segment { text: t.to_string(), start: i as f64 * 20.0, duration: 20.0 }).collect();
+        let segments = lines.iter().enumerate().map(|(i, t)| Segment { text: t.to_string(), start: i as f64 * 20.0, duration: 20.0, shown: false }).collect();
         db.save_transcript(&Transcript { video_id: id.into(), language: "en".into(), auto: true, local: false, segments, video: json!({"id": id, "title": id}) }).unwrap();
     }
     fn ids(hits: Vec<Hit>) -> Vec<(String, f64)> {

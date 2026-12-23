@@ -29,11 +29,22 @@ const BUILD: (&str, &str) = ("yt-dlp_linux.zip", "yt-dlp_linux");
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 const BUILD: (&str, &str) = ("yt-dlp_linux_aarch64.zip", "yt-dlp_linux_aarch64");
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Segment {
     pub text: String,
     pub start: f64,
     pub duration: f64,
+    /// Read from the picture rather than heard.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shown: bool,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Picture {
+    Small,
+    Medium,
+    Large,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -298,6 +309,7 @@ pub fn parse_json3(v: &Value) -> Vec<Segment> {
                 text,
                 start: e["tStartMs"].as_f64().unwrap_or(0.0) / 1000.0,
                 duration: e["dDurationMs"].as_f64().unwrap_or(0.0) / 1000.0,
+                shown: false,
             })
         })
         .collect()
@@ -429,6 +441,29 @@ impl YtDlp {
         let file = fs::read_dir(dir)?.flatten().map(|e| e.path()).find(|p| p.file_stem().is_some_and(|n| n == "audio"));
         let file = file.ok_or_else(|| AppError::new("speech", "The sound of this video could not be downloaded."))?;
         Ok((file, to_video(&info).unwrap_or(Value::Null)))
+    }
+
+    /// The picture without the sound, small enough to hold in memory. YouTube's numbers for H.264, which every
+    /// web view can play: 160 is 144p, 133 to 135 are 240p to 480p, 136 and 298 are 720p.
+    pub async fn picture(&self, id: &str, size: Picture, dir: &Path) -> Result<PathBuf> {
+        if !valid_id(id) {
+            return Err(AppError::new("bad_link", "That is not a YouTube video id."));
+        }
+        let formats = match size {
+            Picture::Small => "160/133/134",
+            Picture::Medium => "134[filesize<?200M]/133/160",
+            Picture::Large => "136[filesize<?200M]/298[filesize<?200M]/135[filesize<?200M]/134[filesize<?200M]/133",
+        };
+        let output = dir.join("picture.%(ext)s");
+        let url = format!("https://www.youtube.com/watch?v={id}");
+        let none = || AppError::new("picture", "The picture of this video could not be downloaded in a form the app can read.");
+        self.run_for(
+            &["-f", formats, "--fixup", "never", "--no-playlist", "--max-filesize", "250M", "-o", &output.to_string_lossy(), "--", &url],
+            Duration::from_secs(900),
+        )
+        .await
+        .map_err(|e| if e.message.contains("format is not available") { none() } else { e })?;
+        fs::read_dir(dir)?.flatten().map(|e| e.path()).find(|p| p.file_stem().is_some_and(|n| n == "picture")).ok_or_else(none)
     }
 
     async fn info(&self, id: &str) -> Result<Value> {
@@ -698,7 +733,7 @@ mod tests {
             {"tStartMs": 719, "dDurationMs": 4001, "segs": [{"utf8": "in this"}, {"utf8": " video\nwe"}]},
             {"tStartMs": 2470, "aAppend": 1, "segs": [{"utf8": "\n"}]},
         ]});
-        assert_eq!(parse_json3(&v), [Segment { text: "in this video we".into(), start: 0.719, duration: 4.001 }]);
+        assert_eq!(parse_json3(&v), [Segment { text: "in this video we".into(), start: 0.719, duration: 4.001, shown: false }]);
     }
 
     #[test]

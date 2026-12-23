@@ -5,6 +5,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPlfDwA
 const text = (id, name) => ({ id, name, description: '', created: 1, context_length: 128000, architecture: { output_modalities: ['text'] }, pricing: { prompt: '0.0000001', completion: '0.0000004' } });
 
 function answer(prompt) {
+  if (prompt.includes('worth opening in full size')) return '[{"n":2},{"n":3},{"n":99}]';
+  if (prompt.includes('Write down what each one shows')) return '[{"n":1,"shows":"Red: 420\\nBlue: 260"}]';
   if (prompt.includes('You write YouTube search queries')) return '[{"query":"alpha","reason":"a"},{"query":"beta","reason":"b"}]';
   if (prompt.includes('Suggest 5 follow-up searches')) return '[{"query":"gamma","reason":"g"}]';
   if (prompt.includes('You select the most useful')) {
@@ -51,7 +53,7 @@ export async function mockOpenRouter() {
     if (pathname === '/chat/completions') {
       const cost = 0.00025;
       billed.total += cost; billed.calls++;
-      const out = Buffer.from(answer(JSON.parse(raw).messages.map((m) => m.content).join('\n')));
+      const out = Buffer.from(answer(JSON.parse(raw).messages.map((m) => (Array.isArray(m.content) ? m.content.map((c) => c.text ?? '').join('\n') : m.content)).join('\n')));
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write(': OPENROUTER PROCESSING\n\n');
       const chunk = (o) => `data: ${JSON.stringify({ id: 'gen-1', provider: 'Mock', ...o })}\n\n`;

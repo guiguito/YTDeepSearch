@@ -296,6 +296,11 @@ fn images_of(c: &Connection, id: &str) -> Result<Vec<Image>> {
     Ok(v)
 }
 
+fn segments(c: &Connection, video_id: &str) -> Result<Option<Vec<crate::ytdlp::Segment>>> {
+    let raw: Option<String> = c.query_row("SELECT segments FROM transcripts WHERE video_id = ?1", [video_id], |r| r.get(0)).optional()?;
+    Ok(raw.map(|s| serde_json::from_str(&s).unwrap_or_default()))
+}
+
 fn migrate(c: &mut Connection) -> Result<()> {
     let have: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(have.max(0) as usize) {
@@ -524,15 +529,46 @@ impl Db {
             .optional()?
             .filter(|t| !t.segments.is_empty()))
     }
+    /// New words replace the old ones. What was read from the picture stays: it was paid for, and did not change.
     pub fn save_transcript(&self, t: &crate::ytdlp::Transcript) -> Result<()> {
         let mut c = self.lock();
         let tx = c.transaction()?;
+        let mut t = t.clone();
+        let mut before = segments(&tx, &t.video_id)?.unwrap_or_default();
+        before.retain(|s| s.shown);
+        t.segments.append(&mut before);
+        t.segments.sort_by(|a, b| a.start.total_cmp(&b.start));
         tx.execute(
             "INSERT OR REPLACE INTO transcripts (video_id, language, auto, segments, video, fetched_at, local) VALUES (?1,?2,?3,?4,?5,?6,?7)",
             params![t.video_id, t.language, t.auto, serde_json::to_string(&t.segments)?, t.video.to_string(), now(), t.local],
         )?;
         crate::library::forget_derived(&tx, &t.video_id)?;
         crate::library::index(&tx, &t.video_id, &t.segments)?;
+        tx.commit()?;
+        Ok(())
+    }
+    /// Puts what the picture shows among the words, in place of what was read before. None left takes it out again.
+    /// `video` describes a video that has no words saved.
+    pub fn save_shown(&self, video_id: &str, shown: Vec<crate::ytdlp::Segment>, video: &Value) -> Result<()> {
+        let mut c = self.lock();
+        let tx = c.transaction()?;
+        let old = segments(&tx, video_id)?;
+        let mut all = old.clone().unwrap_or_default();
+        all.retain(|s| !s.shown);
+        all.extend(shown.into_iter().map(|s| crate::ytdlp::Segment { shown: true, ..s }));
+        all.sort_by(|a, b| a.start.total_cmp(&b.start));
+        let text = serde_json::to_string(&all)?;
+        if all.is_empty() {
+            tx.execute("DELETE FROM transcripts WHERE video_id = ?1", [video_id])?;
+        } else if old.is_some() {
+            tx.execute("UPDATE transcripts SET segments = ?2 WHERE video_id = ?1", params![video_id, text])?;
+        } else {
+            tx.execute(
+                "INSERT INTO transcripts (video_id, language, auto, segments, video, fetched_at, local) VALUES (?1,'',0,?2,?3,?4,0)",
+                params![video_id, text, video.to_string(), now()],
+            )?;
+        }
+        crate::library::index(&tx, video_id, &all)?;
         tx.commit()?;
         Ok(())
     }
@@ -763,6 +799,28 @@ mod tests {
         assert_eq!((page.rows.len(), page.total), (1, 2));
     }
 
+    #[test]
+    fn what_is_shown_sits_among_the_words_and_outlives_them() {
+        use crate::ytdlp::{Segment, Transcript};
+        let db = Db::memory();
+        let line = |text: &str, start: f64| Segment { text: text.into(), start, duration: 5.0, shown: false };
+        let words = |all: &[&str]| Transcript { video_id: "v".into(), language: "en".into(), auto: true, local: false, segments: all.iter().enumerate().map(|(i, t)| line(t, i as f64 * 20.0)).collect(), video: Value::Null };
+        let texts = || db.transcript("v").unwrap().map(|t| t.segments.into_iter().map(|s| s.text).collect::<Vec<_>>()).unwrap_or_default();
+        db.save_transcript(&words(&["one", "two"])).unwrap();
+        db.save_shown("v", vec![line("[On screen: 5119 MB/s]", 10.0)], &Value::Null).unwrap();
+        assert_eq!(texts(), ["one", "[On screen: 5119 MB/s]", "two"]);
+        let hits = db.search_library("5119", false, None, 9).unwrap();
+        assert_eq!((hits.len(), hits[0].start, hits[0].text.contains("one")), (1, 10.0, false));
+        db.save_transcript(&words(&["better"])).unwrap();
+        assert_eq!(texts(), ["better", "[On screen: 5119 MB/s]"]);
+        db.save_shown("v", vec![], &Value::Null).unwrap();
+        assert_eq!(texts(), ["better"]);
+        // Nothing was ever said in this one.
+        db.save_shown("w", vec![line("[On screen: 200 g flour]", 3.0)], &serde_json::json!({ "id": "w", "title": "Bread" })).unwrap();
+        assert_eq!(db.transcript("w").unwrap().unwrap().video["title"], "Bread");
+        db.save_shown("w", vec![], &Value::Null).unwrap();
+        assert!(db.transcript("w").unwrap().is_none() && db.search_library("flour", false, None, 9).unwrap().is_empty());
+    }
     #[test]
     fn searches_are_unique_and_recent_first() {
         let db = Db::memory();

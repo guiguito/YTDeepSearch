@@ -9,6 +9,7 @@ import { BRIEF_VIDEOS, writeBrief } from './ai/brief';
 import type { ContentType } from './ai/contentTypes';
 import { convertRequest } from './ai/edit';
 import { runResearch, type Progress } from './ai/research';
+import { readScreen, type ScreenProgress } from './ai/screen';
 import { findPassages, libraryRequest, videosOf } from './ai/retrieve';
 import { fromHighlights } from './ai/highlights';
 import { useApp } from './app';
@@ -16,7 +17,7 @@ import { backend, errorCode, errorMessage, type TextOptions } from './backend';
 import { useCheck } from './checks';
 import { onlyCited, toSources } from './citations';
 import { changesHref, deliver, docHref } from './documents';
-import { OUTSIDE } from './useLoad';
+import { OUTSIDE, TRANSCRIPT } from './useLoad';
 import { firstHeading } from './export';
 import { count } from './format';
 
@@ -60,6 +61,11 @@ interface Jobs {
   speech: Record<string, SpeechProgress | null | undefined>;
   transcribe: (videoId: string) => Promise<Transcript | null>;
   stopSpeech: (videoId: string) => void;
+
+  /** Videos whose picture is being read, one after the other. Null while waiting. */
+  screens: Record<string, ScreenProgress | null | undefined>;
+  watchScreens: (videos: Video[]) => Promise<void>;
+  stopScreen: (videoId: string) => void;
 }
 
 const Ctx = createContext<Jobs | null>(null);
@@ -86,6 +92,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   const [followsError, setFollowsError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [speech, setSpeech] = useState<Jobs['speech']>({});
+  const [screens, setScreens] = useState<Jobs['screens']>({});
   const aborts = useRef(new Map<string, AbortController>());
 
   const show = useCallback((kind: Kind | 'research', doc: Content, from?: string) => {
@@ -283,6 +290,44 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const lastScreen = useRef(Promise.resolve());
+  const watchScreens = useCallback(async (videos: Video[]) => {
+    const fresh = videos.filter((v) => !aborts.current.has(`screen:${v.id}`));
+    if (!fresh.length) return;
+    backend.allowNotifications();
+    const all = fresh.map((video) => {
+      const name = `screen:${video.id}`;
+      const abort = new AbortController();
+      aborts.current.set(name, abort);
+      const tell = (p: ScreenProgress | null | undefined) => setScreens((s) => ({ ...s, [video.id]: p }));
+      tell(null);
+      const run = async () => {
+        try {
+          if (abort.signal.aborted) return 0;
+          // None without captions, which is when the picture matters most.
+          const t = await backend.transcript(video.id).catch((e) => { if (errorCode(e) === 'no_captions') return null; throw e; });
+          const { found, missed } = await readScreen(video, t, abort.signal, tell);
+          if (missed) toast.warning(`${count(missed, 'picture')} of “${video.title}” could not be read`);
+          else if (!found) toast.info('Nothing on screen adds to what is said', { description: video.title });
+          return found;
+        } catch (e) {
+          if (!abort.signal.aborted) toast.error('The screen was not read', { description: `${video.title}: ${errorMessage(e)}` });
+          return 0;
+        } finally {
+          aborts.current.delete(name);
+          tell(undefined);
+          window.dispatchEvent(new CustomEvent(TRANSCRIPT, { detail: video.id }));
+          void refreshCost();
+        }
+      };
+      const turn = lastScreen.current.then(run);
+      lastScreen.current = turn.then(() => {});
+      return turn;
+    });
+    const found = (await Promise.all(all)).reduce((n, x) => n + x, 0);
+    if (found) backend.notify('What’s on screen is read', fresh.length === 1 ? fresh[0].title : count(fresh.length, 'video'));
+  }, [refreshCost]);
+
   const value = useMemo<Jobs>(() => ({
     writing, failed, stop: (kind) => aborts.current.get(kind)?.abort(), askLibrary, brief, writeHighlights, convert,
     research, startResearch,
@@ -291,7 +336,8 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     clearResearch: () => setResearch(null),
     follows, followsError, checking, reloadFollows, checkFollows: () => checkFollows(),
     speech, transcribe, stopSpeech: (id) => aborts.current.get(`speech:${id}`)?.abort(),
-  }), [writing, failed, askLibrary, brief, writeHighlights, convert, research, startResearch, follows, followsError, checking, reloadFollows, checkFollows, speech, transcribe]);
+    screens, watchScreens, stopScreen: (id) => aborts.current.get(`screen:${id}`)?.abort(),
+  }), [writing, failed, askLibrary, brief, writeHighlights, convert, research, startResearch, follows, followsError, checking, reloadFollows, checkFollows, speech, transcribe, screens, watchScreens]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

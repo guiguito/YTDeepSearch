@@ -8,6 +8,7 @@ use crate::{
     error::{AppError, Result},
     openrouter::{closed, opened, Delta, TextRequest, TextResult},
 };
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -167,8 +168,13 @@ impl Tool {
         }
     }
 
-    /// `off`: the Codex settings this version knows.
-    fn prepare(self, cmd: &mut Command, dir: &Path, model: Option<&str>, effort: Option<&str>, off: &[&str]) {
+    /// Vibe and Antigravity have no way to be given a picture.
+    fn sees(self) -> bool {
+        matches!(self, Tool::Claude | Tool::Codex)
+    }
+
+    /// `off`: the Codex settings this version knows. `pictures`: how many there are.
+    fn prepare(self, cmd: &mut Command, dir: &Path, model: Option<&str>, effort: Option<&str>, off: &[&str], pictures: usize) {
         let (system, work) = (dir.join("system.txt"), dir.join("work"));
         let level = effort.unwrap_or("low");
         cmd.current_dir(&work);
@@ -180,6 +186,9 @@ impl Tool {
                     .arg(system)
                     // Otherwise every request makes a second one, to a smaller model.
                     .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+                if pictures > 0 {
+                    cmd.args(["--input-format", "stream-json"]);
+                }
             }
             Tool::Codex => {
                 cmd.args(["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-s", "read-only", "-C"]).arg(work);
@@ -191,6 +200,10 @@ impl Tool {
                 cmd.arg("-c").arg(format!("model_instructions_file={}", Value::from(system.to_string_lossy())));
                 if let Some(m) = model {
                     cmd.args(["-m", m]);
+                }
+                for i in 0..pictures {
+                    // With an equals sign, or it would take what follows for more pictures.
+                    cmd.arg(format!("--image={}", dir.join(format!("{i}.jpg")).to_string_lossy()));
                 }
                 cmd.arg("-");
             }
@@ -225,9 +238,17 @@ impl Tool {
     }
 
     /// Writes the instructions where the tool looks for them. Returns what to send it.
-    fn brief(self, dir: &Path, system: &str, prompt: String) -> Result<String> {
+    fn brief(self, dir: &Path, system: &str, prompt: String, req: &TextRequest) -> Result<String> {
         if self != Tool::Antigravity {
             fs::write(dir.join("system.txt"), system)?;
+            if self == Tool::Claude && !req.pictures.is_empty() {
+                let content = req.parts(&prompt, |p| json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": p } }));
+                return Ok(format!("{}\n", json!({ "type": "user", "message": { "role": "user", "content": content } })));
+            }
+            for (i, p) in req.pictures.iter().enumerate() {
+                let bytes = base64::engine::general_purpose::STANDARD.decode(p).map_err(|_| AppError::new("picture", "A picture could not be read."))?;
+                fs::write(dir.join(format!("{i}.jpg")), bytes)?;
+            }
             return Ok(prompt);
         }
         // It cuts the end off long messages without a word, but not off an agent's instructions.
@@ -406,6 +427,9 @@ impl Cli {
         if model.is_some_and(|m| !valid_model(m)) {
             return Err(AppError::new("model", format!("That is not a model name for {}. Correct it in Settings.", tool.name())));
         }
+        if !req.pictures.is_empty() && !tool.sees() {
+            return Err(AppError::new("model", format!("{} can’t be given pictures. Pick Claude Code, Codex or OpenRouter in Settings, under AI.", tool.name())));
+        }
         let started = Instant::now();
         let mut u = opened(req, model.unwrap_or(&tool.name().to_lowercase()));
         u.provider = Some(tool.name().into());
@@ -441,13 +465,13 @@ impl Cli {
         let dir = tempfile::tempdir()?;
         fs::create_dir(dir.path().join("work"))?;
         let (system, prompt) = flatten(&req.messages);
-        let prompt = tool.brief(dir.path(), &system, prompt)?;
+        let prompt = tool.brief(dir.path(), &system, prompt, req)?;
         let mut effort = Some(req.reasoning_effort.as_deref().filter(|e| ["low", "medium", "high"].contains(e)).unwrap_or("low"));
         let mut off = CODEX_OFF.to_vec();
         let mut patient = true;
         loop {
             let mut cmd = programs.command(&program);
-            tool.prepare(&mut cmd, dir.path(), model, effort, &off);
+            tool.prepare(&mut cmd, dir.path(), model, effort, &off, req.pictures.len());
             let errors = self.once(cmd, tool, &prompt, heard, u, on_delta).await?;
             if heard.done && heard.failed.is_none() {
                 break;
@@ -556,7 +580,7 @@ mod tests {
         (d, cli)
     }
     fn request(messages: Value) -> TextRequest {
-        TextRequest { request_id: "r".into(), feature: "chat".into(), project_id: None, messages, temperature: None, max_tokens: 100, reasoning_effort: None }
+        TextRequest { request_id: "r".into(), feature: "chat".into(), project_id: None, messages, temperature: None, max_tokens: 100, reasoning_effort: None, pictures: vec![] }
     }
     async fn ask(cli: &Cli, tool: Tool, model: Option<&str>) -> (Db, Result<TextResult>, Vec<Delta>) {
         let (db, said) = (Db::memory(), Mutex::new(vec![]));
@@ -733,6 +757,44 @@ echo '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hel
         assert_eq!(prompt, "The conversation so far:\n<user>\na\n</user>\n<assistant>\nb\n</assistant>\n\nAnswer this new message:\nc");
         assert!(["sonnet", "claude-opus-5-6[1m]", "us.anthropic.x:1"].iter().all(|m| valid_model(m)));
         assert!(["", "-p", "a b", "a;b"].iter().all(|m| !valid_model(m)));
+    }
+
+    #[tokio::test]
+    async fn pictures_go_along_or_are_refused() {
+        let ask = |cli: Cli, tool: Tool| async move {
+            let mut req = request(json!([{ "role": "user", "content": "Read them" }]));
+            req.pictures = vec!["/9j/".into(), "/9j/".into()];
+            cli.text(&Db::memory(), tool, None, &req, CancellationToken::new(), |_| {}).await
+        };
+        let (d, cli) = home(Tool::Claude, r#"cat > "$HOME/asked"; echo '{"type":"result","is_error":false,"result":"ok"}'"#);
+        ask(cli, Tool::Claude).await.unwrap();
+        let asked: Value = serde_json::from_slice(&fs::read(d.path().join("asked")).unwrap()).unwrap();
+        let parts = asked["message"]["content"].as_array().unwrap();
+        assert_eq!((parts.len(), &parts[0]["text"], &parts[3]["text"], &parts[4]["source"]["data"]), (5, &json!("Read them"), &json!("Picture 2:"), &json!("/9j/")));
+        assert!(fs::read_to_string(d.path().join("args")).unwrap().contains("--input-format\nstream-json\n"));
+
+        let (d, cli) = home(Tool::Codex, r#"for a; do case "$a" in --image=*) wc -c < "${a#--image=}" >> "$HOME/sizes";; esac; done
+echo '{"type":"item.completed","item":{"type":"agent_message","text":"ok"}}'; echo '{"type":"turn.completed","usage":{}}'"#);
+        ask(cli, Tool::Codex).await.unwrap();
+        assert_eq!(fs::read_to_string(d.path().join("sizes")).unwrap().split_whitespace().collect::<Vec<_>>(), ["3", "3"]);
+        assert!(fs::read_to_string(d.path().join("args")).unwrap().ends_with("1.jpg\n-\n"));
+
+        for tool in [Tool::Vibe, Tool::Antigravity] {
+            assert!(ask(home(tool, "touch \"$HOME/ran\"").1, tool).await.unwrap_err().message.contains("can’t be given pictures"));
+        }
+    }
+
+    /// `YDS_PICTURE=chart.jpg cargo test real_tools_see -- --ignored --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn real_tools_see_pictures() {
+        let bytes = fs::read(env::var("YDS_PICTURE").unwrap()).unwrap();
+        let mut req = request(json!([{ "role": "user", "content": "Copy all the text of picture 1. Nothing else." }]));
+        req.pictures = vec![base64::engine::general_purpose::STANDARD.encode(bytes)];
+        let cli = Cli::new(Programs::new());
+        for tool in [Tool::Claude, Tool::Codex] {
+            println!("{tool:?} {:?}", cli.text(&Db::memory(), tool, None, &req, CancellationToken::new(), |_| {}).await);
+        }
     }
 
     /// The real tools, with the plan of whoever runs it: `cargo test real_tools -- --ignored --nocapture`.

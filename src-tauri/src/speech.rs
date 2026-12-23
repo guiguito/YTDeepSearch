@@ -215,7 +215,7 @@ fn listen(model: &Path, samples: &[f32], progress: impl Fn(u8) + 'static, stop: 
             // Whisper writes sounds as [Music] or (applause).
             let sound = text.starts_with(['[', '(']) && text.ends_with([']', ')']);
             let (start, end) = (s.start_timestamp() as f64 / 100.0, s.end_timestamp() as f64 / 100.0);
-            (!text.is_empty() && !sound).then_some(Segment { text, start, duration: (end - start).max(0.0) })
+            (!text.is_empty() && !sound).then_some(Segment { text, start, duration: (end - start).max(0.0), shown: false })
         })
         .collect();
     if segments.is_empty() {

@@ -66,6 +66,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Send from YouTube.** A bookmark in your browser opens the video, playlist or channel you are on in the app.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
+- **Read what's on screen.** Code, charts, slides and quantities that are shown but never said. AI reads them when you ask, on the videos you choose, for a price it tells you first. Answers and reports then cite them like the rest. Needs Claude Code, Codex, or an OpenRouter model that can see.
 - **Nothing is lost by accident.** Deletions can be undone for 30 days, and the app backs itself up every day you use it.
 - **Use the plan you have.** Choose Claude Code, Codex, Vibe or Antigravity in Settings, and the app runs it on your computer instead of OpenRouter. No key needed, except for illustrations. See [the conditions](#using-a-plan-you-have).
 - **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
@@ -75,7 +76,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 | | |
 | --- | --- |
 | **Stays with you** | Projects, transcripts, notes, documents, costs. Your key is in the system keychain. |
-| **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, and the profile and style you wrote in Settings, if any. |
+| **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, pictures from a video when you have its screen read, and the profile and style you wrote in Settings, if any. |
 | **Goes to Claude Code, Codex, Vibe or Antigravity** | Nothing, unless you choose one to run AI. Then the same as above, to the company behind it instead of OpenRouter. |
 | **Goes to your AI assistant** | Nothing, unless you allow it in Settings. Then whatever it reads from your library goes to the company behind it. |
 | **Goes to YouTube** | Searches, captions and playback. |

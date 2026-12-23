@@ -12,9 +12,10 @@ export function withMarkers(segments: Segment[], cap: number): string {
   const pieces: string[] = [];
   let next = 0;
   for (const s of segments) {
-    if (s.start >= next || !pieces.length) {
+    if (s.start >= next || !pieces.length || s.shown) {
       pieces.push(`(${clock(s.start)}) ${s.text}`);
-      next = s.start + MARKER_EVERY;
+      // The words after what was shown get a mark of their own again.
+      next = s.shown ? s.start : s.start + MARKER_EVERY;
     } else pieces[pieces.length - 1] += ` ${s.text}`;
   }
   const total = pieces.reduce((n, p) => n + p.length + 1, 0);

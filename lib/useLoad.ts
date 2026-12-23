@@ -3,6 +3,8 @@ import { errorMessage } from './backend';
 
 /** Sent to the window when an AI assistant changed the library. */
 export const OUTSIDE = 'outside-change';
+/** Sent to the window, with the video's id, when its transcript changed in the background. */
+export const TRANSCRIPT = 'transcript-change';
 
 /** Runs `load` now and whenever `deps` change. Only the latest answer is kept. `live`: also when an assistant changed something. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[], live = false) {

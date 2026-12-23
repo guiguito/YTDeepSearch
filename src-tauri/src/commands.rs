@@ -8,9 +8,9 @@ use crate::{
     openrouter::{Delta, KeyInfo, Model, TextRequest, TextResult, DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL},
     library::*,
     notes,
-    speech::Progress,
+    speech::{stopped, Progress},
     trash::{Deleted, Kind},
-    ytdlp::{parse_list, parse_video_id, valid_id, Filters, ListLink, Transcript, VideoList},
+    ytdlp::{parse_list, parse_video_id, valid_id, Filters, ListLink, Picture, Segment, Transcript, VideoList},
     App,
 };
 use base64::Engine;
@@ -400,6 +400,28 @@ pub async fn speech_transcribe(app: S<'_>, video_id: String, request_id: String,
     let t = Transcript { video_id, language, auto: true, local: true, segments, video };
     app.db.save_transcript(&t)?;
     Ok(t)
+}
+
+// --- what the picture shows ---
+
+/// The video without its sound, for the page to look at. Nothing of it stays on disk. Stopped with `text_stop`.
+#[tauri::command]
+pub async fn screen_video(app: S<'_>, video_id: String, size: Picture, request_id: String) -> Result<tauri::ipc::Response> {
+    let running = Running::start(&app, &request_id);
+    let dir = tempfile::tempdir()?;
+    let file = tokio::select! {
+        f = app.ytdlp.picture(&video_id, size, dir.path()) => f?,
+        _ = running.token.cancelled() => return Err(stopped()),
+    };
+    Ok(tauri::ipc::Response::new(fs::read(file)?))
+}
+/// An empty list takes out what was read before.
+#[tauri::command]
+pub fn screen_save(app: S, video_id: String, shown: Vec<Segment>, video: Option<Value>) -> Result<()> {
+    if !valid_id(&video_id) {
+        return Err(AppError::new("bad_link", "That is not a YouTube video id."));
+    }
+    app.db.save_shown(&video_id, shown, &video.unwrap_or(Value::Null))
 }
 
 // --- everything gathered so far ---

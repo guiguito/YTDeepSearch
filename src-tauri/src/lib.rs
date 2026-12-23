@@ -200,6 +200,8 @@ pub fn run() {
             commands::youtube_list,
             commands::speech_ready,
             commands::speech_transcribe,
+            commands::screen_video,
+            commands::screen_save,
             commands::library_search,
             commands::library_size,
             commands::library_videos,

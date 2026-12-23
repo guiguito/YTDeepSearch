@@ -3,15 +3,18 @@
 import { useState } from 'react';
 import { Check, FileText, Loader2, MessageCircleQuestion, PenLine, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Filters, Video } from '@/types';
+import type { Filters, Transcript, Video } from '@/types';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { languageName, misheard } from '@/lib/captions';
+import { nearlySilent, shownIn } from '@/lib/ai/screen';
 import { arrange, narrowed, NO_FILTERS } from '@/lib/filters';
 import { count, hoursMinutes, parseDuration } from '@/lib/format';
+import { useJobs } from '@/lib/jobs';
 import { useLoad } from '@/lib/useLoad';
 import { cn } from '@/lib/utils';
 import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
+import { ScreenButton, ScreensButton } from '../ScreenButton';
 import { SpeechButton } from '../SpeechButton';
 import { isListLink, isVideoLink, SearchBox } from '../SearchBox';
 import { VideoDialog, type Moment } from '../VideoDialog';
@@ -150,6 +153,7 @@ function Selection({ wide, onPlay, onAsk, onWrite }: { wide: boolean; onPlay: (v
           );
         })}
       </ol>
+      <ScreensButton />
       {!wide && next}
     </section>
   );
@@ -166,9 +170,19 @@ function Captions({ video: v, onPlay }: { video: Video; onPlay: () => void }) {
       {t?.status === 'error' && (
         <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
       )}
-      {t?.status === 'error' && t.code === 'no_captions' && <div className="mt-2"><SpeechButton videoId={v.id} onDone={() => ws.retryTranscript(v.id)} /></div>}
+      {t?.status === 'error' && t.code === 'no_captions' && <div className="mt-2 space-y-3"><SpeechButton videoId={v.id} onDone={() => ws.retryTranscript(v.id)} /><ScreenButton video={v} transcript={null} /></div>}
+      {t?.status === 'ready' && <Screen video={v} transcript={t.data} />}
     </div>
   );
+}
+
+/** In the list, only when it is worth a word: it runs, it is done, or the video says next to nothing. */
+function Screen({ video, transcript }: { video: Video; transcript: Transcript }) {
+  const { screens } = useJobs();
+  const shown = shownIn(transcript).length;
+  const quiet = !shown && nearlySilent(transcript, parseDuration(video.duration));
+  if (screens[video.id] !== undefined || quiet) return <div className="mt-2"><ScreenButton video={video} transcript={transcript} suggest={quiet} /></div>;
+  return shown ? <p className="mt-1 text-muted-foreground">What’s on screen was read too</p> : null;
 }
 
 function Results({ group, onPlay, known }: { group: Group; onPlay: (v: Video) => void; known: (id: string) => boolean }) {

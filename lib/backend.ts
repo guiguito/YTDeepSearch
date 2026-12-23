@@ -3,7 +3,7 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
   Activity, Backups, CliStatus, CliTool, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker, Source,
-  Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
+  Settings, SpeechProgress, TextResult, Segment, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
 export class BackendError extends Error {
@@ -31,6 +31,8 @@ export interface TextRequest {
   temperature?: number;
   maxTokens: number;
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /** JPEG in base64, for the last message, which calls them picture 1, 2 and so on. */
+  pictures?: string[];
 }
 
 /** One Markdown file. Saving under the same key again updates it, unless the user changed it. */
@@ -141,6 +143,20 @@ export const backend = {
       signal.removeEventListener('abort', stop);
     }
   },
+
+  /** The video without its sound, to look at. Small is 144p, medium 360p, large at most 720p. */
+  async screenVideo(videoId: string, size: 'small' | 'medium' | 'large', signal: AbortSignal): Promise<ArrayBuffer> {
+    const requestId = crypto.randomUUID();
+    const stop = () => void call('text_stop', { requestId });
+    signal.addEventListener('abort', stop);
+    try {
+      return await call<ArrayBuffer>('screen_video', { videoId, size, requestId });
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  },
+  /** Puts what the picture shows among the words of the transcript. An empty list takes it out. `video`: for one without a transcript. */
+  saveScreen: (videoId: string, shown: Segment[], video?: Video) => call<void>('screen_save', { videoId, shown, video }),
 
   /** Best passages first. `any`: a passage need not contain every word. */
   searchLibrary: (query: string, { any = false, videos, limit = 60 }: { any?: boolean; videos?: string[]; limit?: number } = {}) =>

@@ -28,6 +28,20 @@ pub struct TextRequest {
     pub temperature: Option<f64>,
     pub max_tokens: u32,
     pub reasoning_effort: Option<String>,
+    /// JPEG in base64, for the last message, which calls them picture 1, 2 and so on.
+    #[serde(default)]
+    pub pictures: Vec<String>,
+}
+impl TextRequest {
+    /// A message with its pictures, each after its number. `image` writes one the way the receiver expects it.
+    pub fn parts(&self, text: &str, image: impl Fn(&str) -> Value) -> Value {
+        let mut parts = vec![json!({ "type": "text", "text": text })];
+        for (i, p) in self.pictures.iter().enumerate() {
+            parts.push(json!({ "type": "text", "text": format!("Picture {}:", i + 1) }));
+            parts.push(image(p));
+        }
+        parts.into()
+    }
 }
 
 #[derive(Serialize, Debug)]
@@ -62,6 +76,9 @@ pub struct Model {
     pub prompt_price: f64,
     pub completion_price: f64,
     pub aspect_ratios: Vec<String>,
+    /// Whether it can be shown pictures. None in a list saved before the app asked.
+    #[serde(default)]
+    pub sees: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -222,6 +239,10 @@ impl OpenRouter {
             "model": model, "messages": req.messages, "max_tokens": req.max_tokens,
             "stream": true, "usage": { "include": true },
         });
+        if let Some(last) = body["messages"].as_array_mut().and_then(|m| m.last_mut()).filter(|_| !req.pictures.is_empty()) {
+            let text = last["content"].as_str().unwrap_or("").to_string();
+            last["content"] = req.parts(&text, |p| json!({ "type": "image_url", "image_url": { "url": format!("data:image/jpeg;base64,{p}") } }));
+        }
         if let Some(t) = req.temperature {
             body["temperature"] = json!(t);
         }
@@ -394,6 +415,7 @@ fn parse_models(v: &Value, kind: &str) -> Vec<Model> {
                 .flatten()
                 .filter_map(|x| x.as_str().map(String::from))
                 .collect(),
+            sees: m["architecture"]["input_modalities"].as_array().map(|i| i.iter().any(|x| x == "image")),
         })
         .collect()
 }
@@ -414,6 +436,7 @@ mod tests {
             temperature: Some(0.5),
             max_tokens: 100,
             reasoning_effort: None,
+            pictures: vec![],
         }
     }
     async fn serve(res: ResponseTemplate) -> (MockServer, OpenRouter, Db, KeyStore) {
@@ -438,6 +461,14 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn pictures_go_with_the_last_message() {
+        let (s, router, db, keys) = serve(ResponseTemplate::new(200).set_body_string("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n")).await;
+        let req = TextRequest { pictures: vec!["/9j/".into()], ..req() };
+        router.text(&db, &keys, "m", &req, CancellationToken::new(), |_| {}).await.unwrap();
+        let sent: Value = s.received_requests().await.unwrap()[0].body_json().unwrap();
+        assert_eq!(sent["messages"][0]["content"], json!([{ "type": "text", "text": "hi" }, { "type": "text", "text": "Picture 1:" }, { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,/9j/" } }]));
+    }
     #[tokio::test]
     async fn streams_text_and_logs_the_real_cost() {
         let (server, or, db, keys) = serve(sse(&[

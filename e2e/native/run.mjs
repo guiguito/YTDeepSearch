@@ -131,6 +131,21 @@ try {
     await app.until('the most replayed second', () => [...document.querySelectorAll('button')].some((b) => /^Most replayed\s+10:00$/.test(b.innerText)));
     await app.click('Close');
   });
+  await step('what is on screen is read, and can be found', async () => {
+    const calls = router.billed.calls;
+    await app.click('Watch with transcript');
+    await app.click('Read what’s on screen', '[role=dialog]');
+    await app.sees('at most, and usually less');
+    assert.equal(router.billed.calls, calls, 'nothing is paid before the user agrees');
+    await app.click('Read it', '[role=dialog]');
+    await app.sees('Blue: 260');
+    await app.sees('1 note on what’s on screen');
+    assert.equal(router.billed.calls, calls + 2);
+    await app.run(() => { window.hits = null; window.__TAURI_INTERNALS__.invoke('library_search', { query: '260', any: false, limit: 9 }).then((h) => { window.hits = h; }); return true; });
+    const [hit] = await app.until('it in the library', () => window.hits);
+    assert(hit.start > 8 && hit.start < 24 && hit.text.startsWith('[On screen: Red: 420'), JSON.stringify(hit));
+    await app.click('Close');
+  });
   await step('chat streams, cites and opens the video beside its transcript', async () => {
     await app.click('Chat');
     await app.click('What is alpha?');

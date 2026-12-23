@@ -28,6 +28,10 @@ export interface Options {
   clis?: Record<string, { found: boolean; signedIn: boolean | null }>;
   /** Claude Desktop is on this computer. */
   desktop?: boolean;
+  /** Every video, as its picture without sound. MP4 in base64. */
+  picture?: string;
+  /** Its picture has nothing worth reading. */
+  nothingShown?: boolean;
   /** The app runs from a disk image. */
   temporary?: boolean;
   /** Notifications are shown, as if another app were in front. The user clicks them. */
@@ -41,7 +45,7 @@ function install(o: Options) {
     settings: { setupDone: o.setupDone ?? true, ...o.settings } as Row, key: o.key ?? true, projects: [] as Row[], messages: [] as Row[],
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
     notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
-    kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
+    kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[], shown: {} as Row, fetched: [] as string[],
     clis: o.clis ?? {} as Row,
     link: o.link ?? null as string | null,
     outside: 1, activity: [] as Row[], trash: [] as Row[], backups: o.backups ?? [] as Row[], restored: [] as string[],
@@ -61,7 +65,7 @@ function install(o: Options) {
     channelName: `Channel ${n % 5}`, channelId: `c${n % 5}`, duration: '20:00', viewCount: 1000 * n, publishedAt: Date.now() - n * 864e5, url: '',
   });
   const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9000, 7) * 100;
-  const model = (mid: string, name: string, kind: string, extra: Row = {}) => ({ id: mid, name, kind, description: '', created: 1, context: 128000, promptPrice: 1e-7, completionPrice: 4e-7, aspectRatios: [], ...extra });
+  const model = (mid: string, name: string, kind: string, extra: Row = {}) => ({ id: mid, name, kind, description: '', created: 1, context: 128000, promptPrice: 1e-7, completionPrice: 4e-7, aspectRatios: [], sees: kind === 'text' && mid !== 'acme/zeta-large', ...extra });
   const models = [
     model('mistralai/mistral-5-flash', 'Mistral 5 Flash', 'text'),
     model('deepseek/deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash', 'text'),
@@ -91,6 +95,10 @@ function install(o: Options) {
       const passages = m[3].trim().split('\n').map(() => (m[2].includes('Bake') ? 'no' : 'yes'));
       return { i: +m[1], passages, missing: passages[0] === 'no' ? 'It is about feeding' : '' };
     })),
+    'reading the screen': (r) => {
+      const text = r.messages[0].content;
+      return text.includes('worth opening') ? (o.nothingShown ? '[]' : '[{"n":2},{"n":3},{"n":3},{"n":99}]') : '[{"n":1,"shows":"def feed():\\n    return 1"},{"n":2,"shows":"Flour: 200 g"},{"n":99,"shows":"made up"}]';
+    },
     'key moments': () => JSON.stringify([{ start: '2:05', end: '3:05', title: 'Feeding the starter' }, { start: '10:00', end: '11:00', title: 'Into the oven' }]),
     brief: () => '# Rye is back\n\nEveryone bakes rye now [1 @ 2:05].',
     'research planning': (r) => JSON.stringify(r.messages[0].content.includes('take a finished research report further') ? [{ query: 'stone house insulation', reason: 'What insulating first would save' }] : r.messages[0].content.includes('Found so far') ? [] : [{ query: 'heat pump', reason: 'The basics' }, { query: 'heat pump problems', reason: 'The critics' }]),
@@ -119,7 +127,13 @@ function install(o: Options) {
   const saved = (): Row[] => [...new Map(db.projects.flatMap((p) => p.videos.map((v: Row) => [v.id, v] as const))).values()] as Row[];
   const full = (c: Row) => ({ ...c, projectName: projectName(c.projectId) });
 
-  const captions = (videoId: string): Row => o.noCaptions && !db.local.includes(videoId) ? fail('no_captions', 'This video has no captions.') : ({ videoId, language: 'en', auto: true, local: db.local.includes(videoId), video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) });
+  const captions = (videoId: string): Row => {
+    const shown = db.shown[videoId] ?? [];
+    if (o.noCaptions && !db.local.includes(videoId) && shown.length) return { videoId, language: '', auto: false, local: false, video: null, segments: shown };
+    const t = said(videoId);
+    return { ...t, segments: [...t.segments, ...shown].sort((a, b) => a.start - b.start) };
+  };
+  const said = (videoId: string): Row => o.noCaptions && !db.local.includes(videoId) ? fail('no_captions', 'This video has no captions.') : ({ videoId, language: 'en', auto: true, local: db.local.includes(videoId), video: null, segments: Array.from({ length: 240 }, (_, i) => ({ text: i === 25 ? 'feed the starter every day' : `line ${i}`, start: i * 5, duration: 5 })) });
   const commands: Record<string, (a: Row) => unknown> = {
     settings_get: () => db.settings,
     settings_set: ({ settings }) => void (db.settings = settings),
@@ -131,7 +145,7 @@ function install(o: Options) {
     models_list: () => models,
     image_price: () => 0.009,
     text_generate: async ({ request, onDelta }) => {
-      db.requests.push(request);
+      db.requests.push({ ...request, pictures: request.pictures?.length ?? 0 });
       const error = o.failFeature?.[request.feature];
       if (error) { log(request.feature, 0, 'error', request.projectId ?? null, { error: error.message }); throw error; }
       const text = answers[request.feature](request);
@@ -264,6 +278,13 @@ function install(o: Options) {
       db.local.push(videoId);
       return commands.youtube_transcript({ videoId });
     },
+    screen_video: async ({ size, requestId }) => {
+      db.fetched.push(size);
+      await sleep((o.pace ?? 1) * 10);
+      if (stopped.has(requestId)) fail('stopped', 'Stopped.');
+      return Uint8Array.from(atob(o.picture ?? ''), (c) => c.charCodeAt(0)).buffer;
+    },
+    screen_save: ({ videoId, shown }) => void (db.shown[videoId] = shown),
     library_size: () => saved().length,
     library_search: ({ query, videos }) => (/feed|starter/i.test(query) ? saved().filter((v) => !videos || videos.includes(v.id)).map((v) => ({ videoId: v.id, start: 125, text: 'please \u0002feed\u0003 the starter every day', video: v })) : []),
     highlights_list: ({ videoId }) => db.highlights.filter((h) => !videoId || h.videoId === videoId),

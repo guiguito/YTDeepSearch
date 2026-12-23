@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, ExternalLink, Loader2, RotateCcw, SkipBack, SkipForward, Sparkles, TrendingUp } from 'lucide-react';
+import { Bookmark, ExternalLink, ScanText, Loader2, RotateCcw, SkipBack, SkipForward, Sparkles, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Highlight, Transcript, Video } from '@/types';
+import { nearlySilent, shownIn } from '@/lib/ai/screen';
 import { findMoments, neighbour, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
 import { useApp } from '@/lib/app';
 import { backend, errorCode, errorMessage } from '@/lib/backend';
@@ -13,8 +14,10 @@ import { videoUrl } from '@/lib/citations';
 import { clock, compact, day, hoursMinutes, parseDuration } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
+import { TRANSCRIPT } from '@/lib/useLoad';
 import { resumeAt, saveWatched, watchedOf } from '@/lib/watched';
 import { useWorkspace } from '@/lib/workspace';
+import { ScreenButton } from './ScreenButton';
 import { SpeechButton } from './SpeechButton';
 import { Timeline } from './Timeline';
 import { Button } from './ui/button';
@@ -122,6 +125,15 @@ function Body({ videoId, title, seconds }: Moment) {
     if (wasBusy.current && !busy) void load();
     wasBusy.current = busy;
   }, [busy, load]);
+  useEffect(() => {
+    const again = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== videoId) return;
+      setChosen('transcript');
+      void load();
+    };
+    window.addEventListener(TRANSCRIPT, again);
+    return () => window.removeEventListener(TRANSCRIPT, again);
+  }, [videoId, load]);
   const restore = async () => {
     try {
       await backend.freshTranscript(videoId);
@@ -283,6 +295,9 @@ function Body({ videoId, title, seconds }: Moment) {
   }, []);
 
   const other = data && misheard(data);
+  const mute = data?.language === '';
+  // Known in the project, even when it has no transcript to say so.
+  const video = about ?? ws.selected.find((v) => v.id === videoId) ?? null;
   const peak = mostReplayed(replayed, length);
   const opening = data ? chapterLines(chapters, data.segments) : new Map<number, never[]>();
   const words = query.trim().toLowerCase();
@@ -325,9 +340,9 @@ function Body({ videoId, title, seconds }: Moment) {
               </p>
             )}
             <DialogDescription className="mt-0.5 inline">
-              {data ? `Captions in ${languageName(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
+              {data && mute ? 'No captions, only what the picture shows' : data ? `Captions in ${languageName(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
             </DialogDescription>{' '}
-            {data && !busy && !replacing && !other && (
+            {data && !mute && !busy && !replacing && !other && (
               <button type="button" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => { setReplacing(true); setChosen('transcript'); }}>{data.local ? 'Not right?' : 'Wrong captions?'}</button>
             )}
           </div>
@@ -348,9 +363,10 @@ function Body({ videoId, title, seconds }: Moment) {
               <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
             )}
             {peak !== null && <Button size="sm" variant="secondary" onClick={() => watchFrom(peak)}><TrendingUp />Most replayed <span className="font-normal text-moment">{clock(peak)}</span></Button>}
-            {line && <Button size="sm" variant="secondary" aria-pressed={marked} aria-label="Highlight the line being said" title={line.text} onClick={keys.h}><Bookmark className={cn(marked && 'fill-current text-primary')} />{marked ? 'Highlighted' : 'Highlight this line'}<Key>H</Key></Button>}
+            {line && !line.shown && <Button size="sm" variant="secondary" aria-pressed={marked} aria-label="Highlight the line being said" title={line.text} onClick={keys.h}><Bookmark className={cn(marked && 'fill-current text-primary')} />{marked ? 'Highlighted' : 'Highlight this line'}<Key>H</Key></Button>}
           </div>
         )}
+        {data && video && <div className="px-5 pb-5 text-xs"><ScreenButton video={video} transcript={data} suggest={!shownIn(data).length && nearlySilent(data, length)} /></div>}
       </div>
       <section aria-label={PANELS[panel]} className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
         {panels.length > 1 ? (
@@ -374,17 +390,22 @@ function Body({ videoId, title, seconds }: Moment) {
           </>
         ) : (
           <>
-            {data && (busy || replacing || other) && (
+            {data && (busy || replacing || other || mute) && (
               <div className="space-y-3 px-4 text-xs">
                 {other && !busy && <Notice className="text-sm">These captions are in {languageName(data.language)}, but the video is described in {languageName(other)}. If they make no sense, YouTube misheard it.</Notice>}
-                {!other && !busy && <p className="text-muted-foreground">{data.local ? 'Replaces this transcript with the captions YouTube has, if any.' : 'Writes a new transcript from the sound and replaces these captions. Key moments and citation checks made from them are dropped; your highlights stay.'}</p>}
+                {!other && !busy && <p className="text-muted-foreground">{mute ? 'If people speak in this video, their words can be added from the sound.' : data.local ? 'Replaces this transcript with the captions YouTube has, if any.' : 'Writes a new transcript from the sound and replaces these captions. Key moments and citation checks made from them are dropped; your highlights stay.'}</p>}
                 {data.local && !busy
                   ? <Button size="sm" variant="outline" onClick={() => void restore()}>Use YouTube’s captions</Button>
                   : <SpeechButton videoId={videoId} onDone={replaced} />}
               </div>
             )}
             {data && <div className="px-4"><Input ref={search} className="bg-background" placeholder="Search in this transcript" aria-label="Search in this transcript" value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
-            {error && <div className="space-y-4 px-4 text-xs"><Notice className="text-sm">{error.message}</Notice>{error.code === 'no_captions' && <SpeechButton videoId={videoId} onDone={() => void load()} />}</div>}
+            {error && (
+              <div className="space-y-4 px-4 text-xs">
+                <Notice className="text-sm">{error.message}</Notice>
+                {error.code === 'no_captions' && <><SpeechButton videoId={videoId} onDone={() => void load()} />{video && <ScreenButton video={video} transcript={null} />}</>}
+              </div>
+            )}
             {!data && !error && <div className="px-4"><Busy>Reading captions</Busy></div>}
             {data && (
               <ol
@@ -403,7 +424,12 @@ function Body({ videoId, title, seconds }: Moment) {
                       className={cn('flex w-full gap-3 rounded-md px-2 py-1 pr-8 text-left leading-relaxed hover:bg-accent', s.i === current && 'bg-moment-surface hover:bg-moment-surface')}
                     >
                       <span className="w-11 shrink-0 text-right text-moment">{clock(s.start)}</span>
-                      <span className="min-w-0">{s.text}</span>
+                      {s.shown ? (
+                        <span className="min-w-0 rounded-md border bg-background px-2 py-1 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
+                          <span className="mb-0.5 flex items-center gap-1.5 font-medium text-muted-foreground"><ScanText className="size-3.5" aria-hidden />On screen</span>
+                          {s.text.replace(/^\[On screen: ([\s\S]*)\]$/, '$1')}
+                        </span>
+                      ) : <span className="min-w-0">{s.text}</span>}
                     </button>
                     <MarkButton text={s.text} mark={marks.find((m) => m.start === s.start)} onMark={() => void mark(s)} onNote={note} />
                     </div>
