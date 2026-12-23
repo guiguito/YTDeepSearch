@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Bookmark, ChartColumn, FileText, FolderOpen, Home, MessageCircleQuestion, Microscope, Loader2, Rss, Search, Settings, type LucideIcon } from 'lucide-react';

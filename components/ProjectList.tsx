@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/Link';
 import { MoreHorizontal } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';

@@ -21,8 +21,19 @@ export async function launch(binary, env) {
     child.stderr.on('data', read);
     child.on('exit', (code) => { clearTimeout(timer); reject(new Error(`The app exited with ${code}:\n${output}`)); });
   });
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-  await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+  // The port is printed a moment before anyone listens on it.
+  const connect = async (tries = 20) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    try {
+      await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+      return ws;
+    } catch (e) {
+      if (!tries) throw e;
+      await sleep(250);
+      return connect(tries - 1);
+    }
+  };
+  const ws = await connect();
   const waiting = new Map();
   let seq = 0;
   ws.on('message', (raw) => { const m = JSON.parse(raw); waiting.get(m.id)?.(m); waiting.delete(m.id); });
