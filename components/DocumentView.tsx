@@ -17,7 +17,6 @@ import { copyRich, documentNote, exportDocx, exportPage, firstHeading, outline, 
 import { seen } from '@/lib/documents';
 import { ago, dateTime } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
-import { cn } from '@/lib/utils';
 import { Changes } from './Changes';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
