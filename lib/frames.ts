@@ -9,6 +9,10 @@ export async function withVideo<T>(data: ArrayBuffer, work: (see: (at: number, c
   const url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
   const video = document.createElement('video');
   Object.assign(video, { muted: true, playsInline: true, preload: 'auto' });
+  // On Linux a video draws nothing unless it is part of the page.
+  video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none';
+  video.setAttribute('aria-hidden', 'true');
+  document.body.append(video);
   const wait = (event: string, go: () => void) => new Promise<void>((resolve, reject) => {
     const done = (then: () => void) => () => { clearTimeout(timer); video.removeEventListener(event, ok); video.removeEventListener('error', bad); then(); };
     const ok = done(resolve);
@@ -33,6 +37,7 @@ export async function withVideo<T>(data: ArrayBuffer, work: (see: (at: number, c
   } finally {
     video.removeAttribute('src');
     video.load();
+    video.remove();
     URL.revokeObjectURL(url);
   }
 }

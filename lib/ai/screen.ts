@@ -154,7 +154,9 @@ export async function readScreen(video: Video, t: Transcript | null, signal: Abo
     stopped(signal);
     onProgress({ stage: 'choosing' });
     const { all, sheets } = await choose(data, signal);
-    const picked = all.length ? await look(all, sheets, video.title, signal) : [];
+    // Not one picture that is more than an empty screen: the player failed, not the video.
+    if (!all.length) throw new Error('The picture of this video could not be read on this computer.');
+    const picked = await look(all, sheets, video.title, signal);
     shots = picked.length ? await take('large', (length) => picked.filter((s) => s < length), 1280) : [];
   }
   const size = silent ? BATCH_SILENT : BATCH;

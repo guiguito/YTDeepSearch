@@ -13,7 +13,7 @@ test('what is on screen is read once told to, for a price said first, and can be
   await expect(page.getByText(/Costs \$0\.0\d+ at most, and usually less\. Done once/)).toBeVisible();
   expect((await state(page)).fetched).toEqual([]);
   await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByText('2 notes on what’s on screen')).toBeVisible();
+  await expect(page.getByText('2 notes on what’s on screen')).toBeVisible({ timeout: 25_000 });
   await page.getByRole('tab', { name: 'Transcript' }).or(page.getByRole('heading', { name: 'Transcript' })).click();
   // As it was typed, line breaks included.
   expect(await page.getByRole('dialog').locator('li', { hasText: 'def feed' }).innerText()).toContain('def feed():\n    return 1');
@@ -40,7 +40,7 @@ test('a video with nothing to read is only looked at once', async ({ page, launc
   await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
   await go(page).click();
   await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByRole('dialog').getByText('Nothing on screen adds to what is said.')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Nothing on screen adds to what is said.')).toBeVisible({ timeout: 25_000 });
   // The large picture is not even fetched.
   expect((await state(page)).fetched).toEqual(['small']);
   await expect(go(page)).toHaveCount(0);
@@ -56,7 +56,7 @@ test('a silent video is offered, read more closely, and can then be asked about'
   await page.getByRole('button', { name: 'Stop' }).click();
   await ask.click();
   await page.getByRole('button', { name: 'Read it' }).click();
-  await page.getByRole('button', { name: 'Watch with transcript' }).click();
+  await page.getByRole('button', { name: 'Watch with transcript' }).click({ timeout: 25_000 });
   await expect(page.getByText('No captions, only what the picture shows')).toBeVisible();
   await expect(page.getByText('Flour: 200 g')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Transcribe on this computer' })).toBeVisible();

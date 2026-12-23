@@ -128,7 +128,7 @@ try {
     await app.click('Watch with transcript');
     await app.sees('98K subscribers');
     await app.sees('Second part');
-    await app.until('the most replayed second', () => [...document.querySelectorAll('button')].some((b) => /^Most replayed\s+10:00$/.test(b.innerText)));
+    await app.until('the most replayed second', () => [...document.querySelectorAll('button')].some((b) => b.innerText.replace(/\s+/g, ' ').trim() === 'Most replayed 10:00'));
     await app.click('Close');
   });
   await step('what is on screen is read, and can be found', async () => {
