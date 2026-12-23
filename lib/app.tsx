@@ -102,7 +102,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const look = () => {
       if (document.hidden) return;
       backend.outsideChanges().then((n) => {
-        if (last !== null && n !== last) window.dispatchEvent(new Event(OUTSIDE));
+        // The first look counts as news: something may have happened since the lists were read.
+        if (n !== last) window.dispatchEvent(new Event(OUTSIDE));
         last = n;
       }, () => {});
     };

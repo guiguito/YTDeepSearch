@@ -44,6 +44,8 @@ const step = async (name, fn) => {
 };
 const watch = () => app.run(() => {
   window.problems = [];
+  // macOS calls a window hidden while another covers it, and the app then stops looking for changes.
+  Object.defineProperty(document, 'hidden', { get: () => false });
   addEventListener('error', (e) => window.problems.push(e.message));
   addEventListener('unhandledrejection', (e) => window.problems.push(String(e.reason?.message ?? e.reason)));
   // Thumbnails of made-up videos do not exist, and that is not a policy problem.
