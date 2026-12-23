@@ -8,7 +8,7 @@ test('a tool the user already has does everything but illustrations, without a k
   await expect(choice.getByRole('radio', { name: /^OpenRouter .*Needs a key/ })).toBeChecked();
   await expect(choice.getByRole('radio', { name: /^Codex .*Not installed/ })).toBeVisible();
   // Every logo is there and drawn.
-  await expect.poll(() => choice.locator('img').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true]);
+  await expect.poll(() => choice.locator('img').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true, true]);
   await choice.getByRole('radio', { name: /^Claude Code .*Ready/ }).click();
   await expect(page.getByText('at your own risk')).toBeVisible();
   await page.getByLabel('Model for Claude Code').fill('opus');
@@ -37,6 +37,12 @@ test('says how to install it and sign in, and notices when that is done', async 
   await expect(steps.getByRole('heading')).toHaveText('Install Vibe, then sign in');
   await steps.getByRole('button', { name: 'Copy: vibe --setup' }).click();
   await expect.poll(async () => (await state(page)).copied).toEqual([{ text: 'vibe --setup' }]);
+
+  // Google has a rule about this very use.
+  await expect(page.getByText('raw model proxy')).toHaveCount(0);
+  await page.getByRole('radio', { name: /^Antigravity/ }).click();
+  await expect(page.getByText(/raw model proxy.*It can suspend your access to Antigravity/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Set up Antigravity' })).toContainText('agy login');
 
   await page.getByRole('radio', { name: /^Codex .*Not signed in/ }).click();
   await expect(page.getByRole('region', { name: 'Set up Codex' })).toContainText('codex login');

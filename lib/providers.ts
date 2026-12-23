@@ -10,6 +10,8 @@ export interface Cli {
   install: { unix: string; windows: string };
   signIn: string;
   terms: string;
+  /** A rule that touches this very use. */
+  caution?: string;
   /** Suggested in the model field. */
   models: string[];
   /** What it uses when no model is given. */
@@ -27,6 +29,11 @@ export const CLIS: Record<CliTool, Cli> = {
   vibe: {
     name: 'Vibe', logo: '/brands/mistral.svg', company: 'Mistral AI', plan: 'Mistral plan', signIn: 'vibe --setup', terms: 'https://legal.mistral.ai/terms',
     install: { unix: 'curl -LsSf https://mistral.ai/vibe/install.sh | bash', windows: 'uv tool install mistral-vibe' }, models: [], usual: 'the one chosen in Vibe',
+  },
+  antigravity: {
+    name: 'Antigravity', logo: '/brands/antigravity.svg', company: 'Google', plan: 'Google AI plan', signIn: 'agy login', terms: 'https://antigravity.google/terms',
+    install: { unix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', windows: 'irm https://antigravity.google/cli/install.ps1 | iex' }, models: ['gemini-4-neon-low', 'gemini-4-carbon-low'], usual: 'the one chosen in Antigravity',
+    caution: 'Google lets other programs run this command, but not use it as a “raw model proxy”, which may be how it sees this. It can suspend your access to Antigravity, though not your Google account.',
   },
 };
 export const TOOLS = Object.keys(CLIS) as CliTool[];

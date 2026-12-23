@@ -22,7 +22,7 @@ export interface Options {
   details?: Record<string, unknown>;
   /** Backups the app made by itself. */
   backups?: Record<string, unknown>[];
-  /** Claude Code, Codex and Vibe: which are there, and signed in. */
+  /** Claude Code, Codex, Vibe and Antigravity: which are there, and signed in. */
   clis?: Record<string, { found: boolean; signedIn: boolean | null }>;
   /** Claude Desktop is on this computer. */
   desktop?: boolean;
@@ -121,7 +121,7 @@ function install(o: Options) {
     key_set: ({ key }) => (key.startsWith('sk-or-') ? void (db.key = true) : fail('invalid_key', 'OpenRouter did not accept this key.')),
     key_remove: () => void (db.key = false),
     key_info: () => ({ usage: 1.5, limitRemaining: 8.5 }),
-    cli_status: ({ tool }) => ['claude', 'codex', 'vibe'].filter((t) => !tool || t === tool).map((t) => ({ tool: t, ...db.clis[t] ?? { found: false, signedIn: null } })),
+    cli_status: ({ tool }) => ['claude', 'codex', 'vibe', 'antigravity'].filter((t) => !tool || t === tool).map((t) => ({ tool: t, ...db.clis[t] ?? { found: false, signedIn: null } })),
     models_list: () => models,
     image_price: () => 0.009,
     text_generate: async ({ request, onDelta }) => {
@@ -138,7 +138,7 @@ function install(o: Options) {
         callbacks.get(Number(String(onDelta.toJSON()).split(':')[1]))?.({ index: index++, message: { type: 'text', text: word } });
       }
       const cancelled = stopped.has(request.requestId);
-      const cli = ({ claude: ['Claude Code', 'claude-sonnet-5-6'], codex: ['Codex', 'codex'], vibe: ['Vibe', 'vibe'] } as Row)[db.settings.provider];
+      const cli = ({ claude: ['Claude Code', 'claude-sonnet-5-6'], codex: ['Codex', 'codex'], vibe: ['Vibe', 'vibe'], antigravity: ['Antigravity', 'antigravity'] } as Row)[db.settings.provider];
       log(request.feature, cli ? 0 : 0.0012, cancelled ? 'stopped' : 'ok', request.projectId ?? null, cli && { provider: cli[0], model: cli[1] });
       return { text: sent, model: cli?.[1] ?? db.settings.textModel ?? models[0].id, cost: cli ? null : 0.0012, truncated: !!o.truncate?.includes(request.feature), cancelled };
     },

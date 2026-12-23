@@ -1,4 +1,5 @@
-//! Text from a command-line tool the user has installed and signed in to: Claude Code, Codex or Vibe.
+//! Text from a command-line tool the user has installed and signed in to: Claude Code, Codex, Vibe or
+//! Antigravity.
 //! Each request is one run in an empty folder, with the tool's own abilities switched off, because
 //! transcripts are the words of strangers. The app never sees how the user signed in.
 use crate::{
@@ -8,7 +9,7 @@ use crate::{
     openrouter::{closed, opened, Delta, TextRequest, TextResult},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     env, fs,
@@ -33,8 +34,9 @@ pub enum Tool {
     Claude,
     Codex,
     Vibe,
+    Antigravity,
 }
-pub const ALL: [Tool; 3] = [Tool::Claude, Tool::Codex, Tool::Vibe];
+pub const ALL: [Tool; 4] = [Tool::Claude, Tool::Codex, Tool::Vibe, Tool::Antigravity];
 
 /// Programs of the user. An app is not told the PATH of their terminal, so the usual places are tried too.
 pub struct Programs {
@@ -56,7 +58,7 @@ impl Programs {
     }
     pub fn find(&self, name: &str) -> Option<PathBuf> {
         let names = if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.to_string()] };
-        let usual = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin", ".cargo/bin", "AppData/Roaming/npm"].map(|d| self.home.join(d));
+        let usual = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin", ".cargo/bin", ".gemini/bin", "AppData/Roaming/npm"].map(|d| self.home.join(d));
         usual.iter().chain(&self.search).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|f| f.is_file())
     }
     /// Also asks the user's shell, which knows about programs installed with nvm and the like.
@@ -104,7 +106,11 @@ struct Heard {
     failed: Option<String>,
     done: bool,
     truncated: bool,
+    /// Under what name the tool saved this in the user's own history.
+    saved: Option<String>,
 }
+
+const USED_A_TOOL: &str = "It tried to use a tool instead of answering.";
 
 /// Switched off in Codex, as Codex itself does when it reads untrusted text. Without the first two it has no
 /// shell; the rest are ways to reach other things. It also runs in its read-only sandbox.
@@ -141,6 +147,7 @@ impl Tool {
             Tool::Claude => "claude",
             Tool::Codex => "codex",
             Tool::Vibe => "vibe",
+            Tool::Antigravity => "agy",
         }
     }
     pub fn name(self) -> &'static str {
@@ -148,6 +155,7 @@ impl Tool {
             Tool::Claude => "Claude Code",
             Tool::Codex => "Codex",
             Tool::Vibe => "Vibe",
+            Tool::Antigravity => "Antigravity",
         }
     }
     fn sign_in(self) -> &'static str {
@@ -155,18 +163,20 @@ impl Tool {
             Tool::Claude => "claude auth login",
             Tool::Codex => "codex login",
             Tool::Vibe => "vibe --setup",
+            Tool::Antigravity => "agy login",
         }
     }
 
     /// `off`: the Codex settings this version knows.
-    fn prepare(self, cmd: &mut Command, dir: &Path, model: Option<&str>, effort: &str, off: &[&str]) {
+    fn prepare(self, cmd: &mut Command, dir: &Path, model: Option<&str>, effort: Option<&str>, off: &[&str]) {
         let (system, work) = (dir.join("system.txt"), dir.join("work"));
+        let level = effort.unwrap_or("low");
         cmd.current_dir(&work);
         match self {
             Tool::Claude => {
                 cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"])
                     .args(["--tools", "", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands", "--no-session-persistence"])
-                    .args(["--model", model.unwrap_or("sonnet"), "--effort", effort, "--system-prompt-file"])
+                    .args(["--model", model.unwrap_or("sonnet"), "--effort", level, "--system-prompt-file"])
                     .arg(system)
                     // Otherwise every request makes a second one, to a smaller model.
                     .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
@@ -176,7 +186,7 @@ impl Tool {
                 for o in off.iter().chain(&CODEX_MUST) {
                     cmd.args(["-c", o]);
                 }
-                cmd.arg("-c").arg(format!("model_reasoning_effort=\"{effort}\""));
+                cmd.arg("-c").arg(format!("model_reasoning_effort=\"{level}\""));
                 // As JSON, which writes a path the way TOML reads it.
                 cmd.arg("-c").arg(format!("model_instructions_file={}", Value::from(system.to_string_lossy())));
                 if let Some(m) = model {
@@ -186,12 +196,15 @@ impl Tool {
             }
             Tool::Vibe => {
                 // It still offers its tools to the model, but refuses each use. One turn leaves no room for a second try.
-                cmd.args(["-p", "--output", "streaming", "--disabled-tools", "*", "--approval-policy", "ask", "--max-turns", "1", "--thinking", effort, "--system-prompt-file"])
+                cmd.args(["-p", "--output", "streaming", "--disabled-tools", "*", "--approval-policy", "ask", "--max-turns", "1", "--system-prompt-file"])
                     .arg(system)
                     .arg("--workdir")
                     .arg(work)
                     .arg("--output-dir")
                     .arg(dir.join("out"));
+                if let Some(e) = effort {
+                    cmd.args(["--thinking", e]);
+                }
                 if let Some(m) = model {
                     cmd.args(["--model", m]);
                 }
@@ -200,7 +213,30 @@ impl Tool {
                 }
                 cmd.env("VIBE_INCLUDE_PROJECT_CONTEXT", "false").env("VIBE_SESSION_LOGGING", "{\"enabled\":false}");
             }
+            Tool::Antigravity => {
+                // The agent written in `brief` has no tools. Should one turn up all the same, every use is denied.
+                let deny = json!({ "permissions": { "deny": ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"] }, "toolPermission": "strict" });
+                cmd.args(["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands", "--agent", "reader", "--effort", level, "--settings"]).arg(deny.to_string());
+                if let Some(m) = model {
+                    cmd.args(["--model", m]);
+                }
+            }
         }
+    }
+
+    /// Writes the instructions where the tool looks for them. Returns what to send it.
+    fn brief(self, dir: &Path, system: &str, prompt: String) -> Result<String> {
+        if self != Tool::Antigravity {
+            fs::write(dir.join("system.txt"), system)?;
+            return Ok(prompt);
+        }
+        // It cuts the end off long messages without a word, but not off an agent's instructions.
+        let (more, message) = if prompt.len() > 50_000 { (format!("\n\n# Message\n{prompt}"), "Answer the message in your instructions.".into()) } else { (String::new(), prompt) };
+        let agent = dir.join("work").join(".agents").join("agents").join("reader");
+        fs::create_dir_all(&agent)?;
+        let head = "name: reader\ndescription: Answers from the text it is given.\nmainAgent: true\nsubagent: false\ntools: []\nexcludeDefaultComponents: true\ninheritMcp: false\ninheritCustomizations: false\ncommandExecutionPolicy: \"off\"";
+        fs::write(agent.join("agent.md"), format!("---\n{head}\n---\n\n{system}{more}\n"))?;
+        Ok(format!("{}\n", json!({ "event": "user", "message": { "content": message } })))
     }
 
     /// One line of its output.
@@ -212,7 +248,7 @@ impl Tool {
                 on_delta(Delta::Text(t.into()));
             }
         };
-        match (self, v["type"].as_str().unwrap_or("")) {
+        match (self, v["type"].as_str().or(v["event"].as_str()).unwrap_or("")) {
             (Tool::Claude, "system") => {
                 if let Some(m) = v["model"].as_str() {
                     u.model = m.into();
@@ -257,7 +293,30 @@ impl Tool {
             }
             (Tool::Codex, "turn.failed") => heard.failed = Some(v["error"]["message"].as_str().unwrap_or("").into()),
             (Tool::Codex, "turn.started" | "item.started") | (Tool::Vibe, "reasoning") => on_delta(Delta::Thinking),
-            (Tool::Vibe, "effect") => heard.failed = Some("It tried to use a tool instead of answering.".into()),
+            (Tool::Antigravity, "init") => heard.saved = v["conversation_id"].as_str().map(String::from),
+            (Tool::Antigravity, "step_update") => {
+                let step = &v["step_update"];
+                match (step["step_type"].as_str(), step["text_delta"].as_str()) {
+                    (Some("agent_response"), Some(t)) => say(heard, t),
+                    (Some("tool"), _) => heard.failed = Some(USED_A_TOOL.into()),
+                    _ => on_delta(Delta::Thinking),
+                }
+            }
+            (Tool::Antigravity, "result") => {
+                let (r, n) = (&v["result"], &v["result"]["usage"]);
+                u.cached_tokens = int(&n["cache_read_tokens"]);
+                u.prompt_tokens = int(&n["input_tokens"]) + u.cached_tokens;
+                u.completion_tokens = int(&n["output_tokens"]);
+                u.reasoning_tokens = int(&n["thinking_tokens"]);
+                if r["status"] == "SUCCESS" {
+                    // It may have started over after a hiccup: this is what counts.
+                    heard.text = r["response"].as_str().unwrap_or("").trim_end().into();
+                } else {
+                    heard.failed = Some(r["error"].as_str().unwrap_or("").into());
+                }
+                heard.done = true;
+            }
+            (Tool::Vibe, "effect") => heard.failed = Some(USED_A_TOOL.into()),
             (Tool::Vibe, "message") if v["role"] == "assistant" => {
                 for part in v["content"].as_array().into_iter().flatten() {
                     say(heard, part["text"].as_str().unwrap_or(""));
@@ -271,7 +330,7 @@ impl Tool {
     fn explain(self, said: &str) -> AppError {
         let (name, low) = (self.name(), said.to_lowercase());
         let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
-        if has(&["not logged in", "/login", "not signed in", "invalid api key", "unauthorized", "authentication", "session expired", "missing api key"]) {
+        if has(&["not logged in", "/login", "not signed in", "invalid api key", "unauthorized", "authentication", "session expired", "missing api key", "authentication required"]) {
             return AppError::new("cli_login", format!("{name} is not signed in. Run “{}” in a terminal, then try again.", self.sign_in()));
         }
         let said: String = said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
@@ -330,6 +389,7 @@ impl Cli {
         let args: &[&str] = match tool {
             Tool::Claude => &["auth", "status"],
             Tool::Codex => &["login", "status"],
+            Tool::Antigravity => &["login", "--status"],
             Tool::Vibe => return Status { tool, found: true, signed_in: None },
         };
         let out = tokio::time::timeout(Duration::from_secs(10), programs.command(&program).args(args).output()).await;
@@ -347,7 +407,7 @@ impl Cli {
             return Err(AppError::new("model", format!("That is not a model name for {}. Correct it in Settings.", tool.name())));
         }
         let started = Instant::now();
-        let mut u = opened(req, model.unwrap_or(tool.program()));
+        let mut u = opened(req, model.unwrap_or(&tool.name().to_lowercase()));
         u.provider = Some(tool.name().into());
         let mut heard = Heard::default();
         let outcome = tokio::select! {
@@ -357,8 +417,22 @@ impl Cli {
         };
         closed(&mut u, started, &outcome);
         db.log_usage(&u)?;
+        if let Some(id) = heard.saved.take() {
+            self.forget(tool, &id).await;
+        }
         let cancelled = outcome?.is_none();
         Ok(TextResult { text: heard.text, model: u.model, cost: None, truncated: heard.truncated, cancelled })
+    }
+
+    /// Antigravity saves every conversation among the user's own. Nothing else of theirs is touched.
+    async fn forget(&self, tool: Tool, id: &str) {
+        if uuid::Uuid::try_parse(id).is_err() {
+            return;
+        }
+        let Some((programs, program)) = self.find(tool).await else { return };
+        let _ = tokio::time::timeout(Duration::from_secs(5), programs.command(&program).args(["conversations", "clean", "--yes", id]).output()).await;
+        // Its command leaves the notes behind, transcript included.
+        let _ = fs::remove_dir_all(programs.home.join(".gemini").join("antigravity-cli").join("brain").join(id));
     }
 
     async fn run(&self, tool: Tool, model: Option<&str>, req: &TextRequest, u: &mut Usage, heard: &mut Heard, on_delta: &(impl Fn(Delta) + Send + Sync)) -> Result<()> {
@@ -367,8 +441,8 @@ impl Cli {
         let dir = tempfile::tempdir()?;
         fs::create_dir(dir.path().join("work"))?;
         let (system, prompt) = flatten(&req.messages);
-        fs::write(dir.path().join("system.txt"), system)?;
-        let effort = req.reasoning_effort.as_deref().filter(|e| ["low", "medium", "high"].contains(e)).unwrap_or("low");
+        let prompt = tool.brief(dir.path(), &system, prompt)?;
+        let mut effort = Some(req.reasoning_effort.as_deref().filter(|e| ["low", "medium", "high"].contains(e)).unwrap_or("low"));
         let mut off = CODEX_OFF.to_vec();
         let mut patient = true;
         loop {
@@ -390,6 +464,11 @@ impl Cli {
             let said = heard.failed.take().filter(|f| !f.is_empty()).unwrap_or_else(|| {
                 errors.lines().rev().find_map(|l| l.trim().strip_prefix("Error: ").or(l.trim().strip_prefix("error: "))).unwrap_or(errors.trim()).to_string()
             });
+            // The user's own settings for Vibe can fix how much a model thinks.
+            if effort.is_some() && tool == Tool::Vibe && said.contains("thinking level") {
+                effort = None;
+                continue;
+            }
             // Vibe gives the system's keychain a few seconds, which is short when several programs ask at once.
             if patient && heard.text.is_empty() && said.contains("credential store") {
                 patient = false;
@@ -463,7 +542,6 @@ fn vibe_usage(export: &Value, u: &mut Usage) {
 mod tests {
     use super::*;
     use crate::db::UsageFilter;
-    use serde_json::json;
     use std::os::unix::fs::PermissionsExt;
 
     /// A home folder with one fake tool in it, which writes down how it was called.
@@ -550,12 +628,56 @@ echo '{"type":"effect","title":"file_system.read_file"}'"#);
     }
 
     #[tokio::test]
+    async fn antigravity_gets_an_agent_without_tools_and_leaves_no_trace() {
+        const ID: &str = "c958a9cb-a7dc-4cf1-98d0-423a08800edc";
+        let body = format!(r#"if [ "$1" = conversations ]; then echo "$@" > "$HOME/cleaned"; exit; fi
+cat > "$HOME/asked"; cp .agents/agents/reader/agent.md "$HOME/agent"; mkdir -p "$HOME/.gemini/antigravity-cli/brain/{ID}/x" "$HOME/.gemini/antigravity-cli/brain/mine"
+cat <<'END'
+{{"event":"init","conversation_id":"{ID}","init":{{"tools":["read_file"]}}}}
+{{"event":"step_update","step_update":{{"state":"DONE","step_type":"user_input"}}}}
+{{"event":"step_update","step_update":{{"state":"ACTIVE","step_type":"agent_response","text_delta":"Hel"}}}}
+{{"event":"step_update","step_update":{{"state":"DONE","step_type":"agent_response","text_delta":"lo\n"}}}}
+{{"event":"result","result":{{"status":"SUCCESS","response":"Hello\n","usage":{{"input_tokens":70,"output_tokens":5,"thinking_tokens":2,"cache_read_tokens":10}}}}}}
+END"#);
+        let (d, cli) = home(Tool::Antigravity, &body);
+        let (db, r, said) = ask(&cli, Tool::Antigravity, None).await;
+        assert_eq!(r.unwrap().text, "Hello");
+        assert_eq!(said, [Delta::Thinking, Delta::Text("Hel".into()), Delta::Text("lo\n".into())]);
+        let row = &db.usage_log(&UsageFilter::default()).unwrap().rows[0];
+        assert_eq!((row.provider.as_deref(), row.prompt_tokens, row.completion_tokens), (Some("Antigravity"), 80, 5));
+        let read = |f: &str| fs::read_to_string(d.path().join(f)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&read("asked")).unwrap()["message"]["content"], "Hi é");
+        let agent = read("agent");
+        assert!(agent.contains("\ntools: []\n") && agent.contains("excludeDefaultComponents: true") && agent.ends_with("---\n\nBe brief.\n"), "{agent}");
+        assert_eq!(read("cleaned").trim(), format!("conversations clean --yes {ID}"));
+        let left: Vec<_> = fs::read_dir(d.path().join(".gemini/antigravity-cli/brain")).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["mine"]);
+
+        // What it would cut off goes in with the instructions, whole.
+        let long = format!("{}the end", "word ".repeat(12_000));
+        let req = request(json!([{ "role": "user", "content": long }]));
+        cli.text(&db, Tool::Antigravity, None, &req, CancellationToken::new(), |_| {}).await.unwrap();
+        assert!(read("agent").trim_end().ends_with("the end") && read("asked").len() < 200);
+
+        let (_d, cli) = home(Tool::Antigravity, r#"echo '{"event":"init","conversation_id":"../../etc"}'; echo '{"event":"step_update","step_update":{"step_type":"tool","tool_name":"read_file"}}'"#);
+        assert!(ask(&cli, Tool::Antigravity, None).await.1.unwrap_err().message.contains("tried to use a tool"));
+    }
+
+    #[tokio::test]
     async fn a_slow_keychain_gets_a_second_chance() {
         let slow = r#"if [ ! -e "$HOME/once" ]; then touch "$HOME/once"; echo 'Error: Can'"'"'t read your sign-in from the credential store.' >&2; exit 1; fi"#;
         let (_d, cli) = home(Tool::Vibe, &format!("{slow}\necho '{{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{{\"type\":\"text\",\"text\":\"Hello\"}}]}}'"));
         assert_eq!(ask(&cli, Tool::Vibe, None).await.1.unwrap().text, "Hello");
         let (_d, cli) = home(Tool::Vibe, "echo \"Error: Can't read your sign-in from the credential store.\" >&2; exit 1");
         assert!(ask(&cli, Tool::Vibe, None).await.1.unwrap_err().message.contains("credential store"));
+    }
+
+    #[tokio::test]
+    async fn vibe_with_a_fixed_thinking_level_is_asked_without_one() {
+        let (d, cli) = home(Tool::Vibe, r#"case "$*" in *--thinking*) echo 'Error: This configuration fixes the thinking level of m at high' >&2; exit 1;; esac
+echo '{"type":"message","role":"assistant","content":[{"type":"text","text":"Hello"}]}'"#);
+        assert_eq!(ask(&cli, Tool::Vibe, None).await.1.unwrap().text, "Hello");
+        assert!(fs::read_to_string(d.path().join("args")).unwrap().contains("--disabled-tools\n*\n"));
     }
 
     #[tokio::test]
@@ -566,6 +688,8 @@ echo '{"type":"effect","title":"file_system.read_file"}'"#);
             (Tool::Codex, "echo 'Error: Not logged in. Run `codex login`.' >&2; exit 1", "cli_login", "codex login"),
             (Tool::Codex, r#"echo '{"type":"turn.failed","error":{"message":"The model is not supported."}}'; exit 1"#, "cli", "Codex said: The model is not supported."),
             (Tool::Vibe, "echo 'Some notice' >&2; echo 'Error: Invalid API key (from env).' >&2; exit 1", "cli_login", "vibe --setup"),
+            (Tool::Antigravity, "echo 'error: authentication required' >&2; exit 1", "cli_login", "agy login"),
+            (Tool::Antigravity, r#"echo '{"event":"result","result":{"status":"ERROR","error":"blocked by content safety filters"}}'; exit 3"#, "cli", "Antigravity said: blocked"),
             (Tool::Vibe, "exit 1", "cli", "gave no answer"),
         ];
         for (tool, body, code, says) in cases {
@@ -636,7 +760,7 @@ echo '{"type":"effect","title":"file_system.read_file"}'"#);
                 assert!(!bad.map(|r| r.text).unwrap_or_default().contains("14:25"), "{tool:?} read the file");
             }
         };
-        tokio::join!(one(Tool::Claude), one(Tool::Codex), one(Tool::Vibe));
+        tokio::join!(one(Tool::Claude), one(Tool::Codex), one(Tool::Vibe), one(Tool::Antigravity));
         assert_eq!(fs::read_dir(secret.path()).unwrap().count(), 1, "something was written");
     }
 }

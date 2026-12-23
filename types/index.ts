@@ -132,7 +132,7 @@ export interface Content {
 
 export type NewContent = Pick<Content, 'projectId' | 'typeId' | 'title' | 'topic' | 'content' | 'sources'>;
 
-export type CliTool = 'claude' | 'codex' | 'vibe';
+export type CliTool = 'claude' | 'codex' | 'vibe' | 'antigravity';
 /** `signedIn` is null when the tool cannot tell. */
 export interface CliStatus { tool: CliTool; found: boolean; signedIn: boolean | null }
 

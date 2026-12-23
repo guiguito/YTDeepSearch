@@ -21,7 +21,7 @@ No account. No server. No subscription. Your library stays on your computer.
 
 **It checks itself.** A second pass compares each citation with what was actually said. The weak ones turn amber and tell you why. In [our tests](docs/quality.md), 92 to 96% of citations held up, and the check found 95% of the ones we broke on purpose.
 
-**It respects your wallet.** You bring your own [OpenRouter](https://openrouter.ai) key and pay what the models cost. In a real run, deep research read 30 videos for 3 cents. Or use Claude Code, Codex or Vibe, if you already have one.
+**It respects your wallet.** You bring your own [OpenRouter](https://openrouter.ai) key and pay what the models cost. In a real run, deep research read 30 videos for 3 cents. Or use Claude Code, Codex, Vibe or Antigravity, if you already have one.
 
 ## See it
 
@@ -64,7 +64,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
 - **Nothing is lost by accident.** Deletions can be undone for 30 days, and the app backs itself up every day you use it.
-- **Use the plan you have.** Choose Claude Code, Codex or Vibe in Settings, and the app runs it on your computer instead of OpenRouter. No key needed, except for illustrations. See [the conditions](#using-claude-code-codex-or-vibe).
+- **Use the plan you have.** Choose Claude Code, Codex, Vibe or Antigravity in Settings, and the app runs it on your computer instead of OpenRouter. No key needed, except for illustrations. See [the conditions](#using-a-plan-you-have).
 - **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
 
 ## What leaves your computer
@@ -73,7 +73,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 | --- | --- |
 | **Stays with you** | Projects, transcripts, notes, documents, costs. Your key is in the system keychain. |
 | **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, and the profile and style you wrote in Settings, if any. |
-| **Goes to Claude Code, Codex or Vibe** | Nothing, unless you choose one to run AI. Then the same as above, to the company behind it instead of OpenRouter. |
+| **Goes to Claude Code, Codex, Vibe or Antigravity** | Nothing, unless you choose one to run AI. Then the same as above, to the company behind it instead of OpenRouter. |
 | **Goes to your AI assistant** | Nothing, unless you allow it in Settings. Then whatever it reads from your library goes to the company behind it. |
 | **Goes to YouTube** | Searches, captions and playback. |
 | **Downloaded from GitHub** | New versions of yt-dlp, which reads YouTube. The app looks once a day, and when a search or transcript fails. |
@@ -91,11 +91,13 @@ npm run app:build   # the installer is in src-tauri/target/release/bundle
 
 Open the app and look around the example project, made from three NASA videos. It needs no key. Then paste an [OpenRouter key](https://openrouter.ai/keys) and ask something of your own. Searching, watching and transcripts work without one.
 
-### Using Claude Code, Codex or Vibe
+### Using a plan you have
+
+Claude Code, Codex, Vibe and Antigravity can run AI instead of OpenRouter.
 
 Install the tool and sign in to it yourself, then choose it in **Settings, AI**. The app runs its command on your computer, with the tool's own abilities switched off, and never sees your credentials.
 
-You do this with your own account and at your own risk. These companies have rules about using a personal plan through other software, and they change. Check that yours allows it: [Anthropic](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI](https://openai.com/policies/terms-of-use/), [Mistral AI](https://legal.mistral.ai/terms). An API key set up in the tool works too.
+You do this with your own account and at your own risk. These companies have rules about using a personal plan through other software, and they change. Check that yours allows it: [Anthropic](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI](https://openai.com/policies/terms-of-use/), [Mistral AI](https://legal.mistral.ai/terms), [Google](https://antigravity.google/terms). Google can suspend your access to Antigravity if it sees this use as a “raw model proxy”. An API key set up in the tool works too.
 
 It is used and tested on macOS with Apple silicon. The code targets Windows and Linux too, but neither has been tried yet.
 

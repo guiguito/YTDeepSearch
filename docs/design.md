@@ -35,7 +35,7 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
                                       |--------> OS keychain (OpenRouter key)
                                       |--------> yt-dlp (bundled, self-updating copy)
                                       |--------> openrouter.ai
-                                      `--------> claude, codex or vibe, if chosen
+                                      `--------> claude, codex, vibe or agy, if chosen
 ```
 - Prompts, citations and content types stay in TypeScript (`lib/ai`).
 - Rust owns network, secrets, files, processes and usage logging. A call cannot be made
@@ -43,7 +43,7 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 - `lib/backend.ts` is the only file that calls `invoke`.
 
 ### Rust modules
-`db` (schema, queries), `openrouter` (stream, image, models, key), `cli` (text from Claude Code, Codex or Vibe), `ytdlp` (search, video,
+`db` (schema, queries), `openrouter` (stream, image, models, key), `cli` (text from Claude Code, Codex, Vibe or Antigravity), `ytdlp` (search, video,
 transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
 `player` (loopback page that plays videos), `notes` (the user's notes folder),
 `example` (the project shown before there is a key), `assistants` (the MCP server for AI assistants),
@@ -65,10 +65,12 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
   app need not run. Nothing works until switched on in Settings, which is read at every call. Reading and adding are
   separate. No tool deletes, changes what exists, spends, or reaches the key. YouTube lookups are capped at 60 an hour,
   and the last 200 calls are listed for the user.
-- Claude Code, Codex and Vibe run in an empty folder, one process per request, because transcripts are the words of
+- Claude Code, Codex, Vibe and Antigravity run in an empty folder, one process per request, because transcripts are the words of
   strangers. Claude Code gets no tools at all. Codex gets no shell and no way to read files, with the same settings it
   uses itself for untrusted text; if a version does not know the settings for the shell, it is not run. Vibe still shows
-  its tools to the model but refuses every use, and the first try ends the run. `cargo test real_tools -- --ignored`
+  its tools to the model but refuses every use, and the first try ends the run. Antigravity gets an agent of our own with
+  no tools, and rules that deny every one. It saves each conversation in the user's history, so ours is removed after
+  each run. `cargo test real_tools -- --ignored`
   checks this with the real tools, on the plan of whoever runs it.
 - Connecting Claude Code runs its own `claude mcp add`. Claude Desktop has no such command, so its settings file is
   changed: only our entry, in one step, and not at all if the file cannot be read.
@@ -95,7 +97,8 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - One automatic backup per day of use, seven kept, plus one before each restore. They are on the same disk, so they
   guard against mistakes and damage, not against losing the computer.
 - A tool's work counts in the user's plan, so it is logged with its tokens and no cost, and deep research is limited by
-  videos instead of money. Codex and Vibe only give the finished answer; Claude Code streams it.
+  videos instead of money. Codex and Vibe only give the finished answer; the others stream it. Antigravity silently cuts long messages at about
+  200,000 characters, so anything long goes into its agent file instead.
 - Cyan always means a point in a video. Violet is for actions, amber for warnings.
 
 ## Recommended models

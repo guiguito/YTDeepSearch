@@ -12,7 +12,7 @@ import { Brand } from './Brand';
 import { copied } from './ExportMenu';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { External, Field } from './ui/misc';
+import { External, Field, Notice } from './ui/misc';
 
 const WINDOWS = typeof navigator !== 'undefined' && /Windows/.test(navigator.userAgent);
 
@@ -95,11 +95,12 @@ export function AiSource({ children }: { children?: ReactNode }) {
           )}
           <Field label={`Model for ${cli.name}`} htmlFor="cli-model" hint={`Leave empty for ${cli.usual}.`}>
             <Input
-              key={tool} id="cli-model" className="w-64" list="cli-models" autoComplete="off" spellCheck={false} maxLength={100} placeholder={cli.models[0] ?? 'Default'} defaultValue={settings.cliModels?.[tool] ?? ''}
+              key={tool} id="cli-model" className="w-64" list="cli-models" autoComplete="off" spellCheck={false} maxLength={100} placeholder={tool === 'claude' ? cli.usual : 'Default'} defaultValue={settings.cliModels?.[tool] ?? ''}
               onBlur={(e) => void save({ cliModels: { ...settings.cliModels, [tool]: e.target.value.trim() } }).catch((x) => toast.error('Not saved', { description: errorMessage(x) }))}
             />
             <datalist id="cli-models">{cli.models.map((m) => <option key={m} value={m} />)}</datalist>
           </Field>
+          {cli.caution && <Notice>{cli.caution}</Notice>}
           <p className="text-xs text-muted-foreground">
             The app runs {cli.name} on this computer, with your account and at your own risk. Check that <External href={cli.terms} className="text-primary underline underline-offset-2">{cli.company}’s terms</External> allow it for your plan. Its own tools are switched off, so it only reads what the app gives it. It shares its limits with your other work in {cli.name}, and illustrations still need an OpenRouter key.
           </p>

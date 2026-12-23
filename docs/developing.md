@@ -38,7 +38,7 @@ Debug builds also read these variables:
 
 | Variable | Effect |
 | --- | --- |
-| `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain. Claude, Codex and Vibe are then looked for in its `home` folder, never in yours |
+| `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain. Claude, Codex, Vibe and Antigravity are then looked for in its `home` folder, never in yours |
 | `YDS_OPENROUTER_KEY`, `YDS_OPENROUTER_URL` | Key and server to use |
 | `YDS_YTDLP` | Another yt-dlp executable, which is then never updated |
 | `YDS_NOTIFY` | Show notifications in a test run too. macOS only shows them for an app in an Applications folder |

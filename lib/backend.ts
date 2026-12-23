@@ -53,7 +53,7 @@ export const backend = {
   removeKey: () => call<void>('key_remove'),
   keyInfo: () => call<KeyInfo>('key_info'),
 
-  /** Whether Claude Code, Codex and Vibe are there and signed in. */
+  /** Whether the command-line tools are there and signed in. */
   cliStatus: (tool?: CliTool) => call<CliStatus[]>('cli_status', { tool }),
 
   models: (refresh = false) => call<Model[]>('models_list', { refresh }),
