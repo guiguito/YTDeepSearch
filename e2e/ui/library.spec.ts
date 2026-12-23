@@ -26,7 +26,7 @@ test.describe('ask the library', () => {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Past answers' })).toBeVisible();
     // They are kept out of the documents.
-    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('link', { name: 'Documents' }).click();
     await expect(page.getByText('Nothing written yet')).toBeVisible();
   });
 
@@ -83,7 +83,7 @@ test.describe('following', () => {
     await expect(page.getByRole('heading', { name: '3 new videos' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Brief me' }).click();
-    await expect(page).toHaveURL(/library\/?\?doc=/);
+    await expect(page).toHaveURL(/documents\/?\?doc=/);
     await expect(page.getByRole('heading', { name: 'Rye is back' })).toBeVisible();
     await page.getByRole('link', { name: 'Following' }).click();
     await expect(page.getByRole('heading', { name: 'Nothing new' })).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('following', () => {
     await page.getByRole('textbox', { name: 'Channel or topic to follow' }).fill('rye bread');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Brief me' }).click();
-    await page.getByRole('link', { name: 'Usage', exact: true }).click();
+    await page.getByRole('link', { name: /^Usage/ }).click();
     await expect(page.getByText('Your brief is ready')).toBeVisible();
     await page.getByRole('button', { name: 'Open' }).click();
     await expect(page.getByRole('heading', { name: 'Rye is back' })).toBeVisible();
@@ -124,8 +124,9 @@ test.describe('following', () => {
 test.describe('deep research', () => {
   test('searches, reads, writes a cited report and keeps its videos', async ({ page, launch }) => {
     await launch();
-    await page.getByRole('link', { name: 'Start a deep research' }).click();
-    await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+    await page.getByRole('combobox', { name: 'Topic or YouTube link' }).fill('Is a heat pump worth it?');
+    await page.getByRole('main').getByRole('button', { name: 'Deep research' }).click();
+    await expect(page.getByLabel('Your question')).toHaveValue('Is a heat pump worth it?');
     await expect(page.getByText(/Never exceeded\. Enough for all 30 videos/)).toBeVisible();
     await page.getByRole('button', { name: 'Start research' }).click();
     await expect(page.getByRole('heading', { name: 'It depends on the radiators' })).toBeVisible();
@@ -241,8 +242,7 @@ test.describe('watching what matters', () => {
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await state(page)).highlights[0].note).toBe('Try this');
     await page.keyboard.press('Escape');
-    await page.getByRole('link', { name: 'Library' }).click();
-    await page.getByRole('tab', { name: 'Highlights' }).click();
+    await page.getByRole('link', { name: 'Highlights' }).click();
     await expect(page.getByLabel('Note on: feed the starter every day')).toHaveValue('Try this');
 
     await page.getByRole('button', { name: 'Delete highlight: feed the starter every day' }).click();
@@ -338,7 +338,7 @@ test('someone without a key can look around the example first', async ({ page, l
   await page.getByRole('button', { name: /^Source 1 at 2:05/ }).click();
   await expect(page.frameLocator('iframe[title^="Video:"]').getByText(/at 125/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Write' }).click();
+  await page.getByRole('tab', { name: 'Documents' }).click();
   await page.getByRole('button', { name: /^Touching the Sun/ }).click();
   await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
   expect((await state(page)).settings.setupDone).toBe(true);

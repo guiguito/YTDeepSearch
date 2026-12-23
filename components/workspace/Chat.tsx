@@ -1,9 +1,13 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Copy, SendHorizontal, Square } from 'lucide-react';
+import { Copy, FilePlus2, SendHorizontal, Square } from 'lucide-react';
 import { toast } from 'sonner';
+import type { Message } from '@/types';
 import { useApp } from '@/lib/app';
+import { backend, errorMessage } from '@/lib/backend';
+import { docHref } from '@/lib/documents';
 import { withSources } from '@/lib/export';
 import { usd } from '@/lib/format';
 import { shortModel } from '@/lib/models';
@@ -16,7 +20,8 @@ import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Notice } from '../ui/misc';
 
-export function Chat() {
+export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
+  const router = useRouter();
   const ws = useWorkspace();
   const { key } = useApp();
   const [text, setText] = useState('');
@@ -39,6 +44,15 @@ export function Chat() {
     setText('');
     void ws.ask(q);
   };
+  const keep = async (m: Message, question = 'Answer') => {
+    try {
+      const doc = await backend.createContent({ projectId: m.projectId, typeId: 'answer', title: question.replace(/\s+/g, ' ').slice(0, 200), topic: ws.topic, content: m.content, sources: m.sources });
+      await onSaved();
+      toast.success('Saved in Documents', { action: { label: 'Open', onClick: () => router.push(docHref(doc)) } });
+    } catch (e) {
+      toast.error('The answer was not saved', { description: errorMessage(e) });
+    }
+  };
   return (
     <div className="mx-auto flex min-h-[calc(100vh-8.75rem)] max-w-3xl flex-col">
       <div className="flex-1 space-y-8 pb-8" aria-live="polite">
@@ -55,12 +69,13 @@ export function Chat() {
             )}
           </div>
         )}
-        {messages.map((m) => m.role === 'user' ? <Question key={m.id}>{m.content}</Question> : (
+        {messages.map((m, i) => m.role === 'user' ? <Question key={m.id}>{m.content}</Question> : (
           <div key={m.id}>
             <Checked markdown={m.content} sources={m.sources} projectId={m.projectId} onOpen={setMoment} />
             <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
               <span>{m.model && shortModel(m.model)}{m.cost !== null && `, ${usd(m.cost)}`}</span>
               <Button size="icon" variant="ghost" className="size-7" aria-label="Copy answer" onClick={() => void navigator.clipboard.writeText(withSources(m)).then(() => toast.success('Copied'), () => toast.error('Copying was refused'))}><Copy /></Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void keep(m, messages[i - 1]?.content)}><FilePlus2 />Save as document</Button>
             </p>
           </div>
         ))}

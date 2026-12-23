@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { DocumentCards } from '@/components/DocumentCard';
 import { ExampleButton } from '@/components/ExampleButton';
 import { ProjectList } from '@/components/ProjectList';
 import { SearchBox } from '@/components/SearchBox';
@@ -9,14 +11,17 @@ import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/misc';
 import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
+import { docHref } from '@/lib/documents';
 import { useLoad } from '@/lib/useLoad';
 import { useOpenTopic } from '@/lib/useOpenTopic';
 
 export default function Home() {
   const { key } = useApp();
+  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const { go, adding, error } = useOpenTopic();
   const projects = useLoad(() => backend.projects(), []);
+  const documents = useLoad(async () => (await backend.contents()).filter((c) => c.typeId !== 'library-answer'), []);
   const searches = useLoad(() => backend.searches(), []);
 
   useEffect(() => {
@@ -27,12 +32,13 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-8 pt-20 pb-12">
+    <div className="mx-auto w-full max-w-4xl px-8 pt-16 pb-12">
       <h1 className="mb-6 text-3xl">What do you want to learn?</h1>
-      <SearchBox large label="Topic or YouTube link" placeholder="A topic, or a video, playlist or channel link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={go} inputRef={input} />
+      <SearchBox large label="Topic or YouTube link" placeholder="A topic, or a video, playlist or channel link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={go} inputRef={input}
+        other={key.present ? { label: 'Deep research', onClick: (text) => router.push(text ? `/research?q=${encodeURIComponent(text)}` : '/research') } : undefined} />
       {key.present && (
         <p className="mt-3 text-muted-foreground">
-          Got a hard question? <Link href="/research" className="font-medium text-primary hover:underline">Start a deep research</Link>: AI reads up to 30 videos and writes a report, within a budget you set.
+          Search finds videos for you to choose from. Deep research reads up to 30 of them and writes a report, within a budget you set.
         </p>
       )}
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
@@ -57,12 +63,21 @@ export default function Home() {
         </section>
       )}
       {!!projects.data?.length && (
-        <section className="mt-14">
+        <section className="mt-12">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-lg">Pick up where you left off</h2>
-            {projects.data.length > 5 && <Link href="/projects" className="text-primary hover:underline">All projects</Link>}
+            {projects.data.length > 3 && <Link href="/projects" className="text-primary hover:underline">All projects</Link>}
           </div>
-          <ProjectList projects={projects.data.slice(0, 5)} onChange={projects.reload} />
+          <ProjectList projects={projects.data.slice(0, 3)} onChange={() => Promise.all([projects.reload(), documents.reload()]).then(() => {})} />
+        </section>
+      )}
+      {!!documents.data?.length && (
+        <section className="mt-12">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-lg">Latest documents</h2>
+            {documents.data.length > 3 && <Link href="/documents" className="text-primary hover:underline">All documents</Link>}
+          </div>
+          <DocumentCards documents={documents.data.slice(0, 3)} onOpen={(d) => router.push(docHref(d))} />
         </section>
       )}
     </div>

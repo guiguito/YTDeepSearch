@@ -67,6 +67,8 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - Deep research prices each call at its worst before making it, so a budget is a ceiling.
 - Videos play from a page served on 127.0.0.1, because YouTube refuses to play in a page
   without a web address.
+- Documents are what people come for. They are shown as readable pages, never as rows in a side column, and a
+  project opens on them once it has any. An open document has the page to itself.
 - Cyan always means a point in a video. Violet is for actions, amber for warnings.
 
 ## Recommended models

@@ -170,7 +170,7 @@ test.describe('chat', () => {
     await page.getByRole('tab', { name: 'Chat' }).click();
     await page.getByRole('textbox', { name: 'Your question' }).fill('Why?');
     await page.keyboard.press('Enter');
-    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('link', { name: 'Documents' }).click();
     await expect.poll(async () => (await state(page)).messages.length).toBe(2);
     await page.getByRole('link', { name: 'Projects' }).click();
     await page.getByRole('link', { name: 'sourdough' }).click();
@@ -230,7 +230,7 @@ test.describe('writing', () => {
   test('writes, saves, revises, restores, illustrates and exports', async ({ page, launch }) => {
     await launch();
     await searched(page);
-    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('tab', { name: 'Documents' }).click();
     await page.getByText('Blog post', { exact: true }).click();
     await expect(page.getByText(/With Mistral 5 Flash, about \$0\.00/)).toBeVisible();
     await page.getByRole('button', { name: 'Write blog post' }).click();
@@ -293,11 +293,11 @@ test.describe('writing', () => {
   test('edits by hand are kept, even when leaving without saving', async ({ page, launch }) => {
     await launch();
     await searched(page);
-    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('tab', { name: 'Documents' }).click();
     await page.getByRole('button', { name: 'Write report' }).click();
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByLabel('Document text, in Markdown').fill('# Mine');
-    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('link', { name: 'Documents' }).click();
     await expect(page.getByText('Your edits were saved')).toBeVisible();
     await page.getByRole('button', { name: /Report in sourdough/ }).click();
     await expect(page.getByRole('heading', { name: 'Mine' })).toBeVisible();
@@ -307,7 +307,7 @@ test.describe('writing', () => {
   test('a revision cut off by the model is never saved', async ({ page, launch }) => {
     await launch({ truncate: ['refining'] });
     await searched(page);
-    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('tab', { name: 'Documents' }).click();
     await page.getByRole('button', { name: 'Write report' }).click();
     await page.getByRole('button', { name: 'Longer' }).click();
     await expect(page.getByText(/was not saved/)).toBeVisible();
@@ -319,7 +319,7 @@ test.describe('writing', () => {
 test('projects: rename and delete; documents survive', async ({ page, launch }) => {
   await launch();
   await searched(page);
-  await page.getByRole('tab', { name: 'Write' }).click();
+  await page.getByRole('tab', { name: 'Documents' }).click();
   await page.getByRole('button', { name: 'Write report' }).click();
   await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible();
   await page.getByRole('link', { name: 'Projects' }).click();
@@ -331,7 +331,7 @@ test('projects: rename and delete; documents survive', async ({ page, launch }) 
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No projects yet')).toBeVisible();
-  await page.getByRole('link', { name: 'Library' }).click();
+  await page.getByRole('link', { name: 'Documents' }).click();
   await expect(page.getByRole('button', { name: /^Sourdough Report/ })).toBeVisible();
 });
 
@@ -342,7 +342,7 @@ test('usage: totals, filters, details and CSV', async ({ page, launch }) => {
   await page.getByRole('button', { name: /starter alive/ }).click();
   await expect(page.getByText('Monthly budget reached')).toBeVisible();
   await expect(page.getByText('1 of 2 citations may not hold up')).toBeVisible();
-  await page.getByRole('link', { name: 'Usage', exact: true }).click();
+  await page.getByRole('link', { name: /^Usage/ }).click();
   const rows = page.locator('tbody tr').filter({ hasText: 'mistral-5-flash' });
   await expect(rows).toHaveCount(6);
   await page.getByRole('combobox', { name: 'Feature' }).selectOption('chat');

@@ -29,13 +29,19 @@ No account. No server. No subscription. Your library stays on your computer.
 
 Give deep research a question and a budget. It searches, reads, notices what is missing, searches again, and writes a cited report. It prices each call at its worst before making it, so it stops before it would go over.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/research-dark.png"><img src="docs/images/research-light.png" alt="Deep research in progress: the searches made so far, the videos read, and $0.0090 spent of a $0.20 budget."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/research-dark.png"><img src="docs/images/research-light.png" alt="Deep research in progress: the searches made so far, the videos read, and $0.01 spent of a $0.20 budget."></picture>
 
 ### Skip to what matters
 
 Key moments and chapters sit beside the video and on its timeline, under a curve of what people replay most. Press N for the next one, or tick a box to play only those. The transcript follows along: press H to highlight the line being said, and add your note.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing, with four key moments listed beside it. Below, a timeline with chapters, those moments, and a curve of what people replay most."></picture>
+
+### Turn it into something you can use
+
+Reports, articles, tutorials and posts, written from your videos with a citation behind each claim. Revise them by asking, go back to any version, add an illustration. One click copies a post ready to paste.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/documents-dark.png"><img src="docs/images/documents-light.png" alt="A project's documents: the latest report at reading size, then an illustrated post and a tutorial."></picture>
 
 ### Know what every answer cost
 
@@ -52,7 +58,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Leave and come back.** Videos go on where you left them, and a notification says when long work is done.
 - **Ask your whole library.** One search across every transcript you have saved. Exact words are free and work offline.
 - **Follow channels and topics.** Get a brief on what is new, what contradicts what you already have, and which minutes to watch.
-- **Write from your sources.** Reports, articles and posts with citations, versions and illustrations.
+- **Keep a good answer.** Save any chat answer as a document, with its citations.
 - **Take it with you.** Save documents and highlights to your Obsidian vault, paste them into Notion or Google Docs, or share a report as one web page. Every citation stays a link to that second. Word, PDF and Markdown too.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.

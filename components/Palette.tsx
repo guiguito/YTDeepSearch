@@ -10,6 +10,7 @@ import type { Hit } from '@/types';
 import { typeName } from '@/lib/ai/contentTypes';
 import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
+import { docHref } from '@/lib/documents';
 import { clock, count } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { fits, snippet } from '@/lib/palette';
@@ -85,8 +86,8 @@ function Finder({ choose, onPlay, onTopic }: { choose: (run: () => void) => void
     { id: 'following', icon: Rss, label: 'Following', also: 'channels topics news brief', run: to('/following') },
     { id: 'check', icon: RefreshCw, label: 'Check for new videos', also: 'following refresh', run: () => { router.push('/following'); void checkFollows(); } },
     { id: 'projects', icon: FolderOpen, label: 'Projects', run: to('/projects') },
-    { id: 'library', icon: FileText, label: 'Library', also: 'documents reports', run: to('/library') },
-    { id: 'highlights', icon: Bookmark, label: 'Highlights', also: 'notes library', run: to('/library?tab=highlights') },
+    { id: 'documents', icon: FileText, label: 'Documents', also: 'library reports written', run: to('/documents') },
+    { id: 'highlights', icon: Bookmark, label: 'Highlights', also: 'notes library', run: to('/highlights') },
     { id: 'usage', icon: ChartColumn, label: 'Usage', also: 'cost spending money', run: to('/usage') },
     { id: 'settings', icon: Settings, label: 'Settings', also: 'key model budget backup', run: to('/settings') },
     { id: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Use the light theme' : 'Use the dark theme', also: 'mode appearance', run: () => void save({ theme: dark ? 'light' : 'dark' }).catch(() => toast.error('The theme was not saved')) },
@@ -98,7 +99,7 @@ function Finder({ choose, onPlay, onTopic }: { choose: (run: () => void) => void
   const sections: Section[] = [
     ...(q ? [act] : []),
     { name: q ? 'Projects' : 'Recent projects', items: projects.filter((p) => fits(q, p.name, p.topic)).slice(0, q ? 5 : 3).map((p) => ({ id: `p${p.id}`, icon: FolderOpen, label: p.name, hint: count(p.videos.length, 'video'), run: to(`/workspace?project=${p.id}`) })) },
-    { name: 'Documents', items: !q ? [] : documents.filter((d) => fits(q, d.title, d.topic)).slice(0, 5).map((d) => ({ id: `d${d.id}`, icon: FileText, label: d.title, hint: typeName(d.typeId), run: to(`${d.typeId === 'library-answer' ? '/ask' : '/library'}?doc=${d.id}`) })) },
+    { name: 'Documents', items: !q ? [] : documents.filter((d) => fits(q, d.title, d.topic)).slice(0, 5).map((d) => ({ id: `d${d.id}`, icon: FileText, label: d.title, hint: typeName(d.typeId), run: to(docHref(d)) })) },
     { name: 'Videos', items: !q ? [] : videos.filter((v) => fits(q, v.title, v.channelName)).slice(0, 5).map((v) => ({ id: `v${v.id}`, icon: Play, label: v.title, hint: v.channelName, run: () => onPlay({ videoId: v.id, title: v.title }) })) },
     { name: 'Said in a video', items: q.length < 3 || said.q !== q ? [] : said.hits.map((h) => ({ id: `h${h.videoId}${h.start}`, icon: Quote, label: <HitText text={snippet(h.text)} />, hint: `${h.video.title}, ${clock(h.start)}`, run: () => onPlay({ videoId: h.videoId, title: h.video.title, seconds: Math.floor(h.start) }) })) },
     { name: 'Go further', items: !q ? [] : [

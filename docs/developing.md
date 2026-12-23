@@ -22,7 +22,9 @@ On a Mac, `app:build` asks Finder to arrange the disk image window. If that step
 | `npm run test:e2e` | Every screen in WebKit and Chromium, with an in-memory backend |
 | `npm run app:debug && npm run test:native` | The real app, with only OpenRouter and yt-dlp replaced |
 
-None of them use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. After changing the check, `npm run eval -- check` says whether it got better. See [quality.md](quality.md).
+`npm run shots` retakes the pictures in the README, with made-up videos.
+
+None of the tests use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. After changing the check, `npm run eval -- check` says whether it got better. See [quality.md](quality.md).
 
 The example project for people without a key is `src-tauri/src/example.json`. To make it again with the app itself, run `EXAMPLE=1 npm run eval -- example`. Only use videos that are free to share.
 
@@ -50,6 +52,7 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | `lib/ai/` | Prompts, retrieval, research and its budget |
 | `lib/workspace.tsx`, `lib/jobs.tsx` | Work that keeps running while you change screens |
 | `lib/backend.ts` | The only file that calls Rust |
+| `e2e/` | Interface tests, tests of the real app, and the README's pictures |
 | `eval/` | Measures the answers, and makes the example project |
 | `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `commands` |
 

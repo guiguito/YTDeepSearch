@@ -102,7 +102,7 @@
 .doc { @apply text-[0.95rem] leading-7 max-w-[72ch] break-words; }
 .doc > :first-child { margin-top: 0; }
 .doc h1 { @apply text-2xl mt-8 mb-4 font-bold; }
-.doc h2 { @apply text-xl mt-8 mb-3; }
+.doc h2 { @apply text-xl mt-8 mb-3 scroll-mt-20; }
 .doc h3 { @apply text-base mt-6 mb-2; }
 .doc h4 { @apply font-semibold mt-4 mb-1; }
 .doc p, .doc ul, .doc ol, .doc blockquote, .doc pre, .doc table { @apply mb-4; }

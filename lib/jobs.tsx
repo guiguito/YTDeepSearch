@@ -14,12 +14,13 @@ import { useApp } from './app';
 import { backend, errorCode, errorMessage, type TextOptions } from './backend';
 import { useCheck } from './checks';
 import { onlyCited, toSources } from './citations';
+import { deliver, docHref } from './documents';
 import { firstHeading } from './export';
 import { count } from './format';
 
 export type Kind = 'answer' | 'brief' | 'highlights';
 /** The page each kind is started from. */
-const PAGE: Record<Kind | 'research', string> = { answer: '/ask', brief: '/following', highlights: '/library', research: '/research' };
+const PAGE: Record<Kind | 'research', string> = { answer: '/ask', brief: '/following', highlights: '/highlights', research: '/research' };
 const NAME: Record<Kind | 'research', string> = { answer: 'answer', brief: 'brief', highlights: 'document', research: 'research report' };
 
 const CHECK_EVERY = 6 * 3600_000;
@@ -80,13 +81,8 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   const [speech, setSpeech] = useState<Jobs['speech']>({});
   const aborts = useRef(new Map<string, AbortController>());
 
-  /** Opens the result if the user is still waiting for it. Otherwise says it is there. */
   const show = useCallback((kind: Kind | 'research', doc: Content) => {
-    const open = () => router.push(`${kind === 'answer' ? '/ask' : '/library'}?doc=${doc.id}`);
-    const title = `Your ${NAME[kind]} is ready`;
-    // Nobody at the window means nobody to read it, so it stays until they are back.
-    const said = path.current.startsWith(PAGE[kind]) ? open() : toast.success(title, { description: doc.title, duration: document.hasFocus() ? 12_000 : Infinity, action: { label: 'Open', onClick: open } });
-    backend.notify(title, doc.title, () => { if (said) toast.dismiss(said); open(); });
+    deliver(`Your ${NAME[kind]} is ready`, doc, () => router.push(docHref(doc)), path.current.startsWith(PAGE[kind]));
   }, [router]);
 
   const write = useCallback(async (kind: Kind, label: string, work: Work) => {

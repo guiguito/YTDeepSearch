@@ -423,7 +423,7 @@ impl Db {
     // --- library ---
     pub fn contents(&self, project_id: Option<&str>) -> Result<Vec<Content>> {
         let c = self.lock();
-        let sql = format!("{} WHERE ?1 IS NULL OR c.project_id = ?1 ORDER BY c.updated_at DESC", content_sql("substr(c.content, 1, 400)"));
+        let sql = format!("{} WHERE ?1 IS NULL OR c.project_id = ?1 ORDER BY c.updated_at DESC", content_sql("substr(c.content, 1, 1000)"));
         let mut items: Vec<Content> =
             c.prepare_cached(&sql)?.query_map([project_id], content)?.collect::<rusqlite::Result<_>>()?;
         for item in &mut items {
@@ -448,7 +448,7 @@ impl Db {
             let mut c = self.lock();
             let tx = c.transaction()?;
             tx.execute(
-                "INSERT INTO contents (id, project_id, type_id, title, topic, content, sources, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?8)",
+                "INSERT INTO contents (id, project_id, type_id, title, topic, content, sources, created_at, updated_at) VALUES (?1,(SELECT id FROM projects WHERE id = ?2),?3,?4,?5,?6,?7,?8,?8)",
                 params![id, n.project_id, n.type_id, n.title, n.topic, n.content, n.sources.to_string(), t],
             )?;
             tx.execute(
@@ -736,6 +736,8 @@ mod tests {
         db.delete_project(&p.id).unwrap();
         assert!(db.messages(&p.id).unwrap().is_empty());
         assert_eq!(db.content(&c.id).unwrap().project_id, None);
+        // One that was still being written is kept too.
+        assert_eq!(db.create_content(&draft(Some(&p.id))).unwrap().project_id, None);
         assert_eq!(db.usage_summary(&UsageFilter::default()).unwrap().cost, 0.5);
     }
 

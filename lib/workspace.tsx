@@ -5,7 +5,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Content, Filters, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
+import type { Filters, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
 import { openingQuestions, pickVideos, planSearches, relatedSearches, type SearchQuery } from './ai/tasks';
 import { chatRequest, draftRequest, tooLongToChat, type Context } from './ai/write';
 import { findPassages } from './ai/retrieve';
@@ -15,6 +15,7 @@ import { useApp } from './app';
 import { backend, errorCode, errorMessage } from './backend';
 import { useCheck } from './checks';
 import { toSources } from './citations';
+import { deliver, docHref } from './documents';
 import { firstHeading } from './export';
 import { NO_FILTERS } from './filters';
 import { count } from './format';
@@ -72,7 +73,8 @@ interface WorkspaceState {
   ask: (question: string) => Promise<void>;
   stopAnswer: () => void;
   clearChat: () => Promise<void>;
-  write: (type: ContentType, instructions?: string) => Promise<Content | null>;
+  /** Goes on when another project is opened. */
+  write: (type: ContentType, instructions?: string) => Promise<void>;
   stopWriting: () => void;
   context: () => Context;
 }
@@ -110,7 +112,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setData(live.current);
   }, []);
   const begin = useCallback((initial: Partial<Data>) => {
-    for (const a of Object.values(aborts.current)) a?.abort();
+    aborts.current.search?.abort();
+    aborts.current.chat?.abort();
     aborts.current = {};
     session.current += 1;
     live.current = { ...EMPTY, ...initial };
@@ -279,24 +282,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await saving.current;
     const s = session.current;
     const { projectId, topic, selected, draft } = live.current;
-    if (draft) return null;
+    if (draft) return;
     const abort = (aborts.current.write = new AbortController());
     const current = () => session.current === s;
     const request = draftRequest(context(), type, instructions);
     patch({ draft: { type, text: '' } });
     try {
       const r = await backend.generate(request, { signal: abort.signal, onText: (text) => current() && patch({ draft: { type, text } }) });
-      if (!r.text.trim()) return null;
+      if (!r.text.trim()) return;
       const saved = await backend.createContent({ projectId, typeId: type.id, title: firstHeading(r.text) || `${type.name}: ${topic}`, topic, content: r.text, sources: toSources(selected) });
       if (!r.cancelled) check(r.text, saved.sources, projectId);
       if (r.cancelled) toast.info('Stopped. What was written so far is saved.');
       if (r.truncated) toast.warning('The document hit the model’s length limit and may end early.');
-      backend.notify('Your document is ready', saved.title, () => router.push(`/library?doc=${saved.id}`));
-      return current() ? saved : null;
+      const at = new URLSearchParams(location.search);
+      const waiting = current() && location.pathname.startsWith('/workspace') && at.get('tab') === 'documents' && !at.has('doc');
+      deliver('Your document is ready', saved, () => router.push(docHref(saved)), waiting);
     } catch (e) {
       toast.error('The document was not written', { description: errorMessage(e) });
       backend.notify('Your document was not written', errorMessage(e));
-      return null;
     } finally {
       if (current()) patch({ draft: null });
       void refreshCost();

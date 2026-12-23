@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, FileText, Loader2, Plus, X } from 'lucide-react';
+import { Check, FileText, Loader2, MessageCircleQuestion, PenLine, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Filters, Video } from '@/types';
 import { useApp } from '@/lib/app';
@@ -10,6 +10,7 @@ import { languageName, misheard } from '@/lib/captions';
 import { arrange, narrowed, NO_FILTERS } from '@/lib/filters';
 import { count, hoursMinutes, parseDuration } from '@/lib/format';
 import { useLoad } from '@/lib/useLoad';
+import { cn } from '@/lib/utils';
 import { useWorkspace, type Group, type Phase } from '@/lib/workspace';
 import { SpeechButton } from '../SpeechButton';
 import { isListLink, isVideoLink, SearchBox } from '../SearchBox';
@@ -34,9 +35,8 @@ const CHOICES: { [K in keyof Filters]: [label: string, options: Record<Filters[K
   sort: ['Order', { '': 'Best match first', views: 'Most viewed first', newest: 'Newest first' }],
 };
 
-export function Sources({ onNext }: { onNext: () => void }) {
+export function Sources({ onAsk, onWrite }: { onAsk: () => void; onWrite: () => void }) {
   const ws = useWorkspace();
-  const { key } = useApp();
   const [moment, setMoment] = useState<Moment | null>(null);
   const [adding, setAdding] = useState(false);
   const library = useLoad(async () => new Set((await backend.libraryVideos()).map((v) => v.id)), [ws.projectId, ws.groups.length]);
@@ -55,10 +55,12 @@ export function Sources({ onNext }: { onNext: () => void }) {
     }
     setAdding(false);
   };
-  const seconds = ws.selected.reduce((n, v) => n + parseDuration(v.duration), 0);
+  // With no results to choose from, the videos already here are the page.
+  const alone = !ws.groups.length && ws.phase === 'idle';
+  const selection = <Selection wide={alone} onPlay={play} onAsk={onAsk} onWrite={onWrite} />;
 
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className={alone ? undefined : 'grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]'}>
       <div className="min-w-0">
         <SearchBox label="Search for more videos" placeholder="Search, or paste a video, playlist or channel link" action={adding ? 'Adding' : 'Search'} disabled={adding} onSearch={(t) => void search(t)} />
         {ws.phase !== 'idle' && (
@@ -86,51 +88,85 @@ export function Sources({ onNext }: { onNext: () => void }) {
           </div>
         )}
         {ws.groups.map((g) => <Results key={g.id} group={g} onPlay={play} known={known} />)}
-        {!ws.groups.length && ws.phase === 'idle' && ws.topic && (
-          <p className="mt-6 text-muted-foreground">
+        {alone && ws.topic && (
+          <p className="mt-2 text-xs text-muted-foreground">
             <button type="button" className="text-primary underline underline-offset-2" onClick={() => void ws.search(ws.topic)}>Search “{ws.topic}” again</button> to add more videos.
           </p>
         )}
       </div>
 
-      <section aria-label="Selected videos" className="rounded-xl border bg-surface p-4 lg:sticky lg:top-6">
-        <h2 className="text-base">{ws.selected.length ? count(ws.selected.length, 'selected video') : 'Selected videos'}</h2>
-        {ws.selected.length ? (
-          <p className="text-xs text-muted-foreground">{hoursMinutes(seconds)} of video</p>
-        ) : (
-          <p className="mt-1 text-muted-foreground">Add videos from the results. Their captions are saved on this computer.</p>
-        )}
-        <ol className="mt-3 divide-y">
-          {ws.selected.map((v, i) => {
-            const t = ws.transcripts[v.id];
-            return (
-              <li key={v.id} className="py-3">
-                <div className="flex gap-3">
-                  <Thumb video={v} onPlay={() => play(v)} className="w-24" />
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 leading-snug font-medium"><span className="mr-1 text-moment">{i + 1}</span>{v.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{v.channelName}</p>
-                  </div>
-                  <Button size="icon" variant="ghost" className="-mt-1 -mr-2 size-7" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><X /></Button>
-                </div>
-                {v.reason && <p className="mt-2 text-xs text-muted-foreground"><span className="font-medium text-foreground">Picked by AI.</span> {v.reason}</p>}
-                <div className="mt-2 text-xs">
-                  {t?.status === 'ready' && <button type="button" onClick={() => play(v)} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Watch with transcript</button>}
-                  {t?.status === 'ready' && misheard(t.data) && <p className="mt-1 text-warning">The captions are in {languageName(t.data.language)}, which looks wrong. <button type="button" className="font-medium underline" onClick={() => play(v)}>Check them</button></p>}
-                  {(!t || t.status === 'loading') && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />Reading captions</span>}
-                  {t?.status === 'error' && (
-                    <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
-                  )}
-                  {t?.status === 'error' && t.code === 'no_captions' && <div className="mt-2"><SpeechButton videoId={v.id} onDone={() => ws.retryTranscript(v.id)} /></div>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        {ws.selected.length > 0 && <Button className="mt-2 w-full" disabled={!key.present} onClick={onNext}>Ask about these videos</Button>}
-        {ws.selected.length > 0 && !key.present && <p className="mt-2 text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
-      </section>
+      {selection}
       <VideoDialog moment={moment} onClose={() => setMoment(null)} />
+    </div>
+  );
+}
+
+function Selection({ wide, onPlay, onAsk, onWrite }: { wide: boolean; onPlay: (v: Video) => void; onAsk: () => void; onWrite: () => void }) {
+  const ws = useWorkspace();
+  const { key } = useApp();
+  const seconds = ws.selected.reduce((n, v) => n + parseDuration(v.duration), 0);
+  const next = ws.selected.length > 0 && (
+    <div className={wide ? 'text-right' : 'mt-3'}>
+      <div className={wide ? 'flex gap-2' : 'grid gap-2'}>
+        <Button disabled={!key.present} onClick={onAsk}><MessageCircleQuestion />Ask about these videos</Button>
+        <Button variant="outline" disabled={!key.present} onClick={onWrite}><PenLine />Write a document</Button>
+      </div>
+      {!key.present && <p className="mt-2 text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
+    </div>
+  );
+  return (
+    <section aria-label="Selected videos" className={wide ? 'mt-8' : 'rounded-xl border bg-surface p-4 lg:sticky lg:top-6'}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className={wide ? 'text-lg' : 'text-base'}>{ws.selected.length ? count(ws.selected.length, 'selected video') : 'Selected videos'}</h2>
+          {ws.selected.length
+            ? <p className="text-xs text-muted-foreground">{hoursMinutes(seconds)} of video</p>
+            : <p className="mt-1 text-muted-foreground">Add videos from the results. Their captions are saved on this computer.</p>}
+        </div>
+        {wide && next}
+      </div>
+      {/* Beside the results the list scrolls by itself, so what to do next stays in view. */}
+      <ol className={cn('mt-3 divide-y', wide ? 'border-t' : '-mr-2 pr-2 lg:max-h-[calc(100vh-24rem)] lg:overflow-y-auto')}>
+        {ws.selected.map((v, i) => {
+          const about = (
+            <>
+              {v.reason && <p className="mt-2 max-w-[72ch] text-xs text-muted-foreground"><span className="font-medium text-foreground">Picked by AI.</span> {v.reason}</p>}
+              <Captions video={v} onPlay={() => onPlay(v)} />
+            </>
+          );
+          return (
+            <li key={v.id} className={wide ? 'py-4' : 'py-3'}>
+              <div className={cn('flex', wide ? 'gap-5' : 'gap-3')}>
+                <Thumb video={v} onPlay={() => onPlay(v)} className={wide ? 'w-44' : 'w-24'} />
+                <div className="min-w-0 flex-1">
+                  <p className={cn('line-clamp-2 leading-snug font-medium', wide && 'text-base')}><span className="mr-1 text-moment">{i + 1}</span>{v.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">{v.channelName}</p>
+                  {wide && about}
+                </div>
+                <Button size="icon" variant="ghost" className="-mt-1 -mr-2 size-7" aria-label={`Remove ${v.title}`} onClick={() => ws.remove(v.id)}><X /></Button>
+              </div>
+              {!wide && about}
+            </li>
+          );
+        })}
+      </ol>
+      {!wide && next}
+    </section>
+  );
+}
+
+function Captions({ video: v, onPlay }: { video: Video; onPlay: () => void }) {
+  const ws = useWorkspace();
+  const t = ws.transcripts[v.id];
+  return (
+    <div className="mt-2 text-xs">
+      {t?.status === 'ready' && <button type="button" onClick={onPlay} className="flex items-center gap-1.5 text-primary hover:underline"><FileText className="size-3.5" aria-hidden />Watch with transcript</button>}
+      {t?.status === 'ready' && misheard(t.data) && <p className="mt-1 text-warning">The captions are in {languageName(t.data.language)}, which looks wrong. <button type="button" className="font-medium underline" onClick={onPlay}>Check them</button></p>}
+      {(!t || t.status === 'loading') && <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="size-3.5 animate-spin" aria-hidden />Reading captions</span>}
+      {t?.status === 'error' && (
+        <p className="text-warning">{t.message} AI will only see its title and description. <button type="button" className="font-medium underline" onClick={() => ws.retryTranscript(v.id)}>Try again</button></p>
+      )}
+      {t?.status === 'error' && t.code === 'no_captions' && <div className="mt-2"><SpeechButton videoId={v.id} onDone={() => ws.retryTranscript(v.id)} /></div>}
     </div>
   );
 }

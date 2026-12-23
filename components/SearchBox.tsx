@@ -19,10 +19,12 @@ interface Props {
   large?: boolean;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** Something else to do with the same words, even none. */
+  other?: { label: string; onClick: (text: string) => void };
 }
 
 /** Search field with YouTube's own suggestions. Also takes video, playlist and channel links. */
-export function SearchBox({ label, placeholder, action, onSearch, large, disabled, inputRef }: Props) {
+export function SearchBox({ label, placeholder, action, onSearch, large, disabled, inputRef, other }: Props) {
   const id = useId();
   const [text, setText] = useState('');
   const [found, setFound] = useState<string[]>([]);
@@ -95,6 +97,7 @@ export function SearchBox({ label, placeholder, action, onSearch, large, disable
         )}
       </div>
       <Button type="submit" disabled={disabled || !text.trim()} className={large ? 'h-12 px-6 text-base' : undefined}>{action}</Button>
+      {other && <Button type="button" variant="outline" disabled={disabled} className={large ? 'h-12 px-5 text-base' : undefined} onClick={() => other.onClick(text.trim())}>{other.label}</Button>}
     </form>
   );
 }

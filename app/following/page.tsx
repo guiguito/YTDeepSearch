@@ -6,6 +6,7 @@ import { Loader2, RefreshCw, Rss, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Follow, Video } from '@/types';
 import { Cited } from '@/components/Cited';
+import { DocumentCard } from '@/components/DocumentCard';
 import { DocumentList } from '@/components/DocumentList';
 import { VideoDialog, type Moment } from '@/components/VideoDialog';
 import { VideoRow } from '@/components/VideoRow';
@@ -16,6 +17,7 @@ import { Busy, Check, Empty, Notice, Page } from '@/components/ui/misc';
 import { BRIEF_VIDEOS } from '@/lib/ai/brief';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
+import { docHref } from '@/lib/documents';
 import { ago, count } from '@/lib/format';
 import { newVideos, useJobs } from '@/lib/jobs';
 import { useLoad } from '@/lib/useLoad';
@@ -34,6 +36,7 @@ export default function Following() {
   const [only, setOnly] = useState<string | null>(null);
   const briefs = useLoad(async () => (await backend.contents()).filter((c) => c.typeId === 'brief'), [writing.brief === undefined]);
 
+  const [latest, ...earlier] = briefs.data ?? [];
   const fresh = newVideos(follows ?? []);
   const one = follows?.find((f) => f.id === only);
   const shown: Video[] = one ? one.videos : fresh;
@@ -93,6 +96,12 @@ export default function Following() {
                 <Cited markdown={writing.brief.text} sources={writing.brief.sources} onOpen={setMoment} />
               </section>
             ) : failed.brief && <Notice tone="error" className="mb-6">{failed.brief}</Notice>}
+            {!writing.brief && !one && latest && (
+              <section className="mb-10">
+                <h2 className="mb-3 text-lg">Latest brief</h2>
+                <DocumentCard doc={latest} wide onOpen={() => router.push(docHref(latest))} />
+              </section>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="mr-auto text-lg">{one ? one.name : fresh.length ? count(fresh.length, 'new video') : 'Nothing new'}</h2>
               {one ? <Button size="sm" variant="ghost" onClick={() => setOnly(null)}>Show what is new</Button> : fresh.length > 0 && (
@@ -136,10 +145,10 @@ export default function Following() {
                 <Check checked={!!settings.autoBrief} onChange={(on) => void save({ autoBrief: on }).catch((e) => toast.error(errorMessage(e)))} label="Write briefs automatically" hint="Whenever a check finds something new. Uses your OpenRouter credit without asking each time." />
               </div>
             </section>
-            {!!briefs.data?.length && (
+            {earlier.length > 0 && (
               <section>
-                <h2 className="mb-2 text-base">Briefs</h2>
-                <DocumentList documents={briefs.data.slice(0, 8)} onOpen={(id) => router.push(`/library?doc=${id}`)} compact />
+                <h2 className="mb-2 text-base">Earlier briefs</h2>
+                <DocumentList documents={earlier.slice(0, 8)} onOpen={(d) => router.push(docHref(d))} />
               </section>
             )}
           </div>

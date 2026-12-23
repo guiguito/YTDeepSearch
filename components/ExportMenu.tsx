@@ -9,7 +9,7 @@ import { count } from '@/lib/format';
 import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 
-const copied = (work: Promise<void>) => void work.then(() => toast.success('Copied'), () => toast.error('Copying was refused'));
+export const copied = (work: Promise<void>) => void work.then(() => toast.success('Copied'), () => toast.error('Copying was refused'));
 
 export async function exported(work: Promise<boolean>) {
   try {

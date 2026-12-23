@@ -115,7 +115,7 @@ test.describe('find anything', () => {
   test('opens projects, videos and the second something was said', async ({ page, launch }) => {
     await launch({ details });
     await searched(page);
-    await page.getByRole('link', { name: 'Usage' }).first().click();
+    await page.getByRole('link', { name: /^Usage/ }).click();
     await page.keyboard.press('ControlOrMeta+k');
     await expect(palette(page)).toBeFocused();
     await expect(page.getByRole('option', { name: 'sourdough 3 videos' })).toHaveAttribute('aria-selected', 'true');
@@ -166,7 +166,7 @@ test('finished work is announced to someone in another app, and a click opens it
   await page.getByRole('textbox', { name: 'Question or words' }).fill('how to feed it?');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Answer' })).toBeVisible();
-  await page.getByRole('link', { name: 'Usage' }).first().click();
+  await page.getByRole('link', { name: /^Usage/ }).click();
   await expect(page.getByText('Feed it every day')).toBeVisible();
   await expect(page).toHaveURL(/\/ask\/?\?doc=/);
   expect((await state(page)).notified).toEqual([{ title: 'Your answer is ready', body: 'how to feed it?' }]);

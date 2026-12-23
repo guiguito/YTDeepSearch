@@ -1,21 +1,23 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, FileType, Globe, History, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ClipboardType, Copy, FileType, Globe, History, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Content, Transcript, Video } from '@/types';
 import { savedChecks } from '@/lib/ai/check';
-import { typeName } from '@/lib/ai/contentTypes';
+import { contentType, typeName } from '@/lib/ai/contentTypes';
 import { REFINE_PRESETS, refineRequest } from '@/lib/ai/write';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { useCheck } from '@/lib/checks';
-import { documentNote, exportDocx, exportPage, firstHeading, withSources } from '@/lib/export';
+import { plain } from '@/lib/citations';
+import { copyRich, documentNote, exportDocx, exportPage, firstHeading, outline, withSources } from '@/lib/export';
 import { ago, dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
-import { exported, ExportMenu } from './ExportMenu';
+import { copied, exported, ExportMenu } from './ExportMenu';
 import { Illustrations } from './Illustrations';
 import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
@@ -35,6 +37,8 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   const [change, setChange] = useState('');
   const [deleting, setDeleting] = useState(false);
   const stop = useRef<AbortController | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -48,6 +52,10 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
     void load();
   }, [load]);
 
+  // The page before this one may have been scrolled down.
+  const loaded = !!doc;
+  useEffect(() => { if (loaded) top.current?.scrollIntoView({ block: 'start' }); }, [loaded]);
+
   // Leaving with unsaved edits keeps them as a version instead of dropping them.
   const unsaved = useRef<string | null>(null);
   useEffect(() => {
@@ -58,7 +66,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
     backend.saveContent(id, unsaved.current, 'Edited').then(() => toast.success('Your edits were saved'), (e) => toast.error(errorMessage(e)));
   }, [id]);
 
-  if (error) return <Notice tone="error" action={<Button size="sm" variant="outline" onClick={onBack}>{backLabel}</Button>}>{error}</Notice>;
+  if (error) return <div className="p-8"><Notice tone="error" action={<Button size="sm" variant="outline" onClick={onBack}>{backLabel}</Button>}>{error}</Notice></div>;
   if (!doc) return null;
 
   const save = async (text: string, note: string) => {
@@ -99,11 +107,13 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   };
   const cover = doc.images.find((i) => i.id === doc.coverId);
   const busy = revising !== null;
+  const post = contentType(doc.typeId)?.category === 'social';
+  const sections = busy || editing !== null ? [] : outline(doc.content);
 
   return (
-    <article className="print:block">
-      <div className="no-print mb-6 flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft />{backLabel}</Button>
+    <article ref={top} className="mx-auto w-full max-w-6xl px-8 pb-10 print:block">
+      <div className="no-print sticky top-0 z-10 -mx-8 mb-8 flex flex-wrap items-center gap-2 border-b bg-background px-8 py-3">
+        <Button variant="ghost" size="sm" className="-ml-2.5 max-w-72" onClick={onBack}><ArrowLeft /><span className="truncate">{backLabel}</span></Button>
         <span className="flex-1" />
         {editing === null ? (
           <>
@@ -122,7 +132,10 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            {/* A post goes out as it reads. Anything else takes its links to the videos along. */}
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => copied(post ? navigator.clipboard.writeText(plain(doc.content)) : copyRich(withSources(doc)))}><Copy />Copy</Button>
             <ExportMenu name={doc.title} disabled={busy} markdown={() => withSources(doc)} notes={() => [documentNote(doc)]}>
+              <DropdownMenuItem onSelect={() => copied(navigator.clipboard.writeText(plain(doc.content)))}><ClipboardType />Copy without citations</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exported(exportDocx(doc))}><FileType />Word document</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exported(savedChecks(doc.content, doc.sources).then((c) => exportPage(doc, c.verdicts)))}><Globe />Web page</DropdownMenuItem>
               {/* After the menu has closed, or it would be printed too. */}
@@ -147,14 +160,24 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
             <>
               {busy && <Busy action={<Button size="sm" variant="outline" onClick={() => stop.current?.abort()}>Stop</Button>}>Revising. The current version stays until this is done.</Busy>}
               {cover && !busy && <img src={backend.imageUrl(cover)} alt="" className="mb-8 aspect-video w-full max-w-[72ch] rounded-lg object-cover" />}
-              <div className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}>{busy
+              <div ref={body} className={cn(busy && 'mt-6', !busy && firstHeading(doc.content) === doc.title && 'titled')}>{busy
                 ? <Cited markdown={revising || doc.content} sources={doc.sources} onOpen={setMoment} />
                 : <Checked markdown={doc.content} sources={doc.sources} projectId={doc.projectId} onOpen={setMoment} />}</div>
               {!busy && <Illustrations content={doc} onChange={load} />}
             </>
           )}
         </div>
-        <aside className="space-y-8 lg:sticky lg:top-0 lg:self-start print:mt-8">
+        <aside className="space-y-8 lg:sticky lg:top-20 lg:-mr-3 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-3 lg:pb-2 print:mt-8">
+          {sections.length > 2 && (
+            <nav aria-label="Sections" className="no-print max-lg:hidden">
+              <h2 className="mb-1.5 text-base">In this document</h2>
+              <ol>
+                {sections.map((s, i) => (
+                  <li key={i}><button type="button" onClick={() => body.current?.querySelectorAll('.doc h2')[i]?.scrollIntoView({ block: 'start' })} className="-ml-2 w-full rounded-md px-2 py-1 text-left text-muted-foreground hover:bg-accent hover:text-foreground">{s}</button></li>
+                ))}
+              </ol>
+            </nav>
+          )}
           {editing === null && (
             <section className="no-print">
               <h2 className="mb-2 text-base">Revise</h2>
@@ -227,7 +250,7 @@ function Title({ doc, onRenamed }: { doc: Content; onRenamed: () => Promise<void
           className="resize-none overflow-hidden bg-transparent hover:border-input"
         />
       </div>
-      <p className="mt-1 text-muted-foreground">{typeName(doc.typeId)}{doc.projectName ? ` in ${doc.projectName}` : ''}, updated {ago(doc.updatedAt)}</p>
+      <p className="mt-1 text-muted-foreground">{typeName(doc.typeId)}{doc.projectId && <> in <Link href={`/workspace?project=${doc.projectId}`} className="text-primary hover:underline">{doc.projectName}</Link></>}, updated {ago(doc.updatedAt)}</p>
     </header>
   );
 }

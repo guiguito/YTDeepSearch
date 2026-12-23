@@ -2,7 +2,7 @@ import { Marked, marked, type Token, type Tokens } from 'marked';
 import type { Content, Highlight, Source } from '@/types';
 import type { Verdict } from './ai/check';
 import { backend, type Note } from './backend';
-import { CITE, citedMoments, linkCitations, videoUrl } from './citations';
+import { CITE, citedMoments, linkCitations, plain, videoUrl } from './citations';
 import { clock } from './format';
 
 export const fileName = (title: string) => title.replace(/[/\\:*?"<>|\n]+/g, '-').trim().slice(0, 80) || 'document';
@@ -10,6 +10,13 @@ export const fileName = (title: string) => title.replace(/[/\\:*?"<>|\n]+/g, '-'
 /** The document's own first heading, without its markdown. */
 export const firstHeading = (markdown: string) =>
   /^\s*#\s+(.+)/.exec(markdown)?.[1].replace(/\[\d[^\]]*\]|[*_`#]/g, '').trim().slice(0, 200) ?? '';
+
+/** How a document begins, without its headings: out of place, they read like broken sentences. `content` may be cut anywhere, even inside a citation. */
+export const opening = (content: string) => plain(content.replace(/\[[^\]\n]*$/, '').replace(/^ {0,3}#{1,6}\s.*$/gm, '').replace(/^\s*\|.*$/gm, '')).replace(/\n{2,}/g, '\n');
+
+/** The main sections, in order. */
+export const outline = (markdown: string): string[] =>
+  marked.lexer(markdown).flatMap((t) => (t.type === 'heading' && t.depth === 2 ? [plain(t.text)] : []));
 
 /** Text from strangers, kept from being read as Markdown. */
 const escape = (s: string) => s.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>#|]/g, '\\$&');

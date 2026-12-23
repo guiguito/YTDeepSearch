@@ -53,7 +53,7 @@ try {
     await app.click('Source 1 at 1:07');
     await app.sees('uploaded by the creator');
     await app.click('Close');
-    await app.click('Write');
+    await app.click('Documents', '[role=tablist]');
     await app.click('What Touching the Sun');
     await app.sees('may not hold up');
     await app.click('Export');
@@ -77,7 +77,7 @@ try {
     await app.click('Delete');
     await app.click('Delete', '[role=dialog]');
     await app.sees('No projects yet');
-    await app.click('Library', 'nav');
+    await app.click('Documents', 'nav');
     await app.sees('Nothing written yet');
     await clean();
   });
@@ -129,7 +129,7 @@ try {
     await app.click('Close');
   });
   await step('write, illustrate, export', async () => {
-    await app.click('Write', '[role=tablist]');
+    await app.click('Documents', '[role=tablist]');
     await app.click('Write report');
     await app.sees('Findings');
     await app.click('New illustration');
@@ -164,7 +164,7 @@ try {
   });
   await step('deep research, start to finish', async () => {
     await app.click('Home', 'nav');
-    await app.click('Start a deep research');
+    await app.click('Deep research', 'main');
     await app.fill('#question', 'What is delta?');
     await app.click('Start research');
     // Its own page, not the text while it is being written.
@@ -179,8 +179,7 @@ try {
     await app.until('the line can be marked', () => { const b = [...document.querySelectorAll('[aria-pressed]')].find((x) => /line 18$/.test(x.ariaLabel ?? '')); b?.click(); return !!b; });
     await app.until('it is marked', () => !!document.querySelector('[aria-pressed=true]'));
     await app.click('Close');
-    await app.click('Library', 'nav');
-    await app.click('Highlights');
+    await app.click('Highlights', 'nav');
     await app.sees('Write from 1 highlight');
   });
   await step('anything can be found from the keyboard', async () => {
@@ -197,7 +196,7 @@ try {
     await app.run(() => { const id = document.querySelector('img[src*="/vi/"]')?.src.match(/vi\/([^/]+)/)?.[1]; window.__TAURI_INTERNALS__.invoke('watched_set', { videoId: id ?? 'vid00000001', at: 600, length: 1200 }); return true; });
   });
   await step('usage matches what was billed', async () => {
-    await app.click('Usage');
+    await app.click('Usage', 'nav');
     await app.sees('Every call');
     await app.click('Export CSV');
     await app.sees('exported');
@@ -226,13 +225,16 @@ try {
     app = await launch(binary, env);
     await app.sees('What do you want to learn?');
     await watch();
-    await app.click('Library', 'nav');
+    await app.click('Documents', 'nav');
     await app.sees('Findings');
     await app.click('Settings', 'nav');
     await app.click('Restore a backup');
     await app.click('Choose a backup');
     await app.sees('Pick up where you left off');
-    await app.click('alpha');
+    await app.click('alpha', 'main ul.divide-y');
+    // It opens on what was written from it.
+    await app.until('the documents tab', () => /^Documents/.test(document.querySelector('[role=tab][aria-selected=true]')?.innerText ?? ''));
+    await app.click('Sources', '[role=tablist]');
     await app.sees('3 selected videos');
     await app.until('how far a video was watched', () => !!document.querySelector('[aria-label$=", watched up to 10:00"]'));
     await clean();

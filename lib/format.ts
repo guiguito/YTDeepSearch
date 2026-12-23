@@ -1,6 +1,6 @@
 import { formatDistanceToNow } from 'date-fns';
 
-export const ago = (ms: number) => formatDistanceToNow(ms, { addSuffix: true });
+export const ago = (ms: number) => formatDistanceToNow(ms, { addSuffix: true }).replace(/^less than a minute ago$/, 'just now').replace(/^about /, '');
 export const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 export const dateTime = (ms: number) =>
   new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });

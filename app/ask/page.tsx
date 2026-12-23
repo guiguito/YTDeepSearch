@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Busy, Empty, Notice, Page } from '@/components/ui/misc';
 import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
+import { docHref } from '@/lib/documents';
 import { clock, count } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { useLoad } from '@/lib/useLoad';
@@ -45,7 +46,7 @@ function Ask() {
     return () => { on = false; clearTimeout(timer); };
   }, [q]);
 
-  if (open) return <div className="mx-auto w-full max-w-6xl px-8 py-6"><DocumentView key={open} id={open} backLabel="Ask" onBack={() => router.push('/ask')} /></div>;
+  if (open) return <DocumentView key={open} id={open} backLabel="Ask" onBack={() => router.push('/ask')} />;
 
   const videos = [...new Map(hits.map((h) => [h.videoId, h.video])).values()];
   const showing = q.length > 1 && searched !== '';
@@ -110,7 +111,7 @@ function Ask() {
           ) : !!past.data?.length && (
             <section className="mt-10 max-w-4xl">
               <h2 className="mb-2 text-base">Past answers</h2>
-              <DocumentList documents={past.data} onOpen={(id) => router.push(`/ask?doc=${id}`)} compact />
+              <DocumentList documents={past.data} onOpen={(d) => router.push(docHref(d))} />
             </section>
           )}
         </>

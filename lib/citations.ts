@@ -48,6 +48,18 @@ export interface Claim { videoId: string; seconds: number; text: string }
 
 const spoken = (s: string) => s.replace(TIMED, '').replace(BARE, '').replace(/[*_#>|`]+/g, ' ').replace(/\s+/g, ' ').replace(/ (?=[.,;:!?])/g, '').replace(/^[\s.,;:!?-]+/, '').trim();
 
+/** The words alone, line by line: no citations, no Markdown. Hashtags stay. */
+export const plain = (markdown: string) => markdown
+  .replace(TIMED, '').replace(BARE, '')
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/^\s*\|?[\s:|-]*-{3}[\s:|-]*$/gm, '')
+  .replace(/^ {0,3}(#{1,6}|>)\s+/gm, '')
+  .replace(/(\*\*|__|`)(?=\S)(.+?)\1/g, '$2')
+  .replace(/(?<![\w*])([*_])(?=\S)([^*_\n]+?)\1(?![\w*])/g, '$2')
+  .replace(/[ \t]+(?=[.,;:!?)]|$)/gm, '')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
+
 /**
  * What each timed citation is there to support: the text since the citation before it, on the same line.
  * Citations side by side share it. In the order `linkCitations` numbers them.

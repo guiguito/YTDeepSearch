@@ -70,7 +70,7 @@ export function SourceTimelines({ markdown, sources, onOpen }: { markdown: strin
               </button>
             </div>
             <p className="ml-6 truncate text-xs text-muted-foreground">{s.channelName}, {s.duration}</p>
-            {length > 0 && (
+            {length > 0 && moments[i].length > 0 && (
               <div className="no-print relative mt-2 mr-1.5 ml-6 h-4" role="group" aria-label={`Moments used from source ${i + 1}`}>
                 <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-border" />
                 {moments[i].map((t) => (

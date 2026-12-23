@@ -224,7 +224,7 @@ function Body({ videoId, title, seconds }: Moment) {
       if (!old) {
         const added = await backend.addHighlight(videoId, s.start, s.text);
         setMarks((all) => [added, ...all]);
-      } else if (old.note) toast.info('This highlight has a note, so it is kept.', { description: 'Clear the note first, or delete it in the Library.' });
+      } else if (old.note) toast.info('This highlight has a note, so it is kept.', { description: 'Clear the note first, or delete it in Highlights.' });
       else {
         await backend.deleteHighlight(old.id);
         setMarks((all) => all.filter((m) => m.id !== old.id));

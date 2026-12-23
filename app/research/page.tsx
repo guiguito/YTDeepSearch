@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 import { Check as Tick, CircleSlash, Loader2, TriangleAlert } from 'lucide-react';
 import { Cited } from '@/components/Cited';
-import { DocumentList } from '@/components/DocumentList';
+import { DocumentCards } from '@/components/DocumentCard';
 import { VideoDialog, type Moment } from '@/components/VideoDialog';
 import { Button } from '@/components/ui/button';
 import { Busy, Field, Notice, Page, Select } from '@/components/ui/misc';
@@ -13,6 +13,7 @@ import { MAX_VIDEOS, videosFor, type ReadVideo } from '@/lib/ai/research';
 import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
 import { toSources } from '@/lib/citations';
+import { docHref } from '@/lib/documents';
 import { count, usd } from '@/lib/format';
 import { useJobs, type Research } from '@/lib/jobs';
 import { modelName } from '@/lib/models';
@@ -26,14 +27,14 @@ const STATES: Record<ReadVideo['state'], [string, typeof Tick]> = {
 
 export default function ResearchPage() {
   const { research } = useJobs();
-  return research?.running ? <Running research={research} /> : <Start />;
+  return research?.running ? <Running research={research} /> : <Suspense><Start /></Suspense>;
 }
 
 function Start() {
   const router = useRouter();
   const { key, textModel } = useApp();
   const { research, startResearch, clearResearch } = useJobs();
-  const [question, setQuestion] = useState(research?.question ?? '');
+  const [question, setQuestion] = useState(useSearchParams().get('q') ?? research?.question ?? '');
   const [limit, setLimit] = useState(research?.limit ?? 0.2);
   const past = useLoad(async () => (await backend.contents()).filter((c) => c.typeId === 'deep-research'), []);
   const videos = textModel ? videosFor(limit, textModel) : null;
@@ -59,13 +60,13 @@ function Start() {
           <Button type="submit" size="lg" disabled={!question.trim() || !key.present || !videos || videos < 3}>Start research</Button>
           {!key.present && <p className="text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
         </form>
-        {!!past.data?.length && (
-          <section className="mt-12">
-            <h2 className="mb-2 text-base">Past research</h2>
-            <DocumentList documents={past.data} onOpen={(id) => router.push(`/library?doc=${id}`)} compact />
-          </section>
-        )}
       </div>
+      {!!past.data?.length && (
+        <section className="mt-12">
+          <h2 className="mb-3 text-lg">Past research</h2>
+          <DocumentCards documents={past.data} onOpen={(d) => router.push(docHref(d))} />
+        </section>
+      )}
     </Page>
   );
 }
@@ -76,7 +77,7 @@ function Running({ research: r }: { research: Research }) {
   const read = r.videos.filter((v) => v.state === 'read');
   const gathering = r.stage === 'searching' || r.stage === 'reading';
   return (
-    <Page title={r.question} description="You can leave this page. The report opens in your Library when it is done.">
+    <Page title={r.question} description="You can leave this page. The report is kept in Documents when it is done.">
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-6">
           <Busy action={<>
