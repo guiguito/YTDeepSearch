@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { DocumentCards } from '@/components/DocumentCard';
 import { ExampleButton } from '@/components/ExampleButton';
 import { ProjectList } from '@/components/ProjectList';
@@ -10,13 +11,13 @@ import { SearchBox } from '@/components/SearchBox';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/misc';
 import { useApp } from '@/lib/app';
-import { backend } from '@/lib/backend';
+import { backend, errorMessage } from '@/lib/backend';
 import { docHref } from '@/lib/documents';
 import { useLoad } from '@/lib/useLoad';
 import { useOpenTopic } from '@/lib/useOpenTopic';
 
 export default function Home() {
-  const { ai, aiNeeds, tool } = useApp();
+  const { ai, aiNeeds, tool, settings, save } = useApp();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const { go, adding, error } = useOpenTopic();
@@ -42,6 +43,13 @@ export default function Home() {
         </p>
       )}
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
+      {!settings.bookmarkSeen && !!projects.data?.length && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-1 text-muted-foreground">
+          Already on YouTube? Send a video here with one click.
+          <Button size="sm" variant="link" className="h-auto px-1 py-0" onClick={() => void backend.openBookmarkPage().then(() => save({ bookmarkSeen: true })).catch((e) => toast.error(errorMessage(e)))}>Set it up</Button>
+          <Button size="sm" variant="ghost" className="h-auto px-1.5 py-0.5 text-muted-foreground" onClick={() => void save({ bookmarkSeen: true }).catch((e) => toast.error(errorMessage(e)))}>No thanks</Button>
+        </p>
+      )}
       {!ai && (
         <Notice className="mt-3" action={<Button asChild size="sm" variant="outline"><Link href="/settings">Set up AI</Link></Button>}>
           {tool ? aiNeeds : 'Without an OpenRouter key, or a tool like Claude Code, you can search and read transcripts, but not use AI.'}

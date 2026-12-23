@@ -26,8 +26,9 @@ export function useOpenTopic(onOpen?: () => void) {
           ws.add(video);
         }
       } catch (e) {
-        setError(errorMessage(e));
-        return setAdding(false);
+        return setError(errorMessage(e));
+      } finally {
+        setAdding(false);
       }
     }
     router.push('/workspace');

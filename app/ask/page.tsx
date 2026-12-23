@@ -23,7 +23,8 @@ const PER_VIDEO = 3;
 
 function Ask() {
   const router = useRouter();
-  const open = useSearchParams().get('doc');
+  const params = useSearchParams();
+  const open = params.get('doc');
   const { ai } = useApp();
   const { writing, failed, askLibrary, stop } = useJobs();
   const [text, setText] = useState('');
@@ -46,7 +47,7 @@ function Ask() {
     return () => { on = false; clearTimeout(timer); };
   }, [q]);
 
-  if (open) return <DocumentView key={open} id={open} backLabel="Ask" onBack={() => router.push('/ask')} />;
+  if (open) return <DocumentView key={`${open}${params.get('changes')}`} id={open} backLabel="Ask" onBack={() => router.push('/ask')} />;
 
   const videos = [...new Map(hits.map((h) => [h.videoId, h.video])).values()];
   const showing = q.length > 1 && searched !== '';

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ClipboardType, Copy, FileType, Globe, History, Replace, Pencil, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,6 +23,7 @@ import { Changes } from './Changes';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
 import { copied, exported, ExportMenu } from './ExportMenu';
+import { GoDeeper } from './GoDeeper';
 import { Illustrations } from './Illustrations';
 import { Passage } from './Passage';
 import { VideoDialog, type Moment } from './VideoDialog';
@@ -40,7 +42,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   const [editing, setEditing] = useState<string | null>(null);
   /** The whole text as it is being rewritten. `part`: only one passage of it is. */
   const [revising, setRevising] = useState<{ text: string; part: boolean } | null>(null);
-  const [comparing, setComparing] = useState(false);
+  const [comparing, setComparing] = useState(useSearchParams().has('changes'));
   const [change, setChange] = useState('');
   const stop = useRef<AbortController | null>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -233,6 +235,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
               </ol>
             </nav>
           )}
+          {editing === null && doc.typeId === 'deep-research' && <GoDeeper doc={doc} disabled={busy} />}
           {editing === null && (
             <section className="no-print">
               <h2 className="mb-2 text-base">Revise</h2>

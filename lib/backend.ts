@@ -2,7 +2,7 @@
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
-  Activity, Backups, CliStatus, CliTool, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Activity, Backups, CliStatus, CliTool, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker, Source,
   Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
@@ -98,7 +98,8 @@ export const backend = {
   contents: (projectId?: string) => call<Content[]>('contents_list', { projectId }),
   content: (id: string) => call<Content>('content_get', { id }),
   createContent: (content: NewContent) => call<Content>('content_create', { content }),
-  saveContent: (id: string, content: string, note: string) => call<Content>('content_save', { id, content, note }),
+  /** A new version. `sources`: when it cites more than the one before. */
+  saveContent: (id: string, content: string, note: string, sources?: Source[]) => call<Content>('content_save', { id, content, note, sources }),
   renameContent: (id: string, title: string) => call<void>('content_rename', { id, title }),
   deleteContent: (id: string) => call<string>('content_delete', { id }),
   deleted: () => call<Deleted[]>('deleted_list'),
@@ -164,6 +165,14 @@ export const backend = {
   removeFollow: (id: string) => call<void>('follow_remove', { id }),
 
   /** Page that plays a video inside the app: add ?v=<id>&t=<seconds>. */
+  /** What a bookmark in the browser asked to open, once. Empty when it was not on a video, playlist or channel. */
+  takeLink: () => call<string | null>('link_take'),
+  onLink(tell: () => void) {
+    const stop = listen('open-link', tell);
+    return () => void stop.then((off) => off(), () => {});
+  },
+  /** Opens the page with that bookmark in the user's browser. */
+  openBookmarkPage: () => call<string>('bookmark_open'),
   playerUrl: () => call<string | null>('player_url'),
   suggest: (query: string) => call<string[]>('youtube_suggest', { query }),
   ytdlpVersion: () => call<string>('ytdlp_version'),

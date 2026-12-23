@@ -85,10 +85,13 @@ export function citedClaims(markdown: string, sources: Source[]): Claim[] {
   return claims;
 }
 
-/** Drops the sources a text never cites, and renumbers the rest in the order they first appear. */
-export function onlyCited(markdown: string, sources: Source[]): { text: string; sources: Source[] } {
+/**
+ * Drops the sources a text never cites, and renumbers the rest in the order they first appear.
+ * The first `keep` stay as they are, cited or not: earlier versions of the text count on their numbers.
+ */
+export function onlyCited(markdown: string, sources: Source[], keep = 0): { text: string; sources: Source[] } {
   const chunks = markdown.split(CODE);
-  const order: number[] = [];
+  const order = Array.from({ length: keep }, (_, i) => i + 1);
   const renumber = (n: number) => {
     if (!sources[n - 1]) return n;
     if (!order.includes(n)) order.push(n);

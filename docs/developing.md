@@ -1,6 +1,6 @@
 # Developing
 
-You need Node 22, Rust 1.90 or later, CMake (for the speech engine) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian and Ubuntu, also install `libdbus-1-dev` and `libclang-dev`.
+You need Node 22, Rust 1.94 or later, CMake (for the speech engine) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian and Ubuntu, also install `libdbus-1-dev` and `libclang-dev`.
 
 ```bash
 npm install
@@ -23,6 +23,8 @@ On a Mac, `app:build` asks Finder to arrange the disk image window. If that step
 | `npm run app:debug && npm run test:native` | The real app, with only OpenRouter and yt-dlp replaced |
 
 `npm run shots` retakes the pictures in the README, with made-up videos.
+
+`EVAL_PROVIDER=claude npm run eval -- research` measures one deep research run: time, tokens, and how many citations hold up. Leave the variable out for OpenRouter. `EVAL_DEEPER=1` then takes the report further, and counts how much of it was left alone.
 
 None of the tests use the network or cost money. `npm run eval` does: it measures how often citations hold up, with live models. After changing the check, `npm run eval -- check` says whether it got better. See [quality.md](quality.md).
 

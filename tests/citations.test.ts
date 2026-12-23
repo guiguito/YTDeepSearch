@@ -40,6 +40,10 @@ it('drops sources never cited and renumbers the rest', () => {
   expect(r.text).toBe('B [1 @ 1:00]. Code `[2]`. Gone [9 @ 1:00]. Again [1].');
   expect(r.sources.map((s) => s.videoId)).toEqual(['bbb']);
   expect(onlyCited('Nothing cited', sources).sources).toBe(sources);
+  // An updated report: its own sources keep their numbers, and only cited new ones join them.
+  const more = [...sources, s('ccc', '9:00'), s('ddd', '9:00')];
+  const u = onlyCited('New [4 @ 1:00]. Old [2 @ 1:00].', more, 2);
+  expect([u.text, u.sources.map((x) => x.videoId)]).toEqual(['New [3 @ 1:00]. Old [2 @ 1:00].', ['aaa', 'bbb', 'ddd']]);
 });
 
 it('collects cited moments per source', () => {

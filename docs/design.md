@@ -45,7 +45,7 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 ### Rust modules
 `db` (schema, queries), `openrouter` (stream, image, models, key), `cli` (text from Claude Code, Codex, Vibe or Antigravity), `ytdlp` (search, video,
 transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
-`player` (loopback page that plays videos), `notes` (the user's notes folder),
+`player` (loopback pages: one plays videos, one holds the bookmark), `links` (what that bookmark sends), `notes` (the user's notes folder),
 `example` (the project shown before there is a key), `assistants` (the MCP server for AI assistants),
 `connect` (sets it up in Claude), `backup`, `trash` (what was deleted lately), `secrets`, `commands` (thin wrappers).
 
@@ -59,6 +59,8 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - File writes only through a native dialog opened by Rust: a save dialog, or once the notes folder.
   Notes never overwrite a file the user changed.
 - Exported web pages hold no scripts and load nothing.
+- Any web page can call `yt-deepsearch://`. Only `open` exists, only a YouTube video, playlist or channel gets through,
+  with its address rebuilt from its parts, and all it does is open.
 - yt-dlp gets an argument list (no shell), validated video ids and `--ignore-config`.
 - yt-dlp is pinned at build time. Later versions are checked against the release's SHA-256 and tried before use.
 - AI assistants start the same program with `mcp` behind it and talk over its input and output: no port, no token, and the
@@ -82,6 +84,10 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - A claim's citation names a source and a second. Another AI pass compares each one with the
   transcript, and only marks it: the answer is never rewritten silently.
 - Deep research prices each call at its worst before making it, so a budget is a ceiling.
+- Going deeper sends the whole report back with notes on new videos, and asks to leave alone every sentence that still
+  stands, so that what changed can be shown. Old sources keep their numbers, because earlier versions use them too.
+- The bookmark is a link, not a browser extension: nothing to publish or keep up to date, and it works in any browser
+  that runs bookmarks on YouTube's pages. Tested in Chromium.
 - Videos play from a page served on 127.0.0.1, because YouTube refuses to play in a page
   without a web address.
 - Documents are what people come for. They are shown as readable pages, never as rows in a side column, and a

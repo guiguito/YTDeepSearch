@@ -22,6 +22,8 @@ export interface Options {
   details?: Record<string, unknown>;
   /** Backups the app made by itself. */
   backups?: Record<string, unknown>[];
+  /** What a bookmark in the browser asked to open, before the app was there. */
+  link?: string;
   /** Claude Code, Codex, Vibe and Antigravity: which are there, and signed in. */
   clis?: Record<string, { found: boolean; signedIn: boolean | null }>;
   /** Claude Desktop is on this computer. */
@@ -41,6 +43,7 @@ function install(o: Options) {
     notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
     kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
     clis: o.clis ?? {} as Row,
+    link: o.link ?? null as string | null,
     outside: 1, activity: [] as Row[], trash: [] as Row[], backups: o.backups ?? [] as Row[], restored: [] as string[],
     connections: [{ client: 'claude-code', found: true, setup: 'none', seen: null }, { client: 'claude-desktop', found: o.desktop ?? true, setup: 'none', seen: null }] as Row[], watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
   };
@@ -90,9 +93,12 @@ function install(o: Options) {
     })),
     'key moments': () => JSON.stringify([{ start: '2:05', end: '3:05', title: 'Feeding the starter' }, { start: '10:00', end: '11:00', title: 'Into the oven' }]),
     brief: () => '# Rye is back\n\nEveryone bakes rye now [1 @ 2:05].',
-    'research planning': (r) => JSON.stringify(r.messages[0].content.includes('Found so far') ? [] : [{ query: 'heat pump', reason: 'The basics' }, { query: 'heat pump problems', reason: 'The critics' }]),
+    'research planning': (r) => JSON.stringify(r.messages[0].content.includes('take a finished research report further') ? [{ query: 'stone house insulation', reason: 'What insulating first would save' }] : r.messages[0].content.includes('Found so far') ? [] : [{ query: 'heat pump', reason: 'The basics' }, { query: 'heat pump problems', reason: 'The critics' }]),
     'research reading': () => JSON.stringify([{ at: '2:05', point: 'It works at low temperature' }]),
-    'research report': () => '# It depends on the radiators\n\nLarge radiators help [1 @ 2:05].',
+    // The update cites the second of the new videos: the first keeps its number, the uncited one goes.
+    'research report': (r) => r.messages[0].content.includes('You update a research report')
+      ? '# It depends on the radiators\n\nLarge radiators help [1 @ 2:05].\n\nInsulating first halves the bill [3 @ 10:00].'
+      : '# It depends on the radiators\n\nLarge radiators help [1 @ 2:05].',
     refining: () => '# Sourdough, shorter\n\nFeed daily [1 @ 2:05].',
     'passage edit': () => 'Feed the starter twice a day [1 @ 2:05].',
     converting: () => 'Your starter is hungry [2 @ 2:05].\n\n#sourdough',
@@ -200,8 +206,9 @@ function install(o: Options) {
       db.contents.unshift(c);
       return full(c);
     },
-    content_save: ({ id: i, content, note }) => {
+    content_save: ({ id: i, content, note, sources }) => {
       const c = find(db.contents, i);
+      if (sources) c.sources = sources;
       c.version++; c.content = content; c.updatedAt = Date.now();
       c.versions.unshift({ version: c.version, note, content, createdAt: Date.now() });
       return full(c);
@@ -283,6 +290,8 @@ function install(o: Options) {
     },
     follow_seen: ({ videoIds }) => db.follows.forEach((f) => f.videos.forEach((v: Row) => { if (videoIds.includes(v.id)) v.isNew = false; })),
     follow_remove: ({ id: i }) => void (db.follows = db.follows.filter((f) => f.id !== i)),
+    link_take: () => { const { link } = db; db.link = null; return link; },
+    bookmark_open: () => { db.opened.push('bookmark'); return ''; },
     player_url: () => 'http://127.0.0.1:4173/player',
     youtube_suggest: ({ query }) => [`${query} for beginners`, `${query} tips`],
     ytdlp_version: () => '2026.12.12',

@@ -1,4 +1,4 @@
-//! Serves one static page on 127.0.0.1. YouTube refuses to play (error 153) unless the page
+//! Serves two static pages on 127.0.0.1: the one with the bookmark for the user's browser, and the player. YouTube refuses to play (error 153) unless the page
 //! around its player has a normal web address, which the app's own window does not have.
 use std::{
     io::{Read, Result, Write},
@@ -8,6 +8,7 @@ use std::{
 };
 
 const PAGE: &str = include_str!("player.html");
+const BOOKMARK: &str = include_str!("bookmark.html");
 
 /// Starts the server for as long as the app runs and returns the page's address.
 pub fn serve() -> Result<String> {
@@ -33,8 +34,13 @@ fn answer(mut stream: TcpStream) -> Result<()> {
         }
         request.extend_from_slice(&chunk[..n]);
     }
-    let found = request.starts_with(b"GET /player?") || request.starts_with(b"GET /player ");
-    let (status, body) = if found { ("200 OK", PAGE) } else { ("404 Not Found", "") };
+    let (status, body) = if request.starts_with(b"GET /player?") || request.starts_with(b"GET /player ") {
+        ("200 OK", PAGE)
+    } else if request.starts_with(b"GET /bookmark ") {
+        ("200 OK", BOOKMARK)
+    } else {
+        ("404 Not Found", "")
+    };
     write!(
         stream,
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{body}",
@@ -53,6 +59,8 @@ mod tests {
         let page = reqwest::get(format!("{url}?v=dQw4w9WgXcQ&t=5")).await.unwrap();
         assert_eq!(page.status(), 200);
         assert!(page.text().await.unwrap().contains("strict-origin-when-cross-origin"));
+        let bookmark = reqwest::get(url.replace("/player", "/bookmark")).await.unwrap().text().await.unwrap();
+        assert!(bookmark.contains("yt-deepsearch://open?url="));
         for path in ["s", "/../../etc/passwd"] {
             assert_eq!(reqwest::get(format!("{url}{path}")).await.unwrap().status(), 404);
         }

@@ -7,6 +7,7 @@ mod db;
 mod error;
 mod example;
 mod library;
+mod links;
 mod notes;
 mod notify;
 mod openrouter;
@@ -18,6 +19,7 @@ mod ytdlp;
 
 use std::{collections::HashMap, env, fs, path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
 use tokio_util::sync::CancellationToken;
 
 pub struct App {
@@ -33,6 +35,8 @@ pub struct App {
     pub backup_error: Mutex<Option<String>>,
     /// Address of the page that plays videos. None if it could not start; videos then open in the browser.
     pub player: Option<String>,
+    /// What a bookmark in the browser asked to open, until the page takes it.
+    pub link: Mutex<Option<String>>,
     pub running: Mutex<HashMap<String, CancellationToken>>,
 }
 
@@ -72,8 +76,17 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         backups: data.join("backups"),
         backup_error: Mutex::default(),
         player: player::serve().ok(),
+        link: Mutex::default(),
         running: Mutex::default(),
     });
+    // An AppImage has no installer to register the address with the system.
+    #[cfg(target_os = "linux")]
+    let _ = app.deep_link().register_all();
+    let handle = app.handle().clone();
+    app.deep_link().on_open_url(move |e| links::open(&handle, e.urls().iter().map(|u| u.as_str())));
+    if let Ok(Some(urls)) = app.deep_link().get_current() {
+        links::open(app.handle(), urls.iter().map(|u| u.as_str()));
+    }
     tauri::async_runtime::spawn(tend(app.handle().clone()));
     Ok(())
 }
@@ -131,7 +144,7 @@ pub fn run() {
             }))
             .plugin(tauri_plugin_window_state::Builder::default().build());
     }
-    builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init());
+    builder = builder.plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_deep_link::init());
     #[cfg(all(debug_assertions, feature = "mcp"))]
     {
         builder = builder.plugin(tauri_plugin_mcp_bridge::Builder::new().bind_address("127.0.0.1").build());
@@ -182,6 +195,8 @@ pub fn run() {
             commands::youtube_details,
             commands::youtube_suggest,
             commands::player_url,
+            commands::link_take,
+            commands::bookmark_open,
             commands::youtube_list,
             commands::speech_ready,
             commands::speech_transcribe,

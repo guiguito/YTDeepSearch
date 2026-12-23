@@ -226,8 +226,8 @@ pub fn content_create(app: S, content: NewContent) -> Result<Content> {
     app.db.create_content(&content)
 }
 #[tauri::command]
-pub fn content_save(app: S, id: String, content: String, note: String) -> Result<Content> {
-    Ok(with_paths(&app, app.db.save_version(&id, &content, &note)?))
+pub fn content_save(app: S, id: String, content: String, note: String, sources: Option<Value>) -> Result<Content> {
+    Ok(with_paths(&app, app.db.save_cited(&id, &content, &note, sources.as_ref())?))
 }
 #[tauri::command]
 pub fn content_rename(app: S, id: String, title: String) -> Result<()> {
@@ -321,6 +321,19 @@ pub async fn youtube_details(app: S<'_>, video_id: String) -> Result<Value> {
 #[tauri::command]
 pub fn player_url(app: S) -> Option<String> {
     app.player.clone()
+}
+#[tauri::command]
+pub fn link_take(app: S) -> Option<String> {
+    app.link.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+/// Opens the page with the bookmark in the user's browser. Test runs only get its address.
+#[tauri::command]
+pub fn bookmark_open(app: S) -> Result<String> {
+    let page = app.player.as_ref().map(|p| p.replace("/player", "/bookmark")).ok_or_else(|| AppError::new("file", "The page could not be opened. Restart the app and try again."))?;
+    if debug_env("YDS_DATA_DIR").is_none() {
+        tauri_plugin_opener::open_url(&page, None::<&str>).map_err(|e| AppError::new("file", e.to_string()))?;
+    }
+    Ok(page)
 }
 /// Suggestions are a nicety: any failure is an empty list.
 #[tauri::command]

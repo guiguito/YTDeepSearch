@@ -34,6 +34,9 @@
       "assetProtocol": { "enable": true, "scope": ["$APPDATA/images/*"] }
     }
   },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["yt-deepsearch"] } }
+  },
   "bundle": {
     "active": true,
     "targets": ["app", "dmg", "nsis", "appimage", "deb"],

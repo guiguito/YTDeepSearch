@@ -15,7 +15,8 @@ import { useApp } from './app';
 import { backend, errorCode, errorMessage, type TextOptions } from './backend';
 import { useCheck } from './checks';
 import { onlyCited, toSources } from './citations';
-import { deliver, docHref } from './documents';
+import { changesHref, deliver, docHref } from './documents';
+import { OUTSIDE } from './useLoad';
 import { firstHeading } from './export';
 import { count } from './format';
 
@@ -27,7 +28,9 @@ const NAME: Record<Kind | 'research', string> = { answer: 'answer', brief: 'brie
 const CHECK_EVERY = 6 * 3600_000;
 const LOOK_EVERY = 3600_000;
 
-export type Research = Progress & { running: boolean; error?: string };
+/** `deeper`: the report it takes further. */
+export type Research = Progress & { running: boolean; error?: string; deeper?: Content };
+export interface Deeper { doc: Content; wish: string }
 
 interface Jobs {
   writing: Partial<Record<Kind, { label: string; text: string; sources: Source[]; /** The document it is made from. */ from?: string }>>;
@@ -41,7 +44,7 @@ interface Jobs {
   convert: (doc: Content, type: ContentType) => Promise<void>;
 
   research: Research | null;
-  startResearch: (question: string, limit: number, atMost?: number) => Promise<void>;
+  startResearch: (question: string, limit: number, atMost?: number, deeper?: Deeper) => Promise<void>;
   /** Writes the report from what was read so far. */
   finishResearch: () => void;
   cancelResearch: () => void;
@@ -165,26 +168,45 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   }, doc.id), [settings, write]);
 
   const enough = useRef<AbortController | null>(null);
-  const startResearch = useCallback(async (question: string, limit: number, atMost?: number) => {
+  const startResearch = useCallback(async (question: string, limit: number, atMost?: number, deeper?: Deeper) => {
     if (aborts.current.has('research')) return;
     const abort = new AbortController();
     aborts.current.set('research', abort);
     enough.current = new AbortController();
-    const start: Research = { question, limit, atMost, spent: 0, stage: 'searching', steps: [], videos: [], text: '', running: true };
+    const start: Research = { question, limit, atMost, deeper: deeper?.doc, spent: 0, stage: 'searching', steps: [], videos: [], text: '', running: true };
     setResearch(start);
     backend.allowNotifications();
     let projectId: string | null = null;
-    let kept = false;
+    let kept = !!deeper;
     try {
       const priced = textModel && (tool || textModel.promptPrice > 0 || textModel.completionPrice > 0 || textModel.id.endsWith(':free'));
       if (!priced) throw new Error('The price of your model is unknown, so a budget can’t be kept. Check your connection, or pick another model in Settings.');
-      projectId = (await backend.createProject(question.slice(0, 200), question, [])).id;
+      projectId = deeper ? deeper.doc.projectId : (await backend.createProject(question.slice(0, 200), question, [])).id;
+      const project = deeper && (await backend.projects()).find((p) => p.id === projectId);
+      const previous = deeper && { text: deeper.doc.content, sources: deeper.doc.sources, wish: deeper.wish, known: [...deeper.doc.sources.map((s) => s.videoId), ...(project?.videos ?? []).map((v) => v.id)] };
       const r = await runResearch({
-        question, limit, atMost, price: textModel, modelContext: textModel.context, settings, projectId,
-        signal: abort.signal, enough: enough.current.signal, onProgress: (p) => setResearch({ ...p, running: true }),
+        question, limit, atMost, previous, price: textModel, modelContext: textModel.context, settings, projectId,
+        signal: abort.signal, enough: enough.current.signal, onProgress: (p) => setResearch({ ...p, deeper: deeper?.doc, running: true }),
       });
-      if (!r) return setResearch(null);
-      await backend.updateProject(projectId, { videos: r.videos });
+      if (!r) {
+        setResearch(null);
+        if (deeper && path.current.startsWith(PAGE.research)) router.push(docHref(deeper.doc));
+        return;
+      }
+      if (deeper) {
+        const cited = onlyCited(r.text, r.sources, deeper.doc.sources.length);
+        const note = `Went deeper${deeper.wish && `: ${deeper.wish}`}`;
+        // ponytail: edits made to the report meanwhile stay in its history, but are not worked into this version.
+        const doc = await backend.saveContent(deeper.doc.id, cited.text, note.length > 60 ? `${note.slice(0, 57)}…` : note, cited.sources);
+        if (project) await backend.updateProject(project.id, { videos: [...project.videos, ...r.videos] });
+        // The project may be open, with its videos as they were.
+        window.dispatchEvent(new Event(OUTSIDE));
+        if (r.truncated) toast.warning('The report hit the model’s length limit and may end early. The version before is in its history.');
+        setResearch(null);
+        deliver('Your report went deeper', doc, () => router.push(changesHref(doc)), path.current.startsWith(PAGE.research));
+        return;
+      }
+      await backend.updateProject(projectId!, { videos: r.videos });
       const cited = onlyCited(r.text, r.sources);
       const doc = await backend.createContent({ projectId, typeId: 'deep-research', title: firstHeading(r.text) || question.slice(0, 200), topic: question, content: cited.text, sources: cited.sources });
       kept = true;

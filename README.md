@@ -29,6 +29,8 @@ No account. No server. No subscription. Your library stays on your computer.
 
 Give deep research a question and a budget. It searches, reads, notices what is missing, searches again, and writes a cited report. It prices each call at its worst before making it, so it stops before it would go over.
 
+Every report ends with what it can't tell you. **Go deeper** looks for videos on exactly that, or on what you ask, and updates the report. You see each change, and can undo them.
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/research-dark.png"><img src="docs/images/research-light.png" alt="Deep research in progress: the searches made so far, the videos read, and $0.01 spent of a $0.20 budget."></picture>
 
 ### Skip to what matters
@@ -61,6 +63,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Follow channels and topics.** Get a brief on what is new, what contradicts what you already have, and which minutes to watch.
 - **Keep a good answer.** Save any chat answer as a document, with its citations.
 - **Take it with you.** Save documents and highlights to your Obsidian vault, paste them into Notion or Google Docs, or share a report as one web page. Every citation stays a link to that second. Word, PDF and Markdown too.
+- **Send from YouTube.** A bookmark in your browser opens the video, playlist or channel you are on in the app.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
 - **Nothing is lost by accident.** Deletions can be undone for 30 days, and the app backs itself up every day you use it.
@@ -81,7 +84,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## Get started
 
-There is no public download yet, so build it once. You need Node 22, Rust 1.90 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+There is no public download yet, so build it once. You need Node 22, Rust 1.94 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install

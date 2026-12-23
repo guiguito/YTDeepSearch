@@ -21,6 +21,8 @@ function answer(prompt) {
   if (prompt.includes('You plan YouTube searches')) return '[{"query":"delta","reason":"d"}]';
   if (prompt.includes('decide what to look for next')) return '[]';
   if (prompt.includes('Take notes from one video')) return '[{"at":"1:30","point":"Line 18 matters"}]';
+  if (prompt.includes('take a finished research report further')) return '[{"query":"epsilon","reason":"e"}]';
+  if (prompt.includes('You update a research report')) return '# Delta explained\n\nLine 18 matters most here [1 @ 1:30].\n\nEpsilon adds to it [2 @ 1:30].';
   if (prompt.includes('You write a research report')) return '# Delta explained\n\nLine 18 matters most here [1 @ 1:30].';
   if (prompt.includes('You are a study assistant')) return 'Alpha comes first [1 @ 1:30], é ü 漢字.';
   if (prompt.includes('Rewrite only the passage')) return 'Alpha always comes first [1 @ 1:30].';

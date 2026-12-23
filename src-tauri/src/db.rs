@@ -462,13 +462,17 @@ impl Db {
     }
     /// Never overwrites: every save is a new version.
     pub fn save_version(&self, id: &str, body: &str, note: &str) -> Result<Content> {
+        self.save_cited(id, body, note, None)
+    }
+    /// `sources`: when this version cites more than the ones before, whose numbers must stay as they are.
+    pub fn save_cited(&self, id: &str, body: &str, note: &str, sources: Option<&Value>) -> Result<Content> {
         {
             let mut c = self.lock();
             let tx = c.transaction()?;
             let t = now();
             let next: i64 = tx.query_row(
-                "UPDATE contents SET version = version + 1, content = ?2, updated_at = ?3 WHERE id = ?1 RETURNING version",
-                params![id, body, t],
+                "UPDATE contents SET version = version + 1, content = ?2, updated_at = ?3, sources = COALESCE(?4, sources) WHERE id = ?1 RETURNING version",
+                params![id, body, t, sources.map(Value::to_string)],
                 |r| r.get(0),
             )?;
             tx.execute(

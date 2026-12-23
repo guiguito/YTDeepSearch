@@ -141,6 +141,64 @@ test.describe('deep research', () => {
     await expect(page.getByRole('heading', { name: 'Past research' })).toBeVisible();
   });
 
+  test('a report goes deeper: new videos, old numbers kept, and what changed is shown', async ({ page, launch }) => {
+    await launch({}, '/research');
+    await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+    await page.getByRole('button', { name: 'Start research' }).click();
+    await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible();
+    const before = (await state(page)).contents[0];
+    expect(before.sources).toHaveLength(1);
+
+    const deeper = page.getByRole('region', { name: 'Go deeper' });
+    await deeper.getByLabel('What to look into').fill('insulation');
+    await deeper.getByRole('button', { name: 'Go deeper' }).click();
+    await expect(page.getByText('2 passages changed since version 1').or(page.getByText('1 passage changed since version 1'))).toBeVisible();
+    await expect(page.locator('main').getByText('Insulating first halves the bill')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Version 2' })).toBeVisible();
+
+    const s = await state(page);
+    expect(s.contents).toHaveLength(1);
+    expect(s.projects).toHaveLength(1);
+    const after = s.contents[0];
+    expect(after.content).toContain('[1 @ 2:05]');
+    expect(after.content).toContain('[2 @ 10:00]');
+    expect(after.sources).toHaveLength(2);
+    expect(after.sources[0]).toEqual(before.sources[0]);
+    expect(after.versions[0].note).toBe('Went deeper: insulation');
+    // Nothing is read twice, and the project has the new videos too.
+    const read = s.requests.filter((r: { feature: string }) => r.feature === 'research reading').map((r: { messages: { content: string }[] }) => /Video: "(.+?)"/.exec(r.messages[0].content)![1]);
+    expect(new Set(read).size).toBe(read.length);
+    expect(s.projects[0].videos).toHaveLength(read.length);
+    const plan = s.requests.filter((r: { feature: string }) => r.feature === 'research planning').find((r: { messages: { content: string }[] }) => r.messages[0].content.includes('take a finished research report further'));
+    expect(plan.messages[0].content).toContain('Look into: "insulation"');
+    expect(plan.messages[0].content).toContain('Large radiators help');
+
+    await page.getByRole('button', { name: 'Undo this change' }).click();
+    await expect(page.getByRole('button', { name: 'Version 3' })).toBeVisible();
+    await expect(page.getByText('Insulating first halves the bill')).toHaveCount(0);
+  });
+
+  for (const [how, options] of [['cancelled', { pace: 25 }], ['failing', { fail: { content_save: { code: 'database', message: 'The disk is full.' } } }]] as const) {
+    test(`going deeper, ${how}, leaves the report as it was`, async ({ page, launch }) => {
+      await launch(options, '/research');
+      await page.getByLabel('Your question').fill('Is a heat pump worth it?');
+      await page.getByRole('button', { name: 'Start research' }).click();
+      await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible({ timeout: 15_000 });
+      const before = await state(page);
+      await page.getByRole('region', { name: 'Go deeper' }).getByRole('button', { name: 'Go deeper' }).click();
+      if (how === 'cancelled') {
+        await expect(page.getByRole('heading', { name: 'Going deeper: It depends on the radiators' })).toBeVisible();
+        await page.getByRole('button', { name: 'Cancel' }).click();
+      } else {
+        await expect(page.getByRole('alert').filter({ hasText: 'The disk is full.' })).toBeVisible();
+        await page.getByRole('button', { name: 'Back to the report' }).click();
+      }
+      await expect(page.getByRole('button', { name: 'Version 1' })).toBeVisible();
+      const after = await state(page);
+      expect([after.contents, after.projects[0].videos]).toEqual([before.contents, before.projects[0].videos]);
+    });
+  }
+
   test('cancelling leaves nothing behind', async ({ page, launch }) => {
     await launch({ pace: 150 }, '/research');
     await page.getByLabel('Your question').fill('Is a heat pump worth it?');

@@ -9,6 +9,7 @@ import { usd } from '@/lib/format';
 import { newVideos, useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace';
+import { OpenLinks } from './OpenLinks';
 import { Palette } from './Palette';
 import { Setup } from './Setup';
 import { Logo, Notice } from './ui/misc';
@@ -108,6 +109,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      <OpenLinks />
       <Palette open={finding} onOpenChange={setFinding} />
     </div>
   );

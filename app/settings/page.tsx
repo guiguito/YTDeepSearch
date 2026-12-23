@@ -123,6 +123,10 @@ export default function Settings() {
         </div>
       </Section>
 
+      <Section title="Send from YouTube" description="A bookmark for your browser. On YouTube, click it to open the video, playlist or channel here.">
+        <Button variant="outline" onClick={() => void run(async () => { await backend.openBookmarkPage(); return false; }, 'The page could not be opened')}>Add it to my browser</Button>
+      </Section>
+
       <Section title="Notes folder" description="Where documents and highlights go as Markdown files. Choose a folder in your Obsidian vault, or any other.">
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 break-words">{notes.data ?? 'None chosen yet'}</p>

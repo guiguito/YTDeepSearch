@@ -15,6 +15,8 @@ test.describe('setup', () => {
     await expect(page.getByRole('combobox', { name: 'Topic or YouTube link' })).toBeFocused();
     await page.getByRole('button', { name: 'How sourdough works' }).click();
     await expect(page.getByRole('heading', { name: '3 selected videos' })).toBeVisible();
+    // Or the reload would cut off the page's own move to its address.
+    await expect(page).toHaveURL(/tab=/);
     await page.reload();
     await expect(page.getByRole('link', { name: 'Home' })).toBeVisible();
   });

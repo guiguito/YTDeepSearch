@@ -50,7 +50,7 @@ function Workspace() {
   }
   const go = (t: string, more = '') => router.replace(`/workspace?${projectId ? `project=${projectId}&` : ''}tab=${t}${more}`);
   const locked = !ws.selected.length;
-  if (doc) return <DocumentView key={doc} id={doc} backLabel={ws.name || 'Documents'} onBack={() => go('documents')} />;
+  if (doc) return <DocumentView key={`${doc}${params.get('changes')}`} id={doc} backLabel={ws.name || 'Documents'} onBack={() => go('documents')} />;
 
   const written = documents?.length ?? 0;
   const choosing = tab === 'documents' && !draft && !locked && (!written || params.has('new'));

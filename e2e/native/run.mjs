@@ -216,6 +216,31 @@ try {
     await app.sees('Version 1');
     await app.sees('Delta explained');
   });
+  await step('the report goes deeper', async () => {
+    await app.click('Go deeper', '[aria-label="Go deeper"]');
+    await app.sees('changed since version 1');
+    await app.sees('Epsilon adds to it');
+    await app.click('Done');
+    await app.sees('Version 2');
+    await app.click('Source 2 at 1:30');
+    await app.sees('says line 18');
+    await app.click('Close');
+  });
+  await step('a video sent from the browser opens', async () => {
+    // As the system hands it over. Nothing but YouTube gets through.
+    const send = (page) => app.run((p) => { window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'deep-link://new-url', payload: [`yt-deepsearch://open?url=${encodeURIComponent(p)}`] }); return true; }, page);
+    const here = await app.run(() => location.href);
+    await send('https://evil.example/watch?v=vid00000321');
+    await app.sees('Open a video, playlist or channel on YouTube first');
+    await send('https://www.youtube.com/watch?v=vid00000321&t=9s');
+    await app.sees('1 selected video');
+    await app.run(() => { window.page = null; window.__TAURI_INTERNALS__.invoke('bookmark_open', {}).then((p) => { window.page = p; }); return true; });
+    const html = await (await fetch(await app.until('the page with the bookmark', () => window.page))).text();
+    assert.match(html, /Drag this button/);
+    await app.run((h) => { location.href = h; return true; }, here);
+    await app.sees('Version 2');
+    await watch();
+  });
   await step('key moments and highlights', async () => {
     await app.click('Source 1 at 1:30');
     await app.click('Find the key moments');

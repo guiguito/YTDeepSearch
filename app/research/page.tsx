@@ -7,20 +7,18 @@ import { Cited } from '@/components/Cited';
 import { DocumentCards } from '@/components/DocumentCard';
 import { VideoDialog, type Moment } from '@/components/VideoDialog';
 import { Button } from '@/components/ui/button';
-import { Busy, Field, Notice, Page, Select } from '@/components/ui/misc';
+import { ResearchLimit, useLimit } from '@/components/ResearchLimit';
+import { Busy, Field, Notice, Page } from '@/components/ui/misc';
 import { Textarea } from '@/components/ui/textarea';
-import { MAX_VIDEOS, videosFor, type ReadVideo } from '@/lib/ai/research';
+import { MAX_VIDEOS, type ReadVideo } from '@/lib/ai/research';
 import { useApp } from '@/lib/app';
 import { backend } from '@/lib/backend';
 import { toSources } from '@/lib/citations';
 import { docHref } from '@/lib/documents';
 import { count, usd } from '@/lib/format';
 import { useJobs, type Research } from '@/lib/jobs';
-import { modelName } from '@/lib/models';
 import { useLoad } from '@/lib/useLoad';
 
-const COUNTS = [10, 20, 30];
-const BUDGETS = [0.05, 0.1, 0.2, 0.5, 1, 2, 5];
 const STAGES = { searching: 'Deciding what to look for', reading: 'Reading transcripts', writing: 'Writing the report', checking: 'Comparing citations with the transcripts' };
 const STATES: Record<ReadVideo['state'], [string, typeof Tick]> = {
   reading: ['Reading', Loader2], read: ['', Tick], nothing: ['Nothing useful on this question', CircleSlash], failed: ['Could not be read', TriangleAlert],
@@ -33,39 +31,23 @@ export default function ResearchPage() {
 
 function Start() {
   const router = useRouter();
-  const { ai, aiNeeds, tool, textModel } = useApp();
+  const { ai, aiNeeds } = useApp();
   const { research, startResearch, clearResearch } = useJobs();
-  const [question, setQuestion] = useState(useSearchParams().get('q') ?? research?.question ?? '');
-  const [limit, setLimit] = useState(research?.limit ?? 0.2);
-  const [atMost, setAtMost] = useState(research?.atMost ?? MAX_VIDEOS);
+  /** To try again with the same question. Going deeper starts from its report instead. */
+  const failed = research?.deeper ? null : research;
+  const [question, setQuestion] = useState(useSearchParams().get('q') ?? failed?.question ?? '');
+  const limit = useLimit({ usd: failed?.limit ?? 0.2, videos: failed?.atMost ?? MAX_VIDEOS });
   const past = useLoad(async () => (await backend.contents()).filter((c) => c.typeId === 'deep-research'), []);
-  const videos = textModel ? videosFor(limit, textModel) : null;
   return (
     <Page title="Deep research" description="AI searches YouTube, reads the best videos, looks for gaps, searches again, and writes a cited report. Reading 30 videos takes about four minutes.">
       <div className="max-w-2xl">
-        {research?.error && <Notice tone="error" className="mb-6" action={<Button size="sm" variant="outline" onClick={clearResearch}>Dismiss</Button>}>{research.error}{research.spent > 0 && ` ${usd(research.spent)} was spent.`}</Notice>}
-        <form className="space-y-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (question.trim()) void startResearch(question.trim(), limit, tool ? atMost : undefined); }}>
+        {research?.error && <Notice tone="error" className="mb-6" action={<Button size="sm" variant="outline" onClick={() => { clearResearch(); if (research.deeper) router.push(docHref(research.deeper)); }}>{research.deeper ? 'Back to the report' : 'Dismiss'}</Button>}>{research.error}{research.spent > 0 && ` ${usd(research.spent)} was spent.`}</Notice>}
+        <form className="space-y-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (question.trim()) void startResearch(question.trim(), limit.limit.usd, limit.atMost); }}>
           <Field label="Your question" htmlFor="question" hint="The more precise, the better: who it is for, what you already know, what you need to decide.">
             <Textarea id="question" rows={4} autoFocus maxLength={1000} placeholder="Is a heat pump worth it in an old stone house with radiators?" value={question} onChange={(e) => setQuestion(e.target.value)} />
           </Field>
-          {tool ? (
-            <Field label="Videos to read, at most" htmlFor="at-most" hint={`It counts in your plan, through ${tool}. With 30 videos that is about 40 requests, some of them long, so it can use a good part of your limits.`}>
-              <Select id="at-most" className="block w-32" value={atMost} onChange={(e) => setAtMost(Number(e.target.value))}>
-                {COUNTS.map((n) => <option key={n}>{n}</option>)}
-              </Select>
-            </Field>
-          ) : <Field
-            label="Budget"
-            htmlFor="limit"
-            hint={videos === null ? 'The price of your model is not known yet.'
-              : videos < 3 ? `Too little for ${modelName(textModel!)}. Raise it, or pick a cheaper model in Settings.`
-              : `Never exceeded. Enough for ${videos === MAX_VIDEOS ? `all ${MAX_VIDEOS} videos it may read` : `at least ${count(videos, 'video')}`} with ${modelName(textModel!)}, and it usually costs less.`}
-          >
-            <Select id="limit" className="block w-32" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-              {BUDGETS.map((b) => <option key={b} value={b}>${b.toFixed(2)}</option>)}
-            </Select>
-          </Field>}
-          <Button type="submit" size="lg" disabled={!question.trim() || !ai || !videos || videos < 3}>Start research</Button>
+          <ResearchLimit {...limit} />
+          <Button type="submit" size="lg" disabled={!question.trim() || !ai || !limit.ok}>Start research</Button>
           {!ai && <p className="text-xs text-muted-foreground">{aiNeeds}</p>}
         </form>
       </div>
@@ -85,7 +67,7 @@ function Running({ research: r }: { research: Research }) {
   const read = r.videos.filter((v) => v.state === 'read');
   const gathering = r.stage === 'searching' || r.stage === 'reading';
   return (
-    <Page title={r.question} description="You can leave this page. The report is kept in Documents when it is done.">
+    <Page title={r.deeper ? `Going deeper: ${r.deeper.title}` : r.question} description={r.deeper ? 'You can leave this page. The report gets a new version when it is done.' : 'You can leave this page. The report is kept in Documents when it is done.'}>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0 space-y-6">
           <Busy action={<>
@@ -93,7 +75,7 @@ function Running({ research: r }: { research: Research }) {
             <Button size="sm" variant="outline" onClick={cancelResearch}>Cancel</Button>
           </>}>{STAGES[r.stage]}</Busy>
           {r.text
-            ? <Cited markdown={r.text} sources={toSources(read.map((v) => v.video))} onOpen={setMoment} />
+            ? <Cited markdown={r.text} sources={[...r.deeper?.sources ?? [], ...toSources(read.map((v) => v.video))]} onOpen={setMoment} />
             : <ol aria-label="Steps so far" className="space-y-2.5 border-l-2 pl-4 leading-relaxed">{r.steps.map((s, i) => <li key={i} className={i < r.steps.length - 1 ? 'text-muted-foreground' : undefined}>{s}</li>)}</ol>}
         </div>
         <aside className="rounded-xl border bg-surface p-4 lg:sticky lg:top-6">

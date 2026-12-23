@@ -23,7 +23,7 @@ function Documents() {
   const [type, setType] = useState('');
   const [project, setProject] = useState('');
 
-  if (open) return <DocumentView key={open} id={open} backLabel="Documents" onBack={() => router.push('/documents')} />;
+  if (open) return <DocumentView key={`${open}${params.get('changes')}`} id={open} backLabel="Documents" onBack={() => router.push('/documents')} />;
 
   const projects = [...new Map(data?.flatMap((d) => (d.projectId ? [[d.projectId, d.projectName ?? ''] as const] : [])))];
   const q = query.trim().toLowerCase();

@@ -152,6 +152,8 @@ export interface Settings {
   checkCitations?: boolean;
   /** Write a brief whenever followed channels or topics have news. Off unless true. */
   autoBrief?: boolean;
+  /** The tip about the bookmark for YouTube was used or dismissed. */
+  bookmarkSeen?: boolean;
   /** AI assistants may read the library. Off unless true. */
   assistants?: boolean;
   /** And add to it. Means nothing without `assistants`. */

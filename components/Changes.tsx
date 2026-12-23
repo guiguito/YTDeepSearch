@@ -20,7 +20,7 @@ export function Changes({ before, after, version, sources, busy, onOpen, onUndo,
   const all = useMemo(() => changes(before, after), [before, after]);
   const n = all.filter((c) => c.kind !== 'same').length;
   return (
-    <section aria-label="What changed">
+    <section aria-label="What changed" className="max-w-[72ch]">
       <div className="no-print sticky top-16 z-10 mb-6 flex flex-wrap items-center gap-2 rounded-md bg-muted px-4 py-2.5">
         <p role="status" className="mr-auto">{n ? `${count(n, 'passage')} changed since version ${version}` : `Same words as version ${version}`}</p>
         <Button size="sm" variant="outline" disabled={busy} onClick={onUndo}>Undo this change</Button>
