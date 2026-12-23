@@ -130,6 +130,8 @@ test.describe('deep research', () => {
     await page.getByRole('button', { name: 'Start research' }).click();
     await expect(page.getByRole('heading', { name: 'It depends on the radiators' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Source 1 at 2:05/ })).toBeVisible();
+    // The text shows while it is written, before anything is saved.
+    await expect.poll(async () => (await state(page)).contents.length).toBe(1);
     const s = await state(page);
     expect(s.projects).toHaveLength(1);
     expect(s.projects[0].videos.length).toBeGreaterThan(2);

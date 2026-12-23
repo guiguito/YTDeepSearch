@@ -1,6 +1,6 @@
 # Developing
 
-You need Node 22, Rust 1.88 or later, CMake (for the speech engine) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian and Ubuntu, also install `libdbus-1-dev` and `libclang-dev`.
+You need Node 22, Rust 1.90 or later, CMake (for the speech engine) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian and Ubuntu, also install `libdbus-1-dev` and `libclang-dev`.
 
 ```bash
 npm install
@@ -37,6 +37,7 @@ Debug builds also read these variables:
 | `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain |
 | `YDS_OPENROUTER_KEY`, `YDS_OPENROUTER_URL` | Key and server to use |
 | `YDS_YTDLP` | Another yt-dlp executable |
+| `YDS_NOTIFY` | Show notifications in a test run too. macOS only shows them for an app in an Applications folder |
 | `YDS_SAVE_DIR`, `YDS_RESTORE_FILE`, `YDS_NOTES_DIR` | Skip the file dialogs |
 
 ## How it is built
@@ -50,7 +51,7 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | `lib/workspace.tsx`, `lib/jobs.tsx` | Work that keeps running while you change screens |
 | `lib/backend.ts` | The only file that calls Rust |
 | `eval/` | Measures the answers, and makes the example project |
-| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `secrets`, `backup`, `commands` |
+| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `commands` |
 
 The reasons behind it are in [design.md](design.md).
 

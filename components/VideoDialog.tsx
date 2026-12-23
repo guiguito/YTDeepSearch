@@ -1,17 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, ExternalLink, Loader2, SkipBack, SkipForward, Sparkles } from 'lucide-react';
+import { Bookmark, ExternalLink, Loader2, RotateCcw, SkipBack, SkipForward, Sparkles, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Highlight, Transcript } from '@/types';
+import type { Highlight, Transcript, Video } from '@/types';
 import { findMoments, neighbour, nextStop, savedMoments, type KeyMoment } from '@/lib/ai/moments';
 import { useApp } from '@/lib/app';
 import { backend, errorCode, errorMessage } from '@/lib/backend';
 import { languageName, misheard } from '@/lib/captions';
+import { chapterLines, mostReplayed } from '@/lib/chapters';
 import { videoUrl } from '@/lib/citations';
-import { clock, hoursMinutes } from '@/lib/format';
+import { clock, compact, day, hoursMinutes, parseDuration } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
+import { resumeAt, saveWatched, watchedOf } from '@/lib/watched';
 import { useWorkspace } from '@/lib/workspace';
 import { SpeechButton } from './SpeechButton';
 import { Timeline } from './Timeline';
@@ -27,6 +29,12 @@ const playerError = (code: unknown) =>
   : code === 'offline' ? 'YouTube could not be reached. Check your connection.'
   : 'This video could not be played here.';
 
+type Panel = 'moments' | 'chapters' | 'transcript';
+const PANELS: Record<Panel, string> = { moments: 'Key moments', chapters: 'Chapters', transcript: 'Transcript' };
+const SAVE_EVERY = 5000;
+/** Looking up a citation is not watching, until it goes on for this long. */
+const LOOKING_UP = 30_000;
+
 export interface Moment { videoId: string; title: string; seconds?: number }
 
 /** A video beside its transcript, playing from the cited moment. The transcript also works offline. */
@@ -36,7 +44,7 @@ export function VideoDialog({ moment, onClose }: { moment: Moment | null; onClos
       <DialogContent
         // Not the player: keys pressed there never reach the app, so Escape would not close the dialog.
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
-        className="h-[min(41rem,90vh,calc(36vw+13rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
+        className="h-[min(41rem,92vh,calc(36vw+13.5rem))] grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)] gap-0 overflow-hidden p-0 outline-none sm:max-w-[min(76rem,calc(100%-3rem))]"
       >
         {moment && <Body key={`${moment.videoId}:${moment.seconds}`} {...moment} />}
       </DialogContent>
@@ -53,7 +61,11 @@ function Body({ videoId, title, seconds }: Moment) {
   const ws = useWorkspace();
   const [player, setPlayer] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [now, setNow] = useState(seconds);
+  // Without a moment to go to, a video goes on where it was left.
+  const [resumed, setResumed] = useState(() => (seconds === undefined ? resumeAt(watchedOf(videoId)) : 0));
+  const [start] = useState(seconds ?? resumed);
+  const [now, setNow] = useState(seconds ?? (resumed || undefined));
+  const [about, setAbout] = useState<Video | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const here = useRef<HTMLLIElement>(null);
   const reading = useRef(false);
@@ -64,8 +76,11 @@ function Body({ videoId, title, seconds }: Moment) {
   const [finding, setFinding] = useState(false);
   const [onlyKey, setOnlyKey] = useState(false);
   // Whoever comes for a cited moment wants its words, everyone else an overview. Until chosen by hand.
-  const [chosen, setChosen] = useState<'transcript' | 'moments' | null>(seconds === undefined ? null : 'transcript');
-  const panel = moments.length ? chosen ?? 'moments' : 'transcript';
+  const [chosen, setChosen] = useState<Panel | null>(seconds === undefined ? null : 'transcript');
+  const chapters = about?.chapters ?? [];
+  const replayed = about?.replayed ?? [];
+  const panels = (['moments', 'chapters', 'transcript'] as const).filter((p) => p === 'transcript' || (p === 'moments' ? moments : chapters).length > 0);
+  const panel = chosen && panels.includes(chosen) ? chosen : panels[0];
   const [marks, setMarks] = useState<Highlight[]>([]);
   // Where the video was last sent. Until it gets there, the times it reports are old news.
   const sent = useRef<{ to: number; at: number } | null>(null);
@@ -73,8 +88,12 @@ function Body({ videoId, title, seconds }: Moment) {
 
   const load = useCallback(async () => {
     try {
-      setData(await backend.transcript(videoId));
+      const t = await backend.transcript(videoId);
+      setData(t);
       setError(null);
+      // Chapters and the rest are extras: without them the window is what it always was.
+      if (t.video?.chapters) setAbout(t.video);
+      else backend.details(videoId).then(setAbout, () => setAbout(t.video));
     } catch (e) {
       setError({ code: errorCode(e), message: errorMessage(e) });
     }
@@ -122,6 +141,26 @@ function Body({ videoId, title, seconds }: Moment) {
     setNow(to);
     tell({ seek: to });
   }, [tell]);
+  const end = data?.segments.at(-1);
+  const length = parseDuration(about?.duration ?? '') || (end ? end.start + end.duration : 0);
+  const place = useRef({ at: 0, length: 0, watching: 0, heard: 0, saved: 0 });
+  useEffect(() => { place.current.length = length; }, [length]);
+  const save = useCallback(() => {
+    const p = place.current;
+    if (!p.at || !p.length || (seconds !== undefined && p.watching < LOOKING_UP)) return;
+    p.saved = Date.now();
+    saveWatched(videoId, p.at, p.length);
+  }, [seconds, videoId]);
+  /** The player only tells the time while it plays, about twice a second. */
+  const played = useCallback((at: number) => {
+    const p = place.current;
+    const t = Date.now();
+    p.watching += Math.min(1000, t - p.heard);
+    p.heard = t;
+    p.at = at;
+    if (t - p.saved > SAVE_EVERY) save();
+  }, [save]);
+  useEffect(() => save, [save]);
   useEffect(() => {
     const hear = ({ source, data: message }: MessageEvent) => {
       if (!frame.current || source !== frame.current.contentWindow) return;
@@ -131,6 +170,7 @@ function Body({ videoId, title, seconds }: Moment) {
         if (s && Math.abs(time - s.to) > 8 && Date.now() - s.at < 6000) return;
         sent.current = null;
         setNow(time);
+        played(time);
         if (onlyKey) {
           const next = nextStop(moments, time);
           if (next === 'end') {
@@ -143,7 +183,7 @@ function Body({ videoId, title, seconds }: Moment) {
     };
     window.addEventListener('message', hear);
     return () => window.removeEventListener('message', hear);
-  }, [moments, onlyKey, seek, tell]);
+  }, [moments, onlyKey, played, seek, tell]);
 
   const openOnYouTube = (at = now) => {
     tell({ pause: true });
@@ -203,8 +243,6 @@ function Body({ videoId, title, seconds }: Moment) {
       toast.error('The note was not saved', { description: errorMessage(e) });
     }
   };
-  const end = data?.segments.at(-1);
-  const length = end ? end.start + end.duration : 0;
 
   // The last line that starts at or before the current second.
   const current = data && now !== undefined ? data.segments.findLastIndex((s) => Math.floor(s.start) <= now) : -1;
@@ -245,6 +283,8 @@ function Body({ videoId, title, seconds }: Moment) {
   }, []);
 
   const other = data && misheard(data);
+  const peak = mostReplayed(replayed, length);
+  const opening = data ? chapterLines(chapters, data.segments) : new Map<number, never[]>();
   const words = query.trim().toLowerCase();
   const lines = data?.segments.map((s, i) => ({ ...s, i })).filter((s) => !words || s.text.toLowerCase().includes(words)) ?? [];
   return (
@@ -266,29 +306,39 @@ function Body({ videoId, title, seconds }: Moment) {
             <iframe
               ref={frame}
               title={`Video: ${title}`}
-              src={`${player}?v=${encodeURIComponent(videoId)}&t=${seconds ?? 0}`}
+              src={`${player}?v=${encodeURIComponent(videoId)}&t=${start}`}
               allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
               className="absolute inset-0 size-full"
             />
           )}
         </div>
-        <div className="flex items-start gap-4 p-5">
+        <div className="flex items-start gap-4 px-5 pt-4 pb-3">
           <div className="min-w-0 flex-1">
             <DialogTitle className="line-clamp-3 text-lg leading-snug">{title}</DialogTitle>
-            <DialogDescription className="mt-1">
+            {about && (
+              <p className="mt-1 text-muted-foreground">
+                <span className="font-medium text-foreground">{about.channelName}</span>
+                {about.subscriberCount ? `, ${compact(about.subscriberCount)} subscribers` : ''}.{' '}
+                <span className="whitespace-nowrap">
+                  {[`${compact(about.viewCount)} views`, about.likeCount && `${compact(about.likeCount)} likes`, about.publishedAt && day(about.publishedAt)].filter(Boolean).join(', ')}
+                </span>
+              </p>
+            )}
+            <DialogDescription className="mt-0.5 inline">
               {data ? `Captions in ${languageName(data.language)}, ${data.local ? 'made on this computer' : data.auto ? 'made by YouTube' : 'uploaded by the creator'}` : 'Video and transcript'}
-            </DialogDescription>
+            </DialogDescription>{' '}
             {data && !busy && !replacing && !other && (
               <button type="button" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => { setReplacing(true); setChosen('transcript'); }}>{data.local ? 'Not right?' : 'Wrong captions?'}</button>
             )}
           </div>
           {!failed && <Button variant="outline" size="sm" onClick={() => openOnYouTube()}><ExternalLink />Open on YouTube</Button>}
         </div>
-        {length > 0 && (moments.length > 0 || marks.length > 0) && (
-          <div className="px-5 pb-3"><Timeline length={length} moments={moments} highlights={marks} now={now} onSeek={watchFrom} /></div>
+        {length > 0 && (moments.length > 0 || marks.length > 0 || chapters.length > 0 || replayed.length > 0) && (
+          <div className="px-5 pb-3"><Timeline length={length} moments={moments} highlights={marks} chapters={chapters} replayed={replayed} now={now} onSeek={watchFrom} /></div>
         )}
         {data && (
           <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+            {resumed > 0 && !failed && <Button size="sm" variant="secondary" title={`Continued at ${clock(resumed)}`} onClick={() => { setResumed(0); watchFrom(0); }}><RotateCcw />Start over</Button>}
             {moments.length > 0 ? !failed && (
               <>
                 <Button size="icon" variant="secondary" className="size-8" title="Previous moment (P)" aria-label="Previous moment" disabled={previous === undefined} onClick={keys.p}><SkipBack /></Button>
@@ -297,39 +347,30 @@ function Body({ videoId, title, seconds }: Moment) {
             ) : key.present && length > 180 && (
               <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
             )}
+            {peak !== null && <Button size="sm" variant="secondary" onClick={() => watchFrom(peak)}><TrendingUp />Most replayed <span className="font-normal text-moment">{clock(peak)}</span></Button>}
             {line && <Button size="sm" variant="secondary" aria-pressed={marked} aria-label="Highlight the line being said" title={line.text} onClick={keys.h}><Bookmark className={cn(marked && 'fill-current text-primary')} />{marked ? 'Highlighted' : 'Highlight this line'}<Key>H</Key></Button>}
           </div>
         )}
       </div>
-      <section aria-label={panel === 'moments' ? 'Key moments' : 'Transcript'} className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
-        {moments.length > 0 ? (
-          <div role="tablist" aria-label="Beside the video" className="flex gap-5 border-b px-4">
-            {([['moments', 'Key moments'], ['transcript', 'Transcript']] as const).map(([id, label]) => (
+      <section aria-label={PANELS[panel]} className="flex min-h-0 min-w-0 flex-col gap-3 border-l bg-surface pt-3.5">
+        {panels.length > 1 ? (
+          <div role="tablist" aria-label="Beside the video" className="flex gap-3 border-b pr-10 pl-4 whitespace-nowrap xl:gap-5">
+            {panels.map((id) => (
               <button
                 key={id} type="button" role="tab" aria-selected={panel === id} onClick={() => setChosen(id)}
                 className={cn('-mb-px border-b-2 border-transparent pb-2 font-medium text-muted-foreground hover:text-foreground', panel === id && 'border-primary text-foreground')}
               >
-                {label}{' '}{id === 'moments' && <span className="ml-1 font-normal text-muted-foreground">{moments.length}</span>}
+                {PANELS[id]}{id === 'moments' && <>{' '}<span className="font-normal text-muted-foreground">{moments.length}</span></>}
               </button>
             ))}
           </div>
         ) : <h3 className="px-4 text-base">Transcript</h3>}
-        {panel === 'moments' ? (
+        {panel === 'chapters' ? (
+          <Passages list={chapters.map((c, i) => ({ ...c, end: chapters[i + 1]?.start ?? length }))} now={now} onPlay={watchFrom} />
+        ) : panel === 'moments' ? (
           <>
             {!failed && <div className="px-4"><Check label="Play only the key moments" hint={`${hoursMinutes(moments.reduce((n, m) => n + m.end - m.start, 0))} of ${hoursMinutes(length)}`} checked={onlyKey} onChange={playOnly} /></div>}
-            <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-              {moments.map((m) => {
-                const on = now !== undefined && now >= m.start && now < m.end;
-                return (
-                  <li key={m.start}>
-                    <button type="button" aria-current={on || undefined} onClick={() => watchFrom(m.start)} className={cn('flex w-full gap-3 rounded-md px-2 py-2 text-left leading-relaxed hover:bg-accent', on && 'bg-moment-surface hover:bg-moment-surface')}>
-                      <span className="w-11 shrink-0 text-right text-moment">{clock(m.start)}</span>
-                      <span className="min-w-0"><span className="block font-medium">{m.title}</span><span className="block text-xs text-muted-foreground">Until {clock(m.end)}</span></span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+            <Passages list={moments} now={now} onPlay={watchFrom} />
           </>
         ) : (
           <>
@@ -353,6 +394,8 @@ function Body({ videoId, title, seconds }: Moment) {
               >
                 {lines.map((s) => (
                   <li key={s.i} ref={s.i === current ? here : undefined} className="group relative">
+                    {!words && opening.get(s.i)?.map((c) => <h4 key={c.start} className="px-2 pt-4 pb-1 font-semibold">{c.title}</h4>)}
+                    <div className="relative">
                     <button
                       type="button"
                       aria-current={s.i === current || undefined}
@@ -363,6 +406,7 @@ function Body({ videoId, title, seconds }: Moment) {
                       <span className="min-w-0">{s.text}</span>
                     </button>
                     <MarkButton text={s.text} mark={marks.find((m) => m.start === s.start)} onMark={() => void mark(s)} onNote={note} />
+                    </div>
                   </li>
                 ))}
                 {words && !lines.length && <li className="px-2 py-6 text-center text-muted-foreground">No line contains “{query}”.</li>}
@@ -372,6 +416,25 @@ function Body({ videoId, title, seconds }: Moment) {
         )}
       </section>
     </>
+  );
+}
+
+/** Parts of the video by name. The one being played is marked. */
+function Passages({ list, now, onPlay }: { list: KeyMoment[]; now?: number; onPlay: (at: number) => void }) {
+  return (
+    <ol className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      {list.map((m) => {
+        const on = now !== undefined && now >= m.start && now < m.end;
+        return (
+          <li key={m.start}>
+            <button type="button" aria-current={on || undefined} onClick={() => onPlay(m.start)} className={cn('flex w-full gap-3 rounded-md px-2 py-2 text-left leading-relaxed hover:bg-accent', on && 'bg-moment-surface hover:bg-moment-surface')}>
+              <span className="w-11 shrink-0 text-right text-moment">{clock(m.start)}</span>
+              <span className="min-w-0"><span className="block font-medium">{m.title}</span><span className="block text-xs text-muted-foreground">Until {clock(m.end)}</span></span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

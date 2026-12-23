@@ -33,9 +33,9 @@ Give deep research a question and a budget. It searches, reads, notices what is 
 
 ### Skip to what matters
 
-Key moments sit beside the video and on its timeline. Press N for the next one, or tick a box to play only those. The transcript follows along: press H to highlight the line being said, and add your note.
+Key moments and chapters sit beside the video and on its timeline, under a curve of what people replay most. Press N for the next one, or tick a box to play only those. The transcript follows along: press H to highlight the line being said, and add your note.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing, with four key moments listed beside it, marked on the timeline, and the option to play only those."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/watch-dark.png"><img src="docs/images/watch-light.png" alt="A video playing, with four key moments listed beside it. Below, a timeline with chapters, those moments, and a curve of what people replay most."></picture>
 
 ### Know what every answer cost
 
@@ -47,6 +47,9 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## And also
 
+- **Find anything with ⌘K** (Ctrl K on Windows and Linux). A project, a document, a video, or the second something was said.
+- **Choose good videos.** Narrow results by length and date, sort them, and see which ones you already have.
+- **Leave and come back.** Videos go on where you left them, and a notification says when long work is done.
 - **Ask your whole library.** One search across every transcript you have saved. Exact words are free and work offline.
 - **Follow channels and topics.** Get a brief on what is new, what contradicts what you already have, and which minutes to watch.
 - **Write from your sources.** Reports, articles and posts with citations, versions and illustrations.
@@ -66,7 +69,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## Get started
 
-There is no public download yet, so build it once. You need Node 22, Rust 1.88 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+There is no public download yet, so build it once. You need Node 22, Rust 1.90 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 npm install

@@ -1,4 +1,5 @@
 use crate::error::{AppError, Result};
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -157,7 +158,7 @@ fn clock(seconds: i64) -> String {
 pub fn to_video(v: &Value) -> Option<Value> {
     let id = v["id"].as_str().filter(|i| valid_id(i))?;
     let duration = v["duration"].as_f64()? as i64;
-    Some(json!({
+    let mut video = json!({
         "id": id,
         "title": v["title"].as_str().unwrap_or("Untitled"),
         "description": v["description"].as_str().unwrap_or("").chars().take(1000).collect::<String>(),
@@ -170,7 +171,55 @@ pub fn to_video(v: &Value) -> Option<Value> {
         "subscriberCount": v["channel_follower_count"].as_i64(),
         "publishedAt": v["timestamp"].as_i64().map(|t| t * 1000),
         "url": format!("https://www.youtube.com/watch?v={id}"),
-    }))
+    });
+    // Only a video's own page carries these. An empty list means there are none; no list, that nobody looked.
+    if v["automatic_captions"].is_object() {
+        video["chapters"] = chapters(v);
+        video["replayed"] = v["heatmap"].as_array().into_iter().flatten().map(|h| json!((h["value"].as_f64().unwrap_or(0.0) * 100.0).round() / 100.0)).collect();
+    }
+    Some(video)
+}
+
+fn chapters(v: &Value) -> Value {
+    let one = |c: &Value| {
+        let title = c["title"].as_str()?.trim();
+        // yt-dlp's name for what comes before the first chapter.
+        (!title.is_empty() && !title.starts_with("<Untitled Chapter")).then(|| json!({ "start": c["start_time"].as_f64().unwrap_or(0.0), "title": title }))
+    };
+    v["chapters"].as_array().into_iter().flatten().filter_map(one).collect()
+}
+
+/// What to narrow a search to. Anything unknown is ignored.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct Filters {
+    length: String,
+    date: String,
+    sort: String,
+}
+impl Filters {
+    /// YouTube's `sp` parameter: a small protobuf message, in base64. None when nothing is narrowed.
+    /// Sorting by newest is not here, because YouTube ignores it; the UI does that.
+    fn sp(&self) -> Option<String> {
+        let length = match self.length.as_str() { "short" => 1, "long" => 2, "medium" => 3, _ => 0 };
+        let date = match self.date.as_str() { "week" => 3, "month" => 4, "year" => 5, _ => 0 };
+        let views = self.sort == "views";
+        if length == 0 && date == 0 && !views {
+            return None;
+        }
+        let mut only = vec![];
+        if date > 0 {
+            only.extend([0x08, date]);
+        }
+        only.extend([0x10, 1]); // videos, not channels or playlists
+        if length > 0 {
+            only.extend([0x18, length]);
+        }
+        let mut all: Vec<u8> = if views { vec![0x08, 3] } else { vec![] };
+        all.extend([0x12, only.len() as u8]);
+        all.extend(only);
+        Some(base64::engine::general_purpose::STANDARD.encode(all))
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -306,8 +355,11 @@ impl YtDlp {
         Ok(String::from_utf8_lossy(&self.run(&["--version"]).await?).trim().into())
     }
 
-    pub async fn search(&self, query: &str, offset: usize, limit: usize) -> Result<Vec<Value>> {
+    pub async fn search(&self, query: &str, offset: usize, limit: usize, filters: &Filters) -> Result<Vec<Value>> {
         let (from, to) = (offset + 1, offset + limit);
+        if let Some(sp) = filters.sp() {
+            return Ok(to_list(&self.flat(&results_page(query, &sp)?, &format!("{from}-{to}")).await?, false).videos);
+        }
         let v = self.flat(&format!("ytsearch{to}:{query}"), &format!("{from}-{to}")).await?;
         Ok(v["entries"].as_array().into_iter().flatten().filter_map(to_video).collect())
     }
@@ -321,10 +373,7 @@ impl YtDlp {
     }
     /// Videos published this week.
     pub async fn this_week(&self, query: &str, limit: usize) -> Result<Vec<Value>> {
-        // sp is YouTube's own "This week" filter.
-        let url = reqwest::Url::parse_with_params("https://www.youtube.com/results", [("search_query", query), ("sp", "EgIIAw==")])
-            .map_err(|e| AppError::new("bad_query", e.to_string()))?;
-        Ok(to_list(&self.flat(url.as_str(), &format!("1-{limit}")).await?, false).videos)
+        self.search(query, 0, limit, &Filters { date: "week".into(), ..Default::default() }).await
     }
 
     /// The sound alone, for transcribing. Returns the file and the video's details.
@@ -436,6 +485,12 @@ impl YtDlp {
         }
         Ok(tag)
     }
+}
+
+fn results_page(query: &str, sp: &str) -> Result<String> {
+    reqwest::Url::parse_with_params("https://www.youtube.com/results", [("search_query", query), ("sp", sp)])
+        .map(String::from)
+        .map_err(|e| AppError::new("bad_query", e.to_string()))
 }
 
 /// --sub-langs takes regular expressions.
@@ -566,6 +621,31 @@ mod tests {
         assert!(to_video(&json!({"id": "dQw4w9WgXcQ", "title": "live", "duration": null})).is_none());
         let v = to_video(&json!({"id": "dQw4w9WgXcQ", "title": "x", "duration": 3723.0, "timestamp": 5})).unwrap();
         assert_eq!((v["duration"].as_str(), v["publishedAt"].as_i64()), (Some("1:02:03"), Some(5000)));
+    }
+
+    #[test]
+    fn a_videos_own_page_adds_chapters_and_what_is_replayed() {
+        let mut v = json!({"id": "dQw4w9WgXcQ", "title": "x", "duration": 60});
+        assert!(to_video(&v).unwrap()["chapters"].is_null());
+        v["automatic_captions"] = json!({});
+        let none = to_video(&v).unwrap();
+        assert_eq!((&none["chapters"], &none["replayed"]), (&json!([]), &json!([])));
+        v["chapters"] = json!([{"start_time": 0, "title": "<Untitled Chapter 1>"}, {"start_time": 12.5, "title": " Feeding "}]);
+        v["heatmap"] = json!([{"start_time": 0, "end_time": 30, "value": 1.0}, {"start_time": 30, "end_time": 60, "value": 0.34409}]);
+        let some = to_video(&v).unwrap();
+        assert_eq!((&some["chapters"], &some["replayed"]), (&json!([{"start": 12.5, "title": "Feeding"}]), &json!([1.0, 0.34])));
+    }
+
+    #[test]
+    fn filters_are_written_the_way_youtube_reads_them() {
+        let sp = |length: &str, date: &str, sort: &str| Filters { length: length.into(), date: date.into(), sort: sort.into() }.sp();
+        // Each of these was seen to narrow real results.
+        assert_eq!(sp("long", "year", "views").as_deref(), Some("CAMSBggFEAEYAg=="));
+        assert_eq!(sp("short", "", "").as_deref(), Some("EgQQARgB"));
+        assert_eq!(sp("", "week", "").as_deref(), Some("EgQIAxAB"));
+        assert_eq!(sp("", "", "newest"), None);
+        assert_eq!(sp("x", "y", "z"), None);
+        assert!(results_page("a&sp=b c", "EgQIAxAB").unwrap().ends_with("search_query=a%26sp%3Db+c&sp=EgQIAxAB"));
     }
 
     #[test]

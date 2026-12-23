@@ -16,6 +16,10 @@ export interface Options {
   noCaptions?: boolean;
   /** YouTube took the English of every video for Dutch. */
   misheard?: boolean;
+  /** What YouTube says about every video: chapters, what is replayed. */
+  details?: Record<string, unknown>;
+  /** Notifications are shown, as if another app were in front. The user clicks them. */
+  away?: boolean;
 }
 
 /** Runs inside the page. A small stand-in for the Rust core, kept across reloads in sessionStorage. */
@@ -26,6 +30,7 @@ function install(o: Options) {
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
     notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
     kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
+    watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
   };
   const stored = sessionStorage.getItem('fake');
   const db: typeof fresh = stored ? JSON.parse(stored) : fresh;
@@ -183,7 +188,9 @@ function install(o: Options) {
       return { cost: sum('cost'), calls: rows.length, failed: rows.filter((u) => u.status === 'error').length, promptTokens: sum('promptTokens'), completionTokens: sum('completionTokens'),
         byDay: group(rows, (u) => new Date(u.createdAt).toLocaleDateString('sv')), byModel: group(rows, (u) => u.model), byFeature: group(rows, (u) => u.feature), byProject: group(rows, (u) => u.projectId ?? '', (u) => projectName(u.projectId)) };
     },
-    youtube_search: ({ query, offset, remember }) => {
+    youtube_search: ({ query, offset, remember, filters }) => {
+      db.searched.push({ query, offset, ...filters });
+      if (filters?.length === 'long') return offset ? [] : [{ ...video(hash(query) + 900, `${query} in depth`), duration: '1:10:00' }];
       if (remember) db.searches = [remember, ...db.searches.filter((q) => q !== remember)];
       return offset >= 24 ? [] : Array.from({ length: 12 }, (_, i) => video(hash(query) + offset + i + 1, query));
     },
@@ -194,6 +201,12 @@ function install(o: Options) {
       if (!o.misheard) return captions(videoId);
       return { ...captions(videoId), language: local ? 'en' : 'nl', video: { ...video(1, 'How to feed a sourdough starter'), description: 'This is what you have to do, and how to know that it is ready for the oven. We bake with it.' } };
     },
+    youtube_details: ({ videoId }) => o.details ? { ...video(+videoId.slice(3), 'Video'), ...o.details } : fail('network', 'Offline.'),
+    library_videos: () => saved(),
+    watched_list: () => db.watched,
+    watched_set: ({ videoId, at, length }) => void (db.watched[videoId] = { at, length }),
+    notify_allow: () => {},
+    notify: ({ title, body }) => { if (o.away) db.notified.push({ title, body }); return !!o.away; },
     youtube_list: ({ input }) => (input.includes('empty') ? fail('not_found', 'This list is private or empty.') : { title: 'Bread school', total: 340, videos: Array.from({ length: 60 }, (_, i) => video(i + 1, 'lesson')) }),
     speech_ready: () => false,
     speech_transcribe: async ({ videoId, requestId, onProgress }) => {

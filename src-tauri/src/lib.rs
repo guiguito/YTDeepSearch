@@ -5,6 +5,7 @@ mod error;
 mod example;
 mod library;
 mod notes;
+mod notify;
 mod openrouter;
 mod player;
 mod secrets;
@@ -117,6 +118,7 @@ pub fn run() {
             commands::youtube_search,
             commands::youtube_video,
             commands::youtube_transcript,
+            commands::youtube_details,
             commands::youtube_suggest,
             commands::player_url,
             commands::youtube_list,
@@ -124,6 +126,9 @@ pub fn run() {
             commands::speech_transcribe,
             commands::library_search,
             commands::library_size,
+            commands::library_videos,
+            commands::watched_list,
+            commands::watched_set,
             commands::highlights_list,
             commands::highlight_add,
             commands::highlight_note,
@@ -145,6 +150,8 @@ pub fn run() {
             commands::notes_save,
             commands::notes_show,
             commands::print_page,
+            notify::notify_allow,
+            notify::notify,
             commands::backup_create,
             commands::backup_restore,
         ])

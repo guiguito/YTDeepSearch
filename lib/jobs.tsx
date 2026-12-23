@@ -83,8 +83,10 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   /** Opens the result if the user is still waiting for it. Otherwise says it is there. */
   const show = useCallback((kind: Kind | 'research', doc: Content) => {
     const open = () => router.push(`${kind === 'answer' ? '/ask' : '/library'}?doc=${doc.id}`);
-    if (path.current.startsWith(PAGE[kind])) open();
-    else toast.success(`Your ${NAME[kind]} is ready`, { description: doc.title, duration: 12_000, action: { label: 'Open', onClick: open } });
+    const title = `Your ${NAME[kind]} is ready`;
+    // Nobody at the window means nobody to read it, so it stays until they are back.
+    const said = path.current.startsWith(PAGE[kind]) ? open() : toast.success(title, { description: doc.title, duration: document.hasFocus() ? 12_000 : Infinity, action: { label: 'Open', onClick: open } });
+    backend.notify(title, doc.title, () => { if (said) toast.dismiss(said); open(); });
   }, [router]);
 
   const write = useCallback(async (kind: Kind, label: string, work: Work) => {
@@ -107,13 +109,15 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const message = errorMessage(e);
       setFailed((f) => ({ ...f, [kind]: message }));
-      if (!path.current.startsWith(PAGE[kind])) toast.error(`Your ${NAME[kind]} was not written`, { description: message });
+      const title = `Your ${NAME[kind]} was not written`;
+      if (!path.current.startsWith(PAGE[kind])) toast.error(title, { description: message });
+      backend.notify(title, message, () => router.push(PAGE[kind]));
     } finally {
       aborts.current.delete(kind);
       setWriting((w) => ({ ...w, [kind]: undefined }));
       void refreshCost();
     }
-  }, [check, refreshCost, show]);
+  }, [check, refreshCost, router, show]);
 
   const askLibrary = useCallback((question: string) => write('answer', question, async (o, setSources) => {
     const hits = await findPassages(question, { maxChars: 60_000, signal: o.signal });
@@ -161,6 +165,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     enough.current = new AbortController();
     const start: Research = { question, limit, spent: 0, stage: 'searching', steps: [], videos: [], text: '', running: true };
     setResearch(start);
+    backend.allowNotifications();
     let projectId: string | null = null;
     let kept = false;
     try {
@@ -183,13 +188,14 @@ export function JobsProvider({ children }: { children: ReactNode }) {
       const error = errorMessage(e);
       setResearch((p) => ({ ...(p ?? start), running: false, error }));
       if (!path.current.startsWith(PAGE.research)) toast.error('Your research stopped', { description: error });
+      backend.notify('Your research stopped', error, () => router.push(PAGE.research));
     } finally {
       aborts.current.delete('research');
       // Nothing came of it. What it cost stays in Usage.
       if (projectId && !kept) await backend.deleteProject(projectId).catch(() => {});
       void refreshCost();
     }
-  }, [refreshCost, settings, show, textModel]);
+  }, [refreshCost, router, settings, show, textModel]);
 
   const checkingNow = useRef(false);
   const checkFollows = useCallback(async (all = true) => {
@@ -234,8 +240,11 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     const abort = new AbortController();
     aborts.current.set(name, abort);
     setSpeech((s) => ({ ...s, [videoId]: null }));
+    backend.allowNotifications();
     try {
-      return await backend.transcribe(videoId, (p) => setSpeech((s) => ({ ...s, [videoId]: p })), abort.signal);
+      const t = await backend.transcribe(videoId, (p) => setSpeech((s) => ({ ...s, [videoId]: p })), abort.signal);
+      backend.notify('Your transcript is ready', t.video?.title ?? '');
+      return t;
     } catch (e) {
       if (errorCode(e) !== 'stopped') toast.error('The video was not transcribed', { description: errorMessage(e) });
       return null;

@@ -2,9 +2,10 @@
 
 // The open project. Lives above the pages, so searches, answers and drafts keep
 // running while the user looks at something else.
+import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { Content, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
+import type { Content, Filters, Icebreaker, Message, SelectedVideo, Transcript, Video } from '@/types';
 import { openingQuestions, pickVideos, planSearches, relatedSearches, type SearchQuery } from './ai/tasks';
 import { chatRequest, draftRequest, tooLongToChat, type Context } from './ai/write';
 import { findPassages } from './ai/retrieve';
@@ -15,6 +16,7 @@ import { backend, errorCode, errorMessage } from './backend';
 import { useCheck } from './checks';
 import { toSources } from './citations';
 import { firstHeading } from './export';
+import { NO_FILTERS } from './filters';
 import { count } from './format';
 
 export interface Group {
@@ -41,6 +43,10 @@ interface WorkspaceState {
   phase: Phase;
   notice: string | null;
   groups: Group[];
+  /** What every search here is narrowed to. */
+  filters: Filters;
+  /** Changes the filters and searches again. */
+  refine: (change: Partial<Filters>) => void;
   related: SearchQuery[];
   selected: SelectedVideo[];
   transcripts: Record<string, TranscriptState | undefined>;
@@ -80,7 +86,7 @@ export const useWorkspace = () => {
 
 const EMPTY = {
   topic: '', name: '', projectId: null as string | null, loading: false, error: null as string | null, phase: 'idle' as Phase,
-  notice: null as string | null, groups: [] as Group[], related: [] as SearchQuery[], selected: [] as SelectedVideo[],
+  notice: null as string | null, groups: [] as Group[], filters: NO_FILTERS, related: [] as SearchQuery[], selected: [] as SelectedVideo[],
   transcripts: {} as Record<string, TranscriptState | undefined>, messages: [] as Message[], questions: [] as Icebreaker[],
   answer: null as string | null, chatError: null as { message: string; question: string } | null,
   draft: null as { type: ContentType; text: string } | null,
@@ -90,6 +96,7 @@ type Data = typeof EMPTY;
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { settings, key, textModel, refreshCost } = useApp();
   const { auto: check } = useCheck();
+  const router = useRouter();
   const [data, setData] = useState<Data>(EMPTY);
   // The latest data, readable from async code without waiting for a render.
   const live = useRef<Data>(EMPTY);
@@ -151,11 +158,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const runGroup = useCallback(async (group: Group, offset: number, remember?: string): Promise<Video[]> => {
     const s = session.current;
+    const { filters } = live.current;
+    // Results of filters since changed are dropped, like those of a project since closed.
     const update = (change: (g: Group) => Partial<Group>) =>
-      session.current === s && patch((d) => ({ groups: d.groups.map((g) => (g.id === group.id ? { ...g, ...change(g) } : g)) }));
+      session.current === s && live.current.filters === filters && patch((d) => ({ groups: d.groups.map((g) => (g.id === group.id ? { ...g, ...change(g) } : g)) }));
     update(() => ({ status: 'loading', error: undefined }));
     try {
-      const found = await backend.search(group.query, offset, remember);
+      const found = await backend.search(group.query, offset, remember, filters);
       update((g) => {
         const seen = new Set(g.videos.map((v) => v.id));
         return { status: 'ready', videos: [...g.videos, ...found.filter((v) => !seen.has(v.id))], exhausted: found.length === 0 };
@@ -282,15 +291,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (!r.cancelled) check(r.text, saved.sources, projectId);
       if (r.cancelled) toast.info('Stopped. What was written so far is saved.');
       if (r.truncated) toast.warning('The document hit the model’s length limit and may end early.');
+      backend.notify('Your document is ready', saved.title, () => router.push(`/library?doc=${saved.id}`));
       return current() ? saved : null;
     } catch (e) {
       toast.error('The document was not written', { description: errorMessage(e) });
+      backend.notify('Your document was not written', errorMessage(e));
       return null;
     } finally {
       if (current()) patch({ draft: null });
       void refreshCost();
     }
-  }, [check, context, patch, refreshCost]);
+  }, [check, context, patch, refreshCost, router]);
 
   const loadingQuestions = useRef(-1);
   const loadQuestions = useCallback(async () => {
@@ -324,6 +335,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const g = live.current.groups.find((g) => g.id === id);
       // Pages are fixed size, but unusable entries are dropped, so round the count up to a full page.
       if (g) await runGroup(g, Math.ceil(g.videos.length / PAGE) * PAGE);
+    },
+    refine: (change) => {
+      patch((d) => ({ filters: { ...d.filters, ...change }, groups: d.groups.map((g) => (g.list ? g : { ...g, videos: [], status: 'loading', exhausted: false })) }));
+      for (const g of live.current.groups) if (!g.list) void runGroup(g, 0);
     },
     addList: async (link) => {
       const s = session.current;

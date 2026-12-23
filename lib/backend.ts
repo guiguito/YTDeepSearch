@@ -1,8 +1,8 @@
 // The only file that talks to the Rust core.
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type {
-  Content, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
-  Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList,
+  Content, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
 export class BackendError extends Error {
@@ -108,12 +108,14 @@ export const backend = {
   usageSummary: (filter: UsageFilter) => call<UsageSummary>('usage_summary', { filter }),
 
   /** `remember` is what goes into the search history: the user's words, not the AI's rewording. */
-  search: (query: string, offset = 0, remember?: string) =>
-    call<Video[]>('youtube_search', { query, offset, remember }),
+  search: (query: string, offset = 0, remember?: string, filters?: Filters) =>
+    call<Video[]>('youtube_search', { query, offset, remember, filters }),
   video: (input: string) => call<Video>('youtube_video', { input }),
   transcript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId }),
   /** Reads YouTube's captions again, in place of what is saved. */
   freshTranscript: (videoId: string) => call<Transcript>('youtube_transcript', { videoId, fresh: true }),
+  /** Chapters, what people replay, likes. Only for videos with a transcript. */
+  details: (videoId: string) => call<Video>('youtube_details', { videoId }),
   /** The videos behind a playlist link, a channel link or an @handle. At most 100. */
   list: (input: string) => call<VideoList>('youtube_list', { input }),
 
@@ -135,6 +137,10 @@ export const backend = {
   searchLibrary: (query: string, { any = false, videos, limit = 60 }: { any?: boolean; videos?: string[]; limit?: number } = {}) =>
     call<Hit[]>('library_search', { query, any, videos, limit }),
   librarySize: () => call<number>('library_size'),
+  /** Every video with a transcript, latest first, without descriptions. */
+  libraryVideos: () => call<Video[]>('library_videos'),
+  watched: () => call<Record<string, Watched>>('watched_list'),
+  setWatched: (videoId: string, at: number, length: number) => call<void>('watched_set', { videoId, at, length }),
   highlights: (videoId?: string) => call<Highlight[]>('highlights_list', { videoId }),
   addHighlight: (videoId: string, start: number, text: string) => call<Highlight>('highlight_add', { videoId, start, text }),
   noteHighlight: (id: string, note: string) => call<void>('highlight_note', { id, note }),
@@ -176,5 +182,10 @@ export const backend = {
   restoreBackup: () => call<boolean>('backup_restore'),
   /** The system print dialog, which also saves as PDF. */
   print: () => call<void>('print_page'),
+  /** Lets macOS ask whether this app may notify. */
+  allowNotifications: () => void call('notify_allow').catch(() => {}),
+  /** A system notification, unless the user is looking at the app. `onOpen` runs if they click it. */
+  notify: (title: string, body: string, onOpen?: () => void) =>
+    void call<boolean>('notify', { title, body }).then((clicked) => { if (clicked) onOpen?.(); }, () => {}),
   openUrl: (url: string) => call<void>('plugin:opener|open_url', { url }),
 };

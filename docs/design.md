@@ -49,7 +49,7 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 
 ### Data
 `settings`, `projects`, `messages`, `contents`, `content_versions`, `images`,
-`transcripts`, `searches`, `usage`, plus passages, highlights and follows. Usage rows outlive the project they belong to.
+`transcripts`, `searches`, `usage`, plus passages, highlights, follows and how far each video was watched. Usage rows outlive the project they belong to.
 
 ### Security
 - The key is write-only from the UI: it can be set, tested and removed, never read back.

@@ -102,6 +102,23 @@ try {
     await app.sees('3 selected videos');
     await app.until('three transcripts', () => [...document.querySelectorAll('button')].filter((b) => b.innerText === 'Watch with transcript').length === 3);
   });
+  await step('filters reach YouTube', async () => {
+    await app.run(() => {
+      const el = document.querySelector('select[aria-label=Length]');
+      el.value = 'long';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    });
+    await app.sees('EgQQARgC');
+    await app.click('Clear filters');
+  });
+  await step('the video window shows what YouTube knows', async () => {
+    await app.click('Watch with transcript');
+    await app.sees('98K subscribers');
+    await app.sees('Second part');
+    await app.until('the most replayed second', () => [...document.querySelectorAll('button')].some((b) => /^Most replayed\s+10:00$/.test(b.innerText)));
+    await app.click('Close');
+  });
   await step('chat streams, cites and opens the video beside its transcript', async () => {
     await app.click('Chat');
     await app.click('What is alpha?');
@@ -166,6 +183,19 @@ try {
     await app.click('Highlights');
     await app.sees('Write from 1 highlight');
   });
+  await step('anything can be found from the keyboard', async () => {
+    const key = () => app.run(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, cancelable: true })));
+    await key();
+    await app.fill('[aria-label="Find anything"]', 'says line 18');
+    await app.sees('Said in a video');
+    await app.fill('[aria-label="Find anything"]', 'topic part');
+    await app.until('a video by its title', () => [...document.querySelectorAll('[role=option]')].some((o) => /^Topic part \d+/.test(o.innerText)));
+    await key();
+    // Not whether it is gone: macOS pauses the animation while another window covers this one.
+    await app.until('it closes', () => !document.querySelector('[role=dialog][data-state=open]'));
+    // The player itself needs YouTube, so the place in the video is told by hand.
+    await app.run(() => { const id = document.querySelector('img[src*="/vi/"]')?.src.match(/vi\/([^/]+)/)?.[1]; window.__TAURI_INTERNALS__.invoke('watched_set', { videoId: id ?? 'vid00000001', at: 600, length: 1200 }); return true; });
+  });
   await step('usage matches what was billed', async () => {
     await app.click('Usage');
     await app.sees('Every call');
@@ -204,6 +234,7 @@ try {
     await app.sees('Pick up where you left off');
     await app.click('alpha');
     await app.sees('3 selected videos');
+    await app.until('how far a video was watched', () => !!document.querySelector('[aria-label$=", watched up to 10:00"]'));
     await clean();
   });
   console.log('All native checks passed');

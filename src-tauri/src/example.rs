@@ -120,6 +120,7 @@ pub fn clear(c: &Connection) -> Result<()> {
         )?;
         if gone > 0 {
             c.execute("DELETE FROM passages WHERE video_id = ?1", [&x.video_id])?;
+            c.execute("DELETE FROM watched WHERE video_id = ?1", [&x.video_id])?;
         }
     }
     Ok(())

@@ -9,7 +9,7 @@ use crate::{
     library::*,
     notes,
     speech::Progress,
-    ytdlp::{parse_list, parse_video_id, valid_id, ListLink, Transcript, VideoList},
+    ytdlp::{parse_list, parse_video_id, valid_id, Filters, ListLink, Transcript, VideoList},
     App,
 };
 use base64::Engine;
@@ -255,7 +255,7 @@ pub fn usage_summary(app: S, filter: UsageFilter) -> Result<UsageSummary> {
 // --- YouTube ---
 
 #[tauri::command]
-pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: Option<String>) -> Result<Vec<Value>> {
+pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: Option<String>, filters: Option<Filters>) -> Result<Vec<Value>> {
     let query = query.trim();
     if query.is_empty() || query.len() > 300 {
         return Err(AppError::new("bad_query", "Type something to search for."));
@@ -263,7 +263,7 @@ pub async fn youtube_search(app: S<'_>, query: String, offset: usize, remember: 
     if let Some(words) = remember.as_deref().map(str::trim).filter(|w| !w.is_empty() && w.len() <= 300) {
         app.db.add_search(words)?;
     }
-    app.ytdlp.search(query, offset.min(200), 12).await
+    app.ytdlp.search(query, offset.min(200), 12, &filters.unwrap_or_default()).await
 }
 #[tauri::command]
 pub async fn youtube_video(app: S<'_>, input: String) -> Result<Value> {
@@ -281,6 +281,17 @@ pub async fn youtube_transcript(app: S<'_>, video_id: String, fresh: Option<bool
     let t = app.ytdlp.transcript(&video_id).await?;
     app.db.save_transcript(&t)?;
     Ok(t)
+}
+/// Chapters, what people replay and the like. Videos saved before the app kept these are looked up once.
+#[tauri::command]
+pub async fn youtube_details(app: S<'_>, video_id: String) -> Result<Value> {
+    let saved = app.db.details(&video_id)?.ok_or_else(|| AppError::new("not_found", "This video has no transcript yet."))?;
+    if saved["chapters"].is_array() {
+        return Ok(saved);
+    }
+    let video = app.ytdlp.video(&video_id).await?;
+    app.db.set_details(&video_id, &video)?;
+    Ok(video)
 }
 #[tauri::command]
 pub fn player_url(app: S) -> Option<String> {
@@ -362,6 +373,21 @@ pub fn library_search(app: S, query: String, any: bool, videos: Option<Vec<Strin
 #[tauri::command]
 pub fn library_size(app: S) -> Result<i64> {
     app.db.library_size()
+}
+#[tauri::command]
+pub fn library_videos(app: S) -> Result<Vec<Value>> {
+    app.db.library_videos()
+}
+#[tauri::command]
+pub fn watched_list(app: S) -> Result<serde_json::Map<String, Value>> {
+    app.db.watched()
+}
+#[tauri::command]
+pub fn watched_set(app: S, video_id: String, at: f64, length: f64) -> Result<()> {
+    if !valid_id(&video_id) || !(at >= 0.0 && length > 0.0) {
+        return Err(AppError::new("data", "That is not a place in a video."));
+    }
+    app.db.set_watched(&video_id, at.min(length), length)
 }
 #[tauri::command]
 pub fn highlights_list(app: S, video_id: Option<String>) -> Result<Vec<Highlight>> {

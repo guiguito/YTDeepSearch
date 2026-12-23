@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KeyStatus, Model, Settings } from '@/types';
 import { backend, errorMessage } from './backend';
+import { loadWatched } from './watched';
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './models';
 
 interface AppState {
@@ -68,7 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const s = await backend.settings();
       setSettings(s);
-      await Promise.all([refreshKey(), refreshCost()]);
+      await Promise.all([refreshKey(), refreshCost(), loadWatched()]);
     } catch (e) {
       setFatal(errorMessage(e));
     }

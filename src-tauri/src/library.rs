@@ -163,6 +163,36 @@ impl Db {
         Ok(self.lock().query_row("SELECT COUNT(*) FROM transcripts", [], |r| r.get(0))?)
     }
 
+    /// Every video with a transcript, latest first. Only what a list needs.
+    pub fn library_videos(&self) -> Result<Vec<Value>> {
+        let c = self.lock();
+        let mut s = c.prepare_cached("SELECT video_id, json_remove(video, '$.description', '$.chapters', '$.replayed') FROM transcripts ORDER BY fetched_at DESC, rowid DESC")?;
+        let v = s.query_map([], |r| Ok(video_or_stub(json(r, 1)?, &r.get::<_, String>(0)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+    /// What YouTube says about a video with a transcript. None without one.
+    pub fn details(&self, video_id: &str) -> Result<Option<Value>> {
+        Ok(self.lock().query_row("SELECT video FROM transcripts WHERE video_id = ?1", [video_id], |r| json(r, 0)).optional()?)
+    }
+    pub fn set_details(&self, video_id: &str, video: &Value) -> Result<()> {
+        self.lock().execute("UPDATE transcripts SET video = ?2 WHERE video_id = ?1", params![video_id, video.to_string()])?;
+        Ok(())
+    }
+
+    // --- how far each video was watched ---
+
+    /// By video id: `at` of `length` seconds.
+    pub fn watched(&self) -> Result<Map<String, Value>> {
+        let c = self.lock();
+        let mut s = c.prepare_cached("SELECT video_id, at, length FROM watched")?;
+        let v = s.query_map([], |r| Ok((r.get(0)?, json!({ "at": r.get::<_, f64>(1)?, "length": r.get::<_, f64>(2)? }))))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+    pub fn set_watched(&self, video_id: &str, at: f64, length: f64) -> Result<()> {
+        self.lock().execute("INSERT OR REPLACE INTO watched (video_id, at, length, updated_at) VALUES (?1, ?2, ?3, ?4)", params![video_id, at, length, now()])?;
+        Ok(())
+    }
+
     // --- highlights ---
 
     pub fn highlights(&self, video_id: Option<&str>) -> Result<Vec<Highlight>> {
@@ -370,6 +400,25 @@ mod tests {
         assert_eq!((again.id.as_str(), again.note.as_str(), again.video["title"].as_str()), (h.id.as_str(), "why it matters", Some("a")));
         db.delete_highlight(&h.id).unwrap();
         assert!(db.highlights(None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn details_can_be_added_later_without_touching_the_words() {
+        let db = Db::memory();
+        save(&db, "a", &["hello there"]);
+        db.set_details("a", &json!({"id": "a", "title": "A", "description": "long", "chapters": [{"start": 1, "title": "c"}], "replayed": [1]})).unwrap();
+        assert_eq!(db.library_videos().unwrap(), [json!({"id": "a", "title": "A"})]);
+        assert_eq!(db.details("a").unwrap().unwrap()["chapters"][0]["title"], "c");
+        assert_eq!(db.details("b").unwrap(), None);
+        assert_eq!(db.search_library("hello", false, None, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn remembers_the_last_place_in_each_video() {
+        let db = Db::memory();
+        db.set_watched("a", 10.0, 100.0).unwrap();
+        db.set_watched("a", 42.5, 100.0).unwrap();
+        assert_eq!(Value::Object(db.watched().unwrap()), json!({"a": {"at": 42.5, "length": 100.0}}));
     }
 
     #[test]

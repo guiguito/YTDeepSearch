@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
-import { ChartColumn, FileText, FolderOpen, Home, MessageCircleQuestion, Loader2, Rss, Settings, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ChartColumn, FileText, FolderOpen, Home, MessageCircleQuestion, Loader2, Rss, Search, Settings, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/lib/app';
 import { usd } from '@/lib/format';
 import { newVideos, useJobs } from '@/lib/jobs';
 import { cn } from '@/lib/utils';
+import { Palette } from './Palette';
 import { Setup } from './Setup';
 import { Logo, Notice } from './ui/misc';
 
@@ -21,6 +22,9 @@ const NAV: [string, string, LucideIcon][] = [
   ['/settings', 'Settings', Settings],
 ];
 
+/** Only ever drawn in the browser, after the data is ready. */
+const MOD = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl ';
+
 export function Shell({ children }: { children: ReactNode }) {
   const { ready, fatal, settings, monthCost } = useApp();
   const { follows, research, writing } = useJobs();
@@ -28,11 +32,19 @@ export function Shell({ children }: { children: ReactNode }) {
   const busy: Record<string, boolean> = { '/': !!research?.running, '/ask': !!writing.answer, '/following': !!writing.brief, '/library': !!writing.highlights };
   const path = usePathname().replace(/\/$/, '') || '/';
   const router = useRouter();
+  const [finding, setFinding] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-      const target = e.key === ',' ? '/settings' : e.key === 'n' || e.key === 'k' ? '/' : NAV[Number(e.key) - 1]?.[0];
+      if (e.key === 'k') {
+        e.preventDefault();
+        // Over another window it would leave two open at once. Its own closes. One fading out does not count.
+        if (!document.querySelector(':is([role=dialog], [role=alertdialog])[data-state=open]')) setFinding(true);
+        else setFinding(false);
+        return;
+      }
+      const target = e.key === ',' ? '/settings' : e.key === 'n' ? '/' : NAV[Number(e.key) - 1]?.[0];
       if (!target) return;
       e.preventDefault();
       // Fields save when left, and navigating away does not count as leaving.
@@ -55,10 +67,13 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full print:block">
       <nav aria-label="Main" className="no-print flex w-52 shrink-0 flex-col border-r bg-surface p-3">
-        <Link href="/" className="mb-5 flex items-center gap-2.5 rounded-md px-2 py-1.5">
+        <Link href="/" className="mb-3 flex items-center gap-2.5 rounded-md px-2 py-1.5">
           <Logo className="size-9" />
           <span className="text-[0.95rem] leading-tight font-semibold tracking-tight">YT DeepSearch</span>
         </Link>
+        <button type="button" aria-keyshortcuts="Meta+K Control+K" onClick={() => setFinding(true)} className="mb-3 flex h-9 items-center gap-2.5 rounded-md border border-input bg-background px-3 text-muted-foreground hover:text-foreground">
+          <Search className="size-4" aria-hidden />Find<kbd aria-hidden className="ml-auto font-sans text-xs">{MOD}K</kbd>
+        </button>
         <ul className="space-y-0.5">
           {NAV.map(([href, label, Icon]) => (
             <li key={href}>
@@ -86,6 +101,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
       </nav>
       <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+      <Palette open={finding} onOpenChange={setFinding} />
     </div>
   );
 }

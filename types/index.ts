@@ -12,6 +12,21 @@ export interface Video {
   /** Epoch ms. Approximate in search results, exact once the transcript is read. */
   publishedAt?: number | null;
   url: string;
+  /** Absent when nobody looked, empty when the video has none. */
+  chapters?: Chapter[];
+  /** How often each hundredth of the video is replayed, from 0 to 1. */
+  replayed?: number[];
+}
+
+export interface Chapter { start: number; title: string }
+
+/** Seconds. */
+export interface Watched { at: number; length: number }
+
+export interface Filters {
+  length: '' | 'short' | 'medium' | 'long';
+  date: '' | 'week' | 'month' | 'year';
+  sort: '' | 'views' | 'newest';
 }
 
 export interface SelectedVideo extends Video {

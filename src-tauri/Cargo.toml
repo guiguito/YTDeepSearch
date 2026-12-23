@@ -3,7 +3,7 @@ name = "yt-deepsearch"
 version = "0.0.0" # The app version is in package.json.
 description = "Learn from YouTube, locally."
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.90"
 
 [lib]
 name = "yds_lib"
@@ -38,6 +38,10 @@ whisper-rs = "0.16"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "0.16", features = ["metal"] }
+mac-usernotifications = "0.3"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+notify-rust = "4.19"
 
 [dev-dependencies]
 wiremock = "0.6"
