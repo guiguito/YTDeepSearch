@@ -7,13 +7,16 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Stdio,
-    sync::RwLock,
-    time::Duration,
+    sync::{OnceLock, RwLock},
+    time::{Duration, Instant},
 };
-use tokio::{process::Command, sync::Semaphore};
+use tokio::{process::Command, sync::{Mutex, Semaphore}};
 
 const RELEASES: &str = "https://github.com/yt-dlp/yt-dlp/releases";
 const TIMEOUT: Duration = Duration::from_secs(60);
+const DAY: Duration = Duration::from_secs(86_400);
+/// How often failures may make it look for a newer copy.
+const LOOK_AGAIN: Duration = Duration::from_secs(3600);
 
 #[cfg(target_os = "macos")]
 const BUILD: (&str, &str) = ("yt-dlp_macos.zip", "yt-dlp_macos");
@@ -51,10 +54,16 @@ pub struct Transcript {
 pub struct YtDlp {
     /// Folder shipped with the app.
     bundled: PathBuf,
-    /// Newer copies downloaded by the user, one folder per version.
+    /// Newer copies downloaded since, one folder per version.
     updates: PathBuf,
     exe: RwLock<PathBuf>,
     slots: Semaphore,
+    http: reqwest::Client,
+    releases: String,
+    /// Held during an update, so there is one at a time. When it last looked for one.
+    looked: Mutex<Option<Instant>>,
+    /// Told when someone waits for an update: true as it starts, false once it is over.
+    pub on_wait: OnceLock<Box<dyn Fn(bool) + Send + Sync>>,
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -294,10 +303,15 @@ pub fn parse_json3(v: &Value) -> Vec<Segment> {
         .collect()
 }
 
+const FAILED: &str = "YouTube could not be read. It may have changed something: the app gets a corrected reader by itself as soon as there is one.";
+
 fn explain(stderr: &str) -> AppError {
     let line = stderr.lines().rev().find(|l| l.contains("ERROR")).unwrap_or(stderr.lines().last().unwrap_or("")).trim();
     let has = |needles: &[&str]| needles.iter().any(|n| stderr.contains(n));
-    if has(&["429", "Too Many Requests", "confirm you’re not a bot", "confirm you're not a bot"]) {
+    if has(&["Requested format is not available"]) {
+        // Not the video's fault: a copy that is out of date finds no formats.
+        AppError::new("ytdlp", FAILED)
+    } else if has(&["429", "Too Many Requests", "confirm you’re not a bot", "confirm you're not a bot"]) {
         AppError::new("youtube_busy", "YouTube is limiting requests from your connection. Wait a few minutes and try again.")
     } else if has(&["Failed to resolve", "getaddrinfo", "Network is unreachable", "Connection refused", "timed out", "No route to host"]) {
         AppError::new("network", "Could not reach YouTube. Check your internet connection.")
@@ -307,7 +321,7 @@ fn explain(stderr: &str) -> AppError {
         AppError::new("video_unavailable", "This video is age-restricted, so its captions can't be read.")
     } else {
         let detail: String = line.trim_start_matches("ERROR:").trim().chars().take(200).collect();
-        AppError::new("ytdlp", format!("YouTube reader failed: {detail}. Updating it in Settings often fixes this."))
+        AppError::new("ytdlp", format!("{FAILED} It said: {detail}"))
     }
 }
 
@@ -318,13 +332,26 @@ fn version_in(dir: &Path) -> Option<String> {
 
 impl YtDlp {
     pub fn new(bundled: PathBuf, updates: PathBuf) -> Self {
-        let me = Self { bundled, updates, exe: RwLock::default(), slots: Semaphore::new(4) };
+        let me = Self { bundled, updates, ..Self::with_exe(PathBuf::new()) };
         me.select();
         me
     }
     /// For tests and debugging: always run this executable.
     pub fn with_exe(exe: PathBuf) -> Self {
-        Self { bundled: PathBuf::new(), updates: PathBuf::new(), exe: RwLock::new(exe), slots: Semaphore::new(4) }
+        Self {
+            bundled: PathBuf::new(),
+            updates: PathBuf::new(),
+            exe: RwLock::new(exe),
+            slots: Semaphore::new(4),
+            http: reqwest::Client::new(),
+            releases: RELEASES.into(),
+            looked: Mutex::default(),
+            on_wait: OnceLock::new(),
+        }
+    }
+    /// A copy given for a test is never replaced.
+    fn fixed(&self) -> bool {
+        self.updates.as_os_str().is_empty()
     }
 
     /// Uses the newest copy: a downloaded update, or the bundled one after an app upgrade.
@@ -340,19 +367,32 @@ impl YtDlp {
     }
 
     fn exe(&self) -> PathBuf {
-        self.exe.read().unwrap_or_else(|e| e.into_inner()).clone()
+        let current = || self.exe.read().unwrap_or_else(|e| e.into_inner()).clone();
+        // The app and an assistant share the downloads, and either may have replaced this copy.
+        if !self.fixed() && !current().exists() {
+            self.select();
+        }
+        current()
     }
 
     async fn run(&self, args: &[&str]) -> Result<Vec<u8>> {
         self.run_for(args, TIMEOUT).await
     }
+    /// A failure that is not YouTube's or the network's usually means this copy is out of date.
     async fn run_for(&self, args: &[&str], limit: Duration) -> Result<Vec<u8>> {
+        let exe = self.exe();
+        match self.run_once(args, limit).await {
+            Err(e) if e.code == "ytdlp" && self.renew(&exe).await => self.run_once(args, limit).await,
+            r => r,
+        }
+    }
+    async fn run_once(&self, args: &[&str], limit: Duration) -> Result<Vec<u8>> {
         let _slot = self.slots.acquire().await.map_err(|_| AppError::new("ytdlp", "The app is closing."))?;
         run_exe(&self.exe(), args, limit).await
     }
 
     pub async fn version(&self) -> Result<String> {
-        Ok(String::from_utf8_lossy(&self.run(&["--version"]).await?).trim().into())
+        Ok(String::from_utf8_lossy(&self.run_once(&["--version"], TIMEOUT).await?).trim().into())
     }
 
     pub async fn search(&self, query: &str, offset: usize, limit: usize, filters: &Filters) -> Result<Vec<Value>> {
@@ -441,9 +481,9 @@ impl YtDlp {
         })
     }
 
-    pub async fn latest(&self, http: &reqwest::Client) -> Result<String> {
+    async fn latest(&self) -> Result<String> {
         // The web redirect carries the tag and, unlike the API, is not rate limited.
-        let res = http.get(format!("{RELEASES}/latest")).timeout(Duration::from_secs(20)).send().await?.error_for_status()?;
+        let res = self.http.get(format!("{}/latest", self.releases)).timeout(Duration::from_secs(20)).send().await?.error_for_status()?;
         let tag = res.url().path().rsplit('/').next().unwrap_or("").to_string();
         if tag.len() < 10 || !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
             return Err(AppError::new("update", "Could not read the latest version."));
@@ -451,13 +491,62 @@ impl YtDlp {
         Ok(tag)
     }
 
+    pub async fn update(&self) -> Result<String> {
+        let mut looked = self.looked.lock().await;
+        *looked = Some(Instant::now());
+        self.fetch_latest().await
+    }
+    /// Once a day. Being offline is no reason to say anything: it tries again at the next occasion.
+    pub async fn freshen(&self) {
+        let mark = self.updates.join(".checked");
+        let recent = fs::metadata(&mark).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < DAY));
+        if !self.fixed() && !recent && self.update().await.is_ok() {
+            let _ = fs::create_dir_all(&self.updates).and_then(|_| fs::write(mark, ""));
+        }
+    }
+    /// After `failed` could not do its work: true if there is now another copy to try.
+    async fn renew(&self, failed: &Path) -> bool {
+        if self.fixed() {
+            return false;
+        }
+        let tell = |waiting| if let Some(f) = self.on_wait.get() { f(waiting) };
+        let mut looked = match self.looked.try_lock() {
+            Ok(l) => l,
+            // The daily look, or someone else's failure, is fetching it already.
+            Err(_) => {
+                tell(true);
+                let l = self.looked.lock().await;
+                tell(false);
+                l
+            }
+        };
+        if self.exe() != failed {
+            return true;
+        }
+        if looked.is_some_and(|t| t.elapsed() < LOOK_AGAIN) {
+            return false;
+        }
+        *looked = Some(Instant::now());
+        tell(true);
+        let done = self.fetch_latest().await;
+        tell(false);
+        done.is_ok() && self.exe() != failed
+    }
+    /// Removes the copies that are no longer used, about 130 MB each. Only at the start, when none can be running.
+    pub fn tidy(&self) {
+        let used = self.exe();
+        for e in fs::read_dir(&self.updates).into_iter().flatten().flatten().filter(|e| e.path().is_dir() && !used.starts_with(e.path())) {
+            let _ = fs::remove_dir_all(e.path());
+        }
+    }
+
     /// Downloads, verifies and tries the latest release before switching to it.
-    pub async fn update(&self, http: &reqwest::Client) -> Result<String> {
-        let tag = self.latest(http).await?;
+    async fn fetch_latest(&self) -> Result<String> {
+        let tag = self.latest().await?;
         if self.version().await.is_ok_and(|v| v >= tag) {
             return Ok(tag);
         }
-        let get = |name: &str| http.get(format!("{RELEASES}/download/{tag}/{name}")).timeout(Duration::from_secs(300)).send();
+        let get = |name: &str| self.http.get(format!("{}/download/{tag}/{name}", self.releases)).timeout(Duration::from_secs(300)).send();
         let sums = get("SHA2-256SUMS").await?.error_for_status()?.text().await?;
         let archive = get(BUILD.0).await?.error_for_status()?.bytes().await?;
         verify(&archive, &sums, BUILD.0)?;
@@ -479,10 +568,6 @@ impl YtDlp {
         }
         fs::rename(staging.keep(), &dest)?;
         self.select();
-        // Older downloads are dead weight (about 130 MB each). One still in use just stays until next time.
-        for e in fs::read_dir(&self.updates)?.flatten().filter(|e| e.path() != dest) {
-            let _ = fs::remove_dir_all(e.path());
-        }
         Ok(tag)
     }
 }
@@ -654,6 +739,7 @@ mod tests {
             ("ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests", "youtube_busy"),
             ("ERROR: [youtube] x: Private video. Sign in", "video_unavailable"),
             ("ERROR: Failed to resolve 'www.youtube.com'", "network"),
+            ("ERROR: [youtube] x: Requested format is not available. Use --list-formats", "ytdlp"),
             ("ERROR: something new", "ytdlp"),
         ] {
             assert_eq!(explain(s).code, code, "{s}");
@@ -679,5 +765,100 @@ mod tests {
         assert_eq!(YtDlp::new(b.clone(), u.clone()).exe(), u.join("b").join(BUILD.1));
         fs::remove_dir_all(u.join("b")).unwrap();
         assert_eq!(YtDlp::new(b.clone(), u).exe(), b.join(BUILD.1));
+    }
+
+    #[cfg(unix)]
+    mod updating {
+        use super::*;
+        use std::{io::Write, os::unix::fs::PermissionsExt, sync::{Arc, atomic::{AtomicUsize, Ordering}}};
+        use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
+
+        /// Stands in for yt-dlp. Every run is written down beside it.
+        fn script(version: &str, works: bool) -> String {
+            let answer = if works { "echo '{\"id\":\"dQw4w9WgXcQ\",\"title\":\"t\",\"duration\":60}'" } else { "echo 'ERROR: Unable to extract something' >&2; exit 1" };
+            format!("#!/bin/sh\ncase \"$*\" in *--version*) echo {version}; exit;; esac\n{answer}\n")
+        }
+        async fn github(tag: &str, works: bool) -> MockServer {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+            zip.start_file(BUILD.1, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(script(tag, works).as_bytes()).unwrap();
+            let zip = zip.finish().unwrap().into_inner();
+            let sum: String = Sha256::digest(&zip).iter().map(|b| format!("{b:02x}")).collect();
+            let s = MockServer::start().await;
+            let ok = |body: Vec<u8>| ResponseTemplate::new(200).set_body_bytes(body);
+            Mock::given(path("/latest")).respond_with(ResponseTemplate::new(302).insert_header("location", format!("/tag/{tag}").as_str())).mount(&s).await;
+            Mock::given(path(format!("/tag/{tag}"))).respond_with(ok(vec![])).mount(&s).await;
+            Mock::given(path(format!("/download/{tag}/SHA2-256SUMS"))).respond_with(ok(format!("{sum}  {}\n", BUILD.0).into_bytes())).mount(&s).await;
+            Mock::given(path(format!("/download/{tag}/{}", BUILD.0))).respond_with(ok(zip)).mount(&s).await;
+            s
+        }
+        fn shipped(dir: &Path, server: &MockServer, works: bool) -> YtDlp {
+            let b = dir.join("bundled");
+            fs::create_dir_all(&b).unwrap();
+            fs::write(b.join("VERSION"), "2026.01.01").unwrap();
+            fs::write(b.join(BUILD.1), script("2026.01.01", works)).unwrap();
+            fs::set_permissions(b.join(BUILD.1), fs::Permissions::from_mode(0o755)).unwrap();
+            YtDlp { releases: server.uri(), ..YtDlp::new(b, dir.join("updates")) }
+        }
+        async fn asked(s: &MockServer, end: &str) -> usize {
+            s.received_requests().await.unwrap().iter().filter(|r| r.url.path().ends_with(end)).count()
+        }
+
+        #[tokio::test]
+        async fn a_failure_fetches_the_new_copy_and_tries_again() {
+            let d = tempfile::tempdir().unwrap();
+            let s = github("2026.02.02", true).await;
+            let y = shipped(d.path(), &s, false);
+            let told = Arc::new(AtomicUsize::new(0));
+            let t = told.clone();
+            let _ = y.on_wait.set(Box::new(move |_| { t.fetch_add(1, Ordering::SeqCst); }));
+            // Several at once, as when the captions of a whole selection are read.
+            let (a, b, c) = tokio::join!(y.video("dQw4w9WgXcQ"), y.video("dQw4w9WgXcQ"), y.video("dQw4w9WgXcQ"));
+            assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+            assert_eq!((asked(&s, BUILD.0).await, told.load(Ordering::SeqCst)), (1, 6), "downloaded once, and each was told as it began and ended");
+            assert_eq!(y.version().await.unwrap(), "2026.02.02");
+        }
+
+        #[tokio::test]
+        async fn a_failure_no_update_can_fix_is_reported_without_asking_each_time() {
+            let d = tempfile::tempdir().unwrap();
+            let s = github("2026.01.01", false).await;
+            let y = shipped(d.path(), &s, false);
+            for _ in 0..3 {
+                let e = y.video("dQw4w9WgXcQ").await.unwrap_err();
+                assert!(e.code == "ytdlp" && e.message.contains("Unable to extract something"), "{e}");
+            }
+            assert_eq!((asked(&s, "/latest").await, asked(&s, BUILD.0).await), (1, 0));
+        }
+
+        #[tokio::test]
+        async fn looks_once_a_day_and_clears_old_copies_at_the_start() {
+            let d = tempfile::tempdir().unwrap();
+            let s = github("2026.02.02", true).await;
+            let y = shipped(d.path(), &s, true);
+            let old = d.path().join("updates/2026.01.15");
+            fs::create_dir_all(&old).unwrap();
+            y.freshen().await;
+            y.freshen().await;
+            assert_eq!(asked(&s, "/latest").await, 1);
+            assert_eq!(y.version().await.unwrap(), "2026.02.02");
+            assert!(old.exists(), "a copy may still be running");
+            y.tidy();
+            assert!(!old.exists());
+            assert_eq!(y.version().await.unwrap(), "2026.02.02");
+            // Removed by another process: the one that came with the app still works.
+            fs::remove_dir_all(d.path().join("updates")).unwrap();
+            assert_eq!(y.version().await.unwrap(), "2026.01.01");
+        }
+
+        #[tokio::test]
+        async fn offline_changes_nothing() {
+            let d = tempfile::tempdir().unwrap();
+            let s = MockServer::start().await;
+            let y = shipped(d.path(), &s, true);
+            y.freshen().await;
+            assert!(!d.path().join("updates/.checked").exists(), "it tries again later");
+            assert_eq!(y.version().await.unwrap(), "2026.01.01");
+        }
     }
 }

@@ -8,6 +8,7 @@ import type { Settings as Values } from '@/types';
 import { Assistants } from '@/components/Assistants';
 import { KeyForm } from '@/components/KeyForm';
 import { ModelPicker } from '@/components/ModelPicker';
+import { AutomaticBackups, RecentlyDeleted } from '@/components/Safety';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -36,6 +37,8 @@ export default function Settings() {
   const router = useRouter();
   const [replacing, setReplacing] = useState(false);
   const [confirm, setConfirm] = useState<'key' | 'restore' | null>(null);
+  /** An automatic backup to restore, or none to choose a file. */
+  const [backup, setBackup] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const info = useLoad(() => (key.present ? backend.keyInfo() : Promise.resolve(null)), [key.present, key.hint]);
   const version = useLoad(() => backend.ytdlpVersion(), []);
@@ -102,7 +105,7 @@ export default function Settings() {
         </Field>
       </Section>
 
-      <Section title="YouTube reader" description="yt-dlp, the tool that searches YouTube and reads captions. Update it if either stops working.">
+      <Section title="YouTube reader" description="yt-dlp, the tool that searches YouTube and reads captions. The app keeps it up to date, and gets the latest one when something fails.">
         <div className="flex items-center gap-3">
           <p className="flex-1">{version.error ?? (version.data ? `Version ${version.data}` : 'Checking version')}</p>
           <Button variant="outline" size="sm" disabled={updating} onClick={() => {
@@ -135,9 +138,11 @@ export default function Settings() {
       <Section title="Your data" description="Projects, documents, images and costs live only on this computer.">
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => void run(async () => (await backend.createBackup(`yt-deepsearch-backup-${new Date().toLocaleDateString('sv')}.zip`)) && 'Backup saved', 'The backup was not saved')}>Save a backup</Button>
-          <Button variant="outline" onClick={() => setConfirm('restore')}>Restore a backup</Button>
+          <Button variant="outline" onClick={() => { setBackup(null); setConfirm('restore'); }}>Restore from a file</Button>
         </div>
         <p className="text-xs text-muted-foreground">A backup is one file with everything except your OpenRouter key.</p>
+        <AutomaticBackups onRestore={(name) => { setBackup(name); setConfirm('restore'); }} />
+        <RecentlyDeleted />
       </Section>
 
       <Section title="Keyboard" description="Use Ctrl instead of Cmd on Windows and Linux.">
@@ -167,10 +172,11 @@ export default function Settings() {
         open={confirm === 'restore'}
         onOpenChange={(o) => !o && setConfirm(null)}
         title="Replace everything with a backup?"
-        description="All projects, documents and costs now in the app are replaced by those in the backup. Save a backup first if you want to keep them."
-        confirmLabel="Choose a backup"
+        description="All projects, documents and costs now in the app are replaced by those in the backup. What you have now is kept first, among the automatic backups."
+        confirmLabel={backup ? 'Restore' : 'Choose a file'}
         onConfirm={() => run(async () => {
-          if (!(await backend.restoreBackup())) return false;
+          if (backup) await backend.restoreSaved(backup);
+          else if (!(await backend.restoreBackup())) return false;
           ws.stopWork();
           ws.close();
           await Promise.all([reload(), reloadFollows()]);

@@ -1,6 +1,7 @@
 mod assistants;
 mod backup;
 mod commands;
+mod connect;
 mod db;
 mod error;
 mod example;
@@ -11,10 +12,11 @@ mod openrouter;
 mod player;
 mod secrets;
 mod speech;
+mod trash;
 mod ytdlp;
 
-use std::{collections::HashMap, env, fs, path::PathBuf, sync::Mutex};
-use tauri::Manager;
+use std::{collections::HashMap, env, fs, path::PathBuf, sync::Mutex, time::Duration};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio_util::sync::CancellationToken;
 
 pub struct App {
@@ -24,6 +26,9 @@ pub struct App {
     pub ytdlp: ytdlp::YtDlp,
     pub speech: speech::Speech,
     pub images: PathBuf,
+    pub backups: PathBuf,
+    /// Why the last backup by itself failed.
+    pub backup_error: Mutex<Option<String>>,
     /// Address of the page that plays videos. None if it could not start; videos then open in the browser.
     pub player: Option<String>,
     pub running: Mutex<HashMap<String, CancellationToken>>,
@@ -49,6 +54,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         Some(exe) => ytdlp::YtDlp::with_exe(exe.into()),
         None => ytdlp::YtDlp::new(app.path().resource_dir()?.join("yt-dlp"), data.join("yt-dlp")),
     };
+    let handle = app.handle().clone();
+    let _ = ytdlp.on_wait.set(Box::new(move |waiting| {
+        let _ = handle.emit("reader-update", waiting);
+    }));
+    ytdlp.tidy();
     app.manage(App {
         db: db::Db::open(&data.join("data.db"))?,
         keys,
@@ -56,10 +66,40 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ytdlp,
         speech: speech::Speech::new(data.join("speech")),
         images,
+        backups: data.join("backups"),
+        backup_error: Mutex::default(),
         player: player::serve().ok(),
         running: Mutex::default(),
     });
+    tauri::async_runtime::spawn(tend(app.handle().clone()));
     Ok(())
+}
+
+/// Daily chores, for as long as the app is open. Looked at every hour, because computers sleep.
+async fn tend(handle: AppHandle) {
+    loop {
+        let h = handle.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || h.state::<App>().keep_safe()).await;
+        handle.state::<App>().ytdlp.freshen().await;
+        tokio::time::sleep(Duration::from_secs(3600)).await;
+    }
+}
+
+impl App {
+    fn keep_safe(&self) {
+        let made = backup::keep(&self.db, &self.images, &self.backups, backup::DAILY);
+        if matches!(made, Ok(Some(_))) {
+            backup::prune(&self.backups, backup::DAILY);
+        }
+        *self.backup_error.lock().unwrap_or_else(|e| e.into_inner()) = made.err().map(|e| e.message);
+        let _ = self.forget_deleted(false);
+    }
+    pub fn forget_deleted(&self, everything: bool) -> error::Result<()> {
+        for f in self.db.forget_deleted(everything)? {
+            let _ = fs::remove_file(self.images.join(f));
+        }
+        Ok(())
+    }
 }
 
 /// Once: it holds the whole interface.
@@ -122,6 +162,9 @@ pub fn run() {
             commands::content_save,
             commands::content_rename,
             commands::content_delete,
+            commands::deleted_list,
+            commands::deleted_restore,
+            commands::deleted_empty,
             commands::image_set_cover,
             commands::image_delete,
             commands::image_export,
@@ -169,6 +212,10 @@ pub fn run() {
             commands::assistant_launch,
             commands::assistant_log,
             commands::outside_changes,
+            commands::assistant_connections,
+            commands::assistant_connect,
+            commands::backups_list,
+            commands::backup_restore_saved,
             commands::backup_create,
             commands::backup_restore,
         ])

@@ -20,6 +20,10 @@ export interface Options {
   misheard?: boolean;
   /** What YouTube says about every video: chapters, what is replayed. */
   details?: Record<string, unknown>;
+  /** Backups the app made by itself. */
+  backups?: Record<string, unknown>[];
+  /** Claude Desktop is on this computer. */
+  desktop?: boolean;
   /** The app runs from a disk image. */
   temporary?: boolean;
   /** Notifications are shown, as if another app were in front. The user clicks them. */
@@ -34,7 +38,8 @@ function install(o: Options) {
     contents: [] as Row[], searches: [] as string[], usage: [] as Row[], opened: [] as string[], files: [] as Row[], seq: 0, requests: [] as Row[],
     notesDir: null as string | null, notes: [] as Row[], copied: [] as Row[],
     kept: {} as Row, highlights: [] as Row[], follows: [] as Row[], local: [] as string[],
-    outside: 1, activity: [] as Row[], watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
+    outside: 1, activity: [] as Row[], trash: [] as Row[], backups: o.backups ?? [] as Row[], restored: [] as string[],
+    connections: [{ client: 'claude-code', found: true, setup: 'none', seen: null }, { client: 'claude-desktop', found: o.desktop ?? true, setup: 'none', seen: null }] as Row[], watched: {} as Row, notified: [] as Row[], searched: [] as Row[],
   };
   const stored = sessionStorage.getItem('fake');
   const db: typeof fresh = stored ? JSON.parse(stored) : fresh;
@@ -62,6 +67,8 @@ function install(o: Options) {
     db.usage.unshift({ id: id(), createdAt: Date.now(), kind: 'text', feature, model: db.settings.textModel ?? models[0].id, provider: 'Acme', projectId, projectName: null, generationId: 'gen-1', promptTokens: 1000, completionTokens: 200, reasoningTokens: 0, cachedTokens: 0, cost, durationMs: 1200, status, error: null, ...extra });
   if (!stored && o.spent) log('chat', o.spent);
 
+  /** Moves `rows` out of the way, to be put back by `deleted_restore`. */
+  const trash = (kind: string, title: string, rows: Row) => { const t = { id: id(), kind, title, deletedAt: Date.now(), rows }; db.trash.unshift(t); return t.id; };
   const answers: Record<string, (r: Row) => string> = {
     'search planning': () => JSON.stringify([{ query: 'sourdough starter', reason: 'How to begin' }, { query: 'sourdough baking', reason: 'The oven part' }]),
     'related searches': () => JSON.stringify([{ query: 'rye bread', reason: 'Another grain' }]),
@@ -147,11 +154,21 @@ function install(o: Options) {
       return p;
     },
     project_update: ({ id: i, patch }) => void Object.assign(find(db.projects, i), patch),
-    project_delete: ({ id: i }) => {
+    project_delete: ({ id: i, forget }) => {
+      const back = forget || i === 'example' ? null : trash('project', find(db.projects, i).name, { projects: db.projects.filter((p) => p.id === i), messages: db.messages.filter((m) => m.projectId === i) });
       db.projects = db.projects.filter((p) => p.id !== i);
       db.messages = db.messages.filter((m) => m.projectId !== i);
       db.contents.forEach((c) => { if (c.projectId === i) c.projectId = null; });
+      return back;
     },
+    deleted_list: () => db.trash,
+    deleted_restore: ({ id: i }) => {
+      const { rows } = find(db.trash, i);
+      db.projects.push(...rows.projects ?? []); db.messages.push(...rows.messages ?? []); db.contents.unshift(...rows.contents ?? []);
+      for (const m of rows.images ?? []) find(db.contents, m.contentId).images.push(m);
+      db.trash = db.trash.filter((t) => t.id !== i);
+    },
+    deleted_empty: () => void (db.trash = []),
     example_add: () => {
       if (!db.projects.some((p) => p.id === 'example')) {
         const videos = [video(1, 'NASA'), video(2, 'NASA')];
@@ -165,7 +182,11 @@ function install(o: Options) {
     },
     messages_list: ({ projectId }) => db.messages.filter((m) => m.projectId === projectId),
     message_add: ({ message }) => { const m = { ...message, id: id(), createdAt: Date.now() }; db.messages.push(m); return m; },
-    messages_clear: ({ projectId }) => void (db.messages = db.messages.filter((m) => m.projectId !== projectId)),
+    messages_clear: ({ projectId }) => {
+      const back = trash('chat', projectName(projectId) ?? '', { messages: db.messages.filter((m) => m.projectId === projectId) });
+      db.messages = db.messages.filter((m) => m.projectId !== projectId);
+      return back;
+    },
     contents_list: ({ projectId }) => db.contents.filter((c) => !projectId || c.projectId === projectId).map(full),
     content_get: ({ id: i }) => full(find(db.contents, i)),
     content_create: ({ content }) => {
@@ -181,9 +202,15 @@ function install(o: Options) {
       return full(c);
     },
     content_rename: ({ id: i, title }) => void (find(db.contents, i).title = title),
-    content_delete: ({ id: i }) => void (db.contents = db.contents.filter((c) => c.id !== i)),
+    content_delete: ({ id: i }) => { const c = find(db.contents, i); db.contents = db.contents.filter((x) => x !== c); return trash('document', c.title, { contents: [c] }); },
     image_set_cover: ({ contentId, imageId }) => void (find(db.contents, contentId).coverId = imageId),
-    image_delete: ({ id: i }) => db.contents.forEach((c) => { c.images = c.images.filter((m: Row) => m.id !== i); if (c.coverId === i) c.coverId = c.images[0]?.id ?? null; }),
+    image_delete: ({ id: i }) => {
+      const c = db.contents.find((x) => x.images.some((m: Row) => m.id === i))!;
+      const back = trash('illustration', c.title, { images: c.images.filter((m: Row) => m.id === i) });
+      c.images = c.images.filter((m: Row) => m.id !== i);
+      if (c.coverId === i) c.coverId = c.images[0]?.id ?? null;
+      return back;
+    },
     image_export: ({ name }) => { db.files.push({ name: `${name}.png` }); return true; },
     searches_list: () => db.searches,
     searches_clear: () => void (db.searches = []),
@@ -257,6 +284,8 @@ function install(o: Options) {
     ytdlp_update: () => '2026.12.12',
     assistant_launch: () => ({ command: "/Applications/YT DeepSearch.app/Contents/MacOS/yt-deepsearch", lasting: !o.temporary }),
     assistant_log: ({ limit }) => db.activity.slice(0, limit),
+    assistant_connections: () => db.connections,
+    assistant_connect: ({ client, on }) => { const c = db.connections.find((x) => x.client === client)!; c.setup = on ? 'added' : 'none'; c.seen = null; },
     outside_changes: () => db.outside,
     'plugin:app|version': () => '1.2.3',
     licenses_open: () => void db.opened.push('LICENSES.txt'),
@@ -272,6 +301,11 @@ function install(o: Options) {
     print_page: () => void db.files.push({ name: 'print' }),
     backup_create: ({ name }) => { db.files.push({ name }); return true; },
     backup_restore: () => true,
+    backups_list: () => ({ saved: db.backups, error: null }),
+    backup_restore_saved: ({ name }) => void db.restored.push(name),
+    // Events: the test sends them with `emit`.
+    'plugin:event|listen': ({ event, handler }) => { listeners.push({ event, handler }); return listeners.length; },
+    'plugin:event|unlisten': () => {},
     'plugin:opener|open_url': ({ url }) => void db.opened.push(url),
   };
 
@@ -281,10 +315,13 @@ function install(o: Options) {
     write: async ([item]: ClipboardItem[]) => { db.copied.push({ html: await (await item.getType('text/html')).text(), text: await (await item.getType('text/plain')).text() }); persist(); },
   } });
 
+  const listeners: Row[] = [];
   const callbacks = new Map<number, (m: unknown) => void>();
   let next = 1;
   Object.assign(window, {
     fake: db,
+    emit: (event: string, payload: unknown) => listeners.filter((l) => l.event === event).forEach((l) => callbacks.get(l.handler)?.({ event, id: 1, payload })),
+    __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
     __TAURI_INTERNALS__: {
       transformCallback: (cb: (m: unknown) => void) => { callbacks.set(next, cb); return next++; },
       unregisterCallback: (n: number) => callbacks.delete(n),

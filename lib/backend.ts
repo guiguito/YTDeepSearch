@@ -1,7 +1,8 @@
 // The only file that talks to the Rust core.
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import type {
-  Activity, Content, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Activity, Backups, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
   Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
@@ -81,23 +82,27 @@ export const backend = {
     call<Project>('project_create', { name, topic, videos }),
   updateProject: (id: string, patch: { name?: string; videos?: SelectedVideo[]; icebreakers?: Icebreaker[] }) =>
     call<void>('project_update', { id, patch }),
-  deleteProject: (id: string) => call<void>('project_delete', { id }),
+  /** Returns the id to bring it back with, like the other deletions. None for the example, or with `forget`. */
+  deleteProject: (id: string, forget = false) => call<string | null>('project_delete', { id, forget }),
 
   /** A finished project that needs no key. Returns its id, and adds it first if needed. */
   addExample: () => call<string>('example_add'),
 
   messages: (projectId: string) => call<Message[]>('messages_list', { projectId }),
   addMessage: (message: Omit<Message, 'id' | 'createdAt'>) => call<Message>('message_add', { message }),
-  clearMessages: (projectId: string) => call<void>('messages_clear', { projectId }),
+  clearMessages: (projectId: string) => call<string>('messages_clear', { projectId }),
 
   contents: (projectId?: string) => call<Content[]>('contents_list', { projectId }),
   content: (id: string) => call<Content>('content_get', { id }),
   createContent: (content: NewContent) => call<Content>('content_create', { content }),
   saveContent: (id: string, content: string, note: string) => call<Content>('content_save', { id, content, note }),
   renameContent: (id: string, title: string) => call<void>('content_rename', { id, title }),
-  deleteContent: (id: string) => call<void>('content_delete', { id }),
+  deleteContent: (id: string) => call<string>('content_delete', { id }),
+  deleted: () => call<Deleted[]>('deleted_list'),
+  bringBack: (id: string) => call<void>('deleted_restore', { id }),
+  emptyDeleted: () => call<void>('deleted_empty'),
   setCover: (contentId: string, imageId: string) => call<void>('image_set_cover', { contentId, imageId }),
-  deleteImage: (id: string) => call<void>('image_delete', { id }),
+  deleteImage: (id: string) => call<string>('image_delete', { id }),
   exportImage: (id: string, name: string) => call<boolean>('image_export', { id, name }),
   imageUrl: (image: Illustration) => convertFileSrc(image.file),
 
@@ -160,6 +165,11 @@ export const backend = {
   suggest: (query: string) => call<string[]>('youtube_suggest', { query }),
   ytdlpVersion: () => call<string>('ytdlp_version'),
   updateYtdlp: () => call<string>('ytdlp_update'),
+  /** Calls back when someone starts or stops waiting for a newer yt-dlp. Returns how to stop listening. */
+  onReaderUpdate(tell: (waiting: boolean) => void) {
+    const stop = listen<boolean>('reader-update', (e) => tell(e.payload));
+    return () => void stop.then((off) => off(), () => {});
+  },
   appVersion: () => call<string>('plugin:app|version'),
   openLicenses: () => call<void>('licenses_open'),
 
@@ -181,10 +191,15 @@ export const backend = {
   /** How an AI assistant starts this app as a server. `lasting`: false while it runs from somewhere temporary. */
   assistantLaunch: () => call<{ command: string; lasting: boolean }>('assistant_launch'),
   assistantLog: (limit: number) => call<Activity[]>('assistant_log', { limit }),
+  connections: () => call<Connection[]>('assistant_connections'),
+  connect: (client: Connection['client'], on: boolean) => call<void>('assistant_connect', { client, on }),
   /** A number that changes when something else, such as an assistant, wrote to the library. */
   outsideChanges: () => call<number>('outside_changes'),
   createBackup: (name: string) => call<boolean>('backup_create', { name }),
   restoreBackup: () => call<boolean>('backup_restore'),
+  /** Those the app made by itself. */
+  backups: () => call<Backups>('backups_list'),
+  restoreSaved: (name: string) => call<void>('backup_restore_saved', { name }),
   /** The system print dialog, which also saves as PDF. */
   print: () => call<void>('print_page'),
   /** Lets macOS ask whether this app may notify. */

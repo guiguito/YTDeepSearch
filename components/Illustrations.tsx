@@ -9,16 +9,15 @@ import { useApp } from '@/lib/app';
 import { backend, errorMessage } from '@/lib/backend';
 import { fileName } from '@/lib/export';
 import { modelName, shortModel } from '@/lib/models';
+import { undoDelete } from '@/lib/undo';
 import { Price } from './ModelPicker';
 import { Button } from './ui/button';
-import { ConfirmDialog } from './ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Busy, Field, Notice, Select } from './ui/misc';
 import { Textarea } from './ui/textarea';
 
 export function Illustrations({ content, onChange }: { content: Content; onChange: () => Promise<void> }) {
   const [creating, setCreating] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
   const { key } = useApp();
   const act = async (work: Promise<unknown>) => {
     try {
@@ -46,21 +45,13 @@ export function Illustrations({ content, onChange }: { content: Content; onChang
                   <span className="flex-1"><Button size="sm" variant="ghost" onClick={() => void act(backend.setCover(content.id, img.id))}>Use as cover</Button></span>
                 )}
                 <Button size="icon" variant="ghost" aria-label="Save image" onClick={() => void act(backend.exportImage(img.id, fileName(content.title)).then((ok) => ok && toast.success('Image saved')))}><Download /></Button>
-                <Button size="icon" variant="ghost" aria-label="Delete image" onClick={() => setDeleting(img.id)}><Trash2 /></Button>
+                <Button size="icon" variant="ghost" aria-label="Delete image" onClick={() => void act(backend.deleteImage(img.id).then((deleted) => undoDelete('Illustration deleted', deleted, onChange)))}><Trash2 /></Button>
               </div>
             </li>
           ))}
         </ul>
       )}
       <Create open={creating} onClose={() => setCreating(false)} content={content} onCreated={onChange} />
-      <ConfirmDialog
-        open={!!deleting}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete this illustration?"
-        description="The image file is removed from this computer."
-        confirmLabel="Delete"
-        onConfirm={() => act(backend.deleteImage(deleting!))}
-      />
     </section>
   );
 }

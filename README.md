@@ -53,7 +53,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## And also
 
-- **Give Claude your library.** Switch on AI assistants in Settings, and Claude, Cursor and others that speak MCP can search your transcripts and cite the second. If you allow it, they add videos and save documents too. No OpenRouter key needed.
+- **Give Claude your library.** Switch on AI assistants in Settings and connect Claude Code or Claude Desktop with one click. Cursor and others that speak MCP work too. They search your transcripts and cite the second. If you allow it, they add videos and save documents too. No OpenRouter key needed.
 - **Find anything with ⌘K** (Ctrl K on Windows and Linux). A project, a document, a video, or the second something was said.
 - **Choose good videos.** Narrow results by length and date, sort them, and see which ones you already have.
 - **Leave and come back.** Videos go on where you left them, and a notification says when long work is done.
@@ -63,6 +63,7 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 - **Take it with you.** Save documents and highlights to your Obsidian vault, paste them into Notion or Google Docs, or share a report as one web page. Every citation stays a link to that second. Word, PDF and Markdown too.
 - **Paste almost anything.** A topic, a video, a playlist or a whole channel.
 - **No captions? No problem.** Whisper transcribes the video on your computer. It also replaces captions that YouTube got wrong, and the app tells you when they look like it.
+- **Nothing is lost by accident.** Deletions can be undone for 30 days, and the app backs itself up every day you use it.
 - **Pick your model.** Mistral 5 Flash, DeepSeek V4.1 Flash and FLUX 3 Klein are recommended. Any other OpenRouter text or image model works.
 
 ## What leaves your computer
@@ -73,7 +74,8 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 | **Goes to OpenRouter** | Only when you use AI: your request, the video details and transcripts it needs, and the profile and style you wrote in Settings, if any. |
 | **Goes to your AI assistant** | Nothing, unless you allow it in Settings. Then whatever it reads from your library goes to the company behind it. |
 | **Goes to YouTube** | Searches, captions and playback. |
-| **Downloaded on request** | The speech model from Hugging Face, and yt-dlp updates from GitHub. |
+| **Downloaded from GitHub** | New versions of yt-dlp, which reads YouTube. The app looks once a day, and when a search or transcript fails. |
+| **Downloaded on request** | The speech model from Hugging Face. |
 
 ## Get started
 
@@ -89,7 +91,7 @@ Open the app and look around the example project, made from three NASA videos. I
 
 It is used and tested on macOS with Apple silicon. The code targets Windows and Linux too, but neither has been tried yet.
 
-If searches or captions stop working, YouTube has probably changed something. Use **Settings, YouTube reader, Check for update**.
+If searches or captions stop working, YouTube has probably changed something. The app gets a corrected yt-dlp by itself as soon as there is one.
 
 ## Contribute
 

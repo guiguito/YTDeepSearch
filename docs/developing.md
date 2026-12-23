@@ -38,9 +38,9 @@ Debug builds also read these variables:
 
 | Variable | Effect |
 | --- | --- |
-| `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain |
+| `YDS_DATA_DIR` | Use another data folder, and keep the key in memory instead of the keychain. Claude's settings are then looked for in its `home` folder, never in yours |
 | `YDS_OPENROUTER_KEY`, `YDS_OPENROUTER_URL` | Key and server to use |
-| `YDS_YTDLP` | Another yt-dlp executable |
+| `YDS_YTDLP` | Another yt-dlp executable, which is then never updated |
 | `YDS_NOTIFY` | Show notifications in a test run too. macOS only shows them for an app in an Applications folder |
 | `YDS_SAVE_DIR`, `YDS_RESTORE_FILE`, `YDS_NOTES_DIR` | Skip the file dialogs |
 
@@ -56,7 +56,7 @@ A static Next.js interface in a [Tauri](https://tauri.app) window. The Rust core
 | `lib/backend.ts` | The only file that calls Rust |
 | `e2e/` | Interface tests, tests of the real app, and the README's pictures |
 | `eval/` | Measures the answers, and makes the example project |
-| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `assistants`, `commands` |
+| `src-tauri/src/` | Rust core: `db`, `example`, `notes`, `openrouter`, `ytdlp`, `library`, `speech`, `player`, `notify`, `secrets`, `backup`, `trash`, `assistants`, `connect`, `commands` |
 
 The reasons behind it are in [design.md](design.md).
 

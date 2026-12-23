@@ -199,7 +199,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     } finally {
       aborts.current.delete('research');
       // Nothing came of it. What it cost stays in Usage.
-      if (projectId && !kept) await backend.deleteProject(projectId).catch(() => {});
+      if (projectId && !kept) await backend.deleteProject(projectId, true).catch(() => {});
       void refreshCost();
     }
   }, [refreshCost, router, settings, show, textModel]);

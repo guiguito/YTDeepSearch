@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KeyStatus, Model, Settings } from '@/types';
 import { backend, errorMessage } from './backend';
+import { toast } from 'sonner';
 import { OUTSIDE } from './useLoad';
 import { loadWatched } from './watched';
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './models';
@@ -109,6 +110,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const timer = setInterval(look, 2000);
     return () => clearInterval(timer);
   }, [assisted]);
+
+  // A search that failed may be waiting for a download. Without a word, it would look stuck.
+  useEffect(() => backend.onReaderUpdate((waiting) => {
+    if (waiting) toast.loading('Getting the latest YouTube reader, then trying again', { id: 'reader', duration: Infinity });
+    else toast.dismiss('reader');
+  }), []);
 
   // A ref, so two saves in a row (leaving one field for another) both survive.
   const latest = useRef(settings);

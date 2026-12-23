@@ -3,6 +3,7 @@
 //! output, so there is no open port and the app itself need not run. Everything is off until switched on
 //! in Settings, which is read again at every call. Nothing here deletes, spends, or touches the key.
 use crate::{
+    connect,
     db::{now, Db, NewContent, Project},
     debug_env,
     error::{AppError, Result as Res},
@@ -476,7 +477,11 @@ impl ServerHandler for Assistants {
             .with_server_info(Implementation::new("yt-deepsearch", self.version.as_str()).with_title("YT DeepSearch"))
             .with_instructions(INSTRUCTIONS)
     }
-    async fn list_tools(&self, _: Option<PaginatedRequestParams>, _: Ctx) -> Result<ListToolsResult, rmcp::ErrorData> {
+    async fn list_tools(&self, _: Option<PaginatedRequestParams>, ctx: Ctx) -> Result<ListToolsResult, rmcp::ErrorData> {
+        // Every assistant asks this first, so Settings can say that it got through.
+        if let Some(c) = ctx.client_info() {
+            let _ = connect::note_seen(&self.db, &c.name);
+        }
         // Reading is always listed, so that a call can say how to switch it on.
         let add = self.allowed().is_ok_and(|a| a.1);
         let mut tools: Vec<Tool> = self.router.list_all().into_iter().filter(|t| add || !ADDS.contains(&t.name.as_ref())).collect();
@@ -513,9 +518,9 @@ pub fn serve(context: &tauri::Context) -> Result<(), Box<dyn std::error::Error>>
 #[derive(Serialize)]
 pub struct Launch {
     /// This program. An assistant starts it with the argument `mcp`.
-    command: String,
+    pub command: String,
     /// False while the app runs from a disk image or a temporary copy, which will not be there later.
-    lasting: bool,
+    pub lasting: bool,
 }
 pub fn launch() -> Res<Launch> {
     // Inside an AppImage, the program itself sits in a folder that goes away.

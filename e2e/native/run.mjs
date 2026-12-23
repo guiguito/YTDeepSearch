@@ -24,6 +24,16 @@ const script = join(here, 'ytdlp.mjs');
 writeFileSync(ytdlp, windows ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
 chmodSync(ytdlp, 0o755);
 
+// A home folder with both Claudes in it, so the user's own is never touched.
+const home = join(dir, 'data', 'home');
+mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+mkdirSync(join(home, 'config', 'Claude'), { recursive: true });
+const desktop = join(home, 'config', 'Claude', 'claude_desktop_config.json');
+writeFileSync(desktop, '{"preferences":{"sidebar":true}}');
+const claude = join(home, '.local', 'bin', windows ? 'claude.cmd' : 'claude');
+writeFileSync(claude, windows ? `@"${process.execPath}" "${join(here, 'claude.mjs')}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${join(here, 'claude.mjs')}" "$@"\n`);
+chmodSync(claude, 0o755);
+
 const router = await mockOpenRouter();
 const env = { YDS_DATA_DIR: join(dir, 'data'), YDS_SAVE_DIR: saves, YDS_NOTES_DIR: notes, YDS_YTDLP: ytdlp, YDS_OPENROUTER_URL: router.url, YDS_OPENROUTER_KEY: '' };
 let app;
@@ -76,7 +86,6 @@ try {
     await app.click('Projects', 'nav');
     await app.click('Options for Example');
     await app.click('Delete');
-    await app.click('Delete', '[role=dialog]');
     await app.sees('No projects yet');
     await app.click('Documents', 'nav');
     await app.sees('Nothing written yet');
@@ -163,6 +172,22 @@ try {
     await app.sees('Turned into a post');
     await app.sees('Version 1');
   });
+  await step('a deleted document comes back whole', async () => {
+    const all = () => app.run(() => { window.listed = null; window.__TAURI_INTERNALS__.invoke('contents_list', {}).then((c) => { window.listed = c; }); return true; });
+    const listed = async () => { await all(); return app.until('the documents', () => window.listed); };
+    const before = await listed();
+    await app.click('Documents', 'nav');
+    const report = before.find((d) => d.images.length).title;
+    await app.click(report, 'main');
+    await app.click('Delete document');
+    await app.sees('Document deleted');
+    assert.equal((await listed()).length, before.length - 1);
+    await app.click('Undo');
+    await app.until('it is back', (t) => [...document.querySelectorAll('main button')].some((b) => (b.ariaLabel ?? b.innerText).startsWith(t)), report);
+    assert.deepEqual(await listed(), before);
+    await app.click(report, 'main');
+    await app.until('its illustration still loads', () => [...document.images].some((i) => /asset/.test(i.src) && i.naturalWidth > 0));
+  });
   await step('ask the library: exact words, then AI', async () => {
     await app.click('Ask', 'nav');
     await app.sees('Searches the 3 transcripts');
@@ -224,13 +249,32 @@ try {
     await app.click('Settings', 'nav');
     const tick = (label) => app.until(label, (l) => { const el = [...document.querySelectorAll('label')].find((x) => x.innerText.includes(l)); el?.querySelector('input').click(); return !!el; }, label);
     await tick('Let AI assistants read your library');
-    await app.sees(' mcp');
+    await app.sees('Not connected');
     // The same session, without a restart.
     let found;
     for (let i = 0; i < 40 && !found?.ok; i++) { found = await old.call('search_library', { query: 'line 18' }); if (!found.ok) await new Promise((r) => setTimeout(r, 50)); }
     assert.match(found.text, /@ 1:30\] .* part \d+ by Channel/);
     assert.match(found.text, /watch\?v=vid\d+&t=90s/);
     await app.sees('Old client searched your library for “line 18”');
+
+    // One click each, in a home folder of its own.
+    await app.click('Connect Claude Code');
+    await app.sees('sessions you start from now on');
+    await app.click('Connect Claude Desktop');
+    await app.sees('Quit Claude completely');
+    const { command, args } = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8')).mcpServers['yt-deepsearch'];
+    assert.deepEqual(args, ['mcp']);
+    assert.deepEqual(JSON.parse(readFileSync(desktop, 'utf8')), { preferences: { sidebar: true }, mcpServers: { 'yt-deepsearch': { command, args } } });
+    // Started the way it was written down.
+    const code = assistant(command, env);
+    await code.ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1' } });
+    code.notify('notifications/initialized');
+    await code.ask('tools/list');
+    await app.sees('Connected, last seen just now');
+    await code.close();
+    await app.click('Disconnect Claude Desktop');
+    await app.until('it can be connected again', () => !!document.querySelector('[aria-label="Connect Claude Desktop"]'));
+    assert.deepEqual(JSON.parse(readFileSync(desktop, 'utf8')), { preferences: { sidebar: true }, mcpServers: {} });
     assert(!(await old.ask('tools/list')).result.tools.some((t) => t.name === 'add_video'));
     assert.equal(await old.close(), true, 'it ends when its input closes');
     assert.deepEqual(old.stray, []);
@@ -280,8 +324,7 @@ try {
     await app.click('Projects', 'nav');
     await app.click('Options for alpha');
     await app.click('Delete');
-    await app.click('Delete', '[role=dialog]');
-    await app.until('alpha is gone', () => !document.querySelector('[aria-label="Options for alpha"], [role=dialog]'));
+    await app.until('alpha is gone', () => !document.querySelector('[aria-label="Options for alpha"]'));
   });
   await clean();
   await app.close();
@@ -294,8 +337,23 @@ try {
     await app.click('Documents', 'nav');
     await app.sees('Findings');
     await app.click('Settings', 'nav');
-    await app.click('Restore a backup');
-    await app.click('Choose a backup');
+    // Made by itself as the app started.
+    const backups = () => readdirSync(join(dir, 'data', 'backups')).filter((n) => n.endsWith('.zip')).sort();
+    await app.until('the backup of today', () => document.querySelectorAll('ul[aria-label="Automatic backups"] li').length === 1);
+    assert.match(backups()[0], /^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.\d{3} daily\.zip$/);
+    await app.click('Restore from a file');
+    await app.click('Choose a file');
+    await app.sees('Pick up where you left off');
+    await app.click('Settings', 'nav');
+    // What was there a moment ago was kept, and brings back the state without the project.
+    assert.equal(backups().length, 2);
+    await app.sees('before a restore');
+    await app.click('Restore the backup of');
+    await app.click('Restore', '[role=dialog]');
+    await app.until('the project is gone again', () => document.body.innerText.includes('Pick up where you left off') && ![...document.querySelectorAll('main ul.divide-y a')].some((a) => a.innerText === 'alpha'));
+    await app.click('Settings', 'nav');
+    await app.click('Restore from a file');
+    await app.click('Choose a file');
     await app.sees('Pick up where you left off');
     await app.click('alpha', 'main ul.divide-y');
     // It opens on what was written from it.
@@ -313,4 +371,6 @@ try {
   await app?.close();
   router.close();
   rmSync(dir, { recursive: true, force: true });
+  // An assistant left open by a failed check would keep this running forever.
+  process.exit();
 }

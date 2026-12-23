@@ -17,7 +17,6 @@ import { Checked } from '../Checked';
 import { Cited } from '../Cited';
 import { VideoDialog, type Moment } from '../VideoDialog';
 import { Button } from '../ui/button';
-import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Notice } from '../ui/misc';
 
 export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
@@ -26,7 +25,6 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
   const { key } = useApp();
   const [text, setText] = useState('');
   const [moment, setMoment] = useState<Moment | null>(null);
-  const [clearing, setClearing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const busy = ws.answer !== null;
   const reading = ws.selected.some((v) => (ws.transcripts[v.id]?.status ?? 'loading') === 'loading');
@@ -109,11 +107,10 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
         </div>
         <div className="mt-1.5 flex justify-between px-2 text-xs text-muted-foreground">
           <span>{reading ? 'Waiting for the captions' : 'Enter to send, Shift+Enter for a new line'}</span>
-          {messages.length > 0 && !busy && <button type="button" className="hover:text-foreground" onClick={() => setClearing(true)}>Clear chat</button>}
+          {messages.length > 0 && !busy && <button type="button" className="hover:text-foreground" onClick={() => void ws.clearChat().catch((e) => toast.error('The chat was not cleared', { description: errorMessage(e) }))}>Clear chat</button>}
         </div>
       </form>
       <VideoDialog moment={moment} onClose={() => setMoment(null)} />
-      <ConfirmDialog open={clearing} onOpenChange={setClearing} title="Clear this chat?" description="All questions and answers in this project are deleted." confirmLabel="Clear" onConfirm={ws.clearChat} />
     </div>
   );
 }

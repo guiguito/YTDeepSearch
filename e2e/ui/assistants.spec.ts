@@ -13,6 +13,7 @@ test('assistants are off until allowed, and are told how to connect', async ({ p
   await page.getByRole('checkbox', { name: /Let AI assistants read your library/ }).click();
   await expect.poll(async () => (await state(page)).settings).toMatchObject({ assistants: true });
   expect((await state(page)).settings.assistantsAdd).toBeUndefined();
+  await page.getByText('Set up by hand, or in another assistant').click();
   await page.getByRole('button', { name: 'Copy for Claude Code' }).click();
   await page.getByRole('button', { name: 'Copy for Claude Desktop and others' }).click();
   await expect.poll(async () => (await state(page)).copied.length).toBe(2);
@@ -27,9 +28,31 @@ test('assistants are off until allowed, and are told how to connect', async ({ p
   await expect(page.getByRole('list', { name: 'What assistants did last' })).toHaveText(/Claude searched your library for “starter”just now/);
 });
 
+test('Claude is connected with one click, and shown as connected once it gets through', async ({ page, launch }) => {
+  await launch({ desktop: false, settings: { assistants: true } }, '/settings');
+  const list = page.getByRole('list', { name: 'Assistants on this computer' });
+  await expect(list).toContainText('Not found on this computer');
+  await expect(page.getByRole('button', { name: 'Connect Claude Desktop' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Connect Claude Code' }).click();
+  await expect(list).toContainText('It works in Claude Code sessions you start from now on');
+  await page.waitForTimeout(2500);
+  await outside(page, 'db.connections[0].seen = Date.now()');
+  await expect(list).toContainText('Connected, last seen just now');
+  await page.getByRole('button', { name: 'Disconnect Claude Code' }).click();
+  await expect(page.getByRole('button', { name: 'Connect Claude Code' })).toBeVisible();
+});
+
+test('a connection that fails says why', async ({ page, launch }) => {
+  await launch({ settings: { assistants: true }, fail: { assistant_connect: { code: 'claude', message: 'Claude Code said: Not today' } } }, '/settings');
+  await page.getByRole('button', { name: 'Connect Claude Code' }).click();
+  await expect(page.getByText('Claude Code said: Not today')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Claude Code' })).toBeEnabled();
+});
+
 test('a copy that will not stay is pointed out', async ({ page, launch }) => {
   await launch({ temporary: true, settings: { assistants: true } }, '/settings');
   await expect(page.getByText(/Move the app to your Applications folder/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Claude Code' })).toBeDisabled();
 });
 
 test('what an assistant adds appears in the open project', async ({ page, launch }) => {

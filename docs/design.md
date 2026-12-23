@@ -45,11 +45,12 @@ Next static UI --invoke/Channel--> Rust core --> SQLite + image files (app data 
 `db` (schema, queries), `openrouter` (stream, image, models, key), `ytdlp` (search, video,
 transcript, lists, update), `library` (passages, highlights, follows), `speech` (Whisper),
 `player` (loopback page that plays videos), `notes` (the user's notes folder),
-`example` (the project shown before there is a key), `assistants` (the MCP server for AI assistants), `secrets`, `backup`, `commands` (thin wrappers).
+`example` (the project shown before there is a key), `assistants` (the MCP server for AI assistants),
+`connect` (sets it up in Claude), `backup`, `trash` (what was deleted lately), `secrets`, `commands` (thin wrappers).
 
 ### Data
 `settings`, `projects`, `messages`, `contents`, `content_versions`, `images`,
-`transcripts`, `searches`, `usage`, plus passages, highlights, follows, how far each video was watched and what assistants did. Usage rows outlive the project they belong to.
+`transcripts`, `searches`, `usage`, plus passages, highlights, follows, how far each video was watched, what assistants did and what was deleted lately. Usage rows outlive the project they belong to.
 
 ### Security
 - The key is write-only from the UI: it can be set, tested and removed, never read back.
@@ -58,11 +59,14 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
   Notes never overwrite a file the user changed.
 - Exported web pages hold no scripts and load nothing.
 - yt-dlp gets an argument list (no shell), validated video ids and `--ignore-config`.
-- yt-dlp downloads are pinned at build time and checked against the release's SHA-256.
+- yt-dlp is pinned at build time. Later versions are checked against the release's SHA-256 and tried before use.
 - AI assistants start the same program with `mcp` behind it and talk over its input and output: no port, no token, and the
   app need not run. Nothing works until switched on in Settings, which is read at every call. Reading and adding are
   separate. No tool deletes, changes what exists, spends, or reaches the key. YouTube lookups are capped at 60 an hour,
   and the last 200 calls are listed for the user.
+- Connecting Claude Code runs its own `claude mcp add`. Claude Desktop has no such command, so its settings file is
+  changed: only our entry, in one step, and not at all if the file cannot be read.
+- Restoring a backup never changes what assistants are allowed to do.
 - Transcripts can hold instructions meant for an assistant. It is told to treat them as material, and can do little harm if it does not.
 - The MCP bridge and test overrides are compiled into debug builds only.
 
@@ -77,6 +81,13 @@ transcript, lists, update), `library` (passages, highlights, follows), `speech` 
 - Changing a passage sends the document and the transcript around it, and gets only the passage back. The app puts
   it in place by line number, so nothing else can move. Every rewrite is a new version, shown against the last one.
 - Work belongs to a project, not to the screen: answers and documents go on while another project is open.
+- yt-dlp updates itself once a day, and when it fails in a way that is not the video's or the network's fault. Then the
+  request waits for the new version and is tried again. Failures look for one at most once an hour. Old copies are
+  removed at the next start, because one may still be running.
+- Deleting asks nothing and can be undone. The rows move to `trash` as they are, so no other query has to know about
+  them. Images stay on disk until they leave it, after 30 days.
+- One automatic backup per day of use, seven kept, plus one before each restore. They are on the same disk, so they
+  guard against mistakes and damage, not against losing the computer.
 - Cyan always means a point in a video. Violet is for actions, amber for warnings.
 
 ## Recommended models
@@ -86,4 +97,4 @@ Image: `black-forest-labs/flux-3-image-klein`.
 ## Known limits
 - Windows and Linux are set up in CI, but the app has not been run on either yet.
 - Notarising for other Macs needs Apple credentials.
-- YouTube can change at any time; updating yt-dlp from Settings is the remedy.
+- YouTube can change at any time. Until yt-dlp has a fix, searches and captions fail.

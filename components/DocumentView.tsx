@@ -17,6 +17,7 @@ import { copyRich, documentNote, exportDocx, exportPage, firstHeading, outline, 
 import { seen } from '@/lib/documents';
 import { ago, dateTime } from '@/lib/format';
 import { useJobs } from '@/lib/jobs';
+import { undoDelete } from '@/lib/undo';
 import { Changes } from './Changes';
 import { Checked } from './Checked';
 import { Cited, SourceTimelines } from './Cited';
@@ -25,7 +26,6 @@ import { Illustrations } from './Illustrations';
 import { Passage } from './Passage';
 import { VideoDialog, type Moment } from './VideoDialog';
 import { Button } from './ui/button';
-import { ConfirmDialog } from './ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Busy, Notice } from './ui/misc';
 import { Textarea } from './ui/textarea';
@@ -42,7 +42,6 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   const [revising, setRevising] = useState<{ text: string; part: boolean } | null>(null);
   const [comparing, setComparing] = useState(false);
   const [change, setChange] = useState('');
-  const [deleting, setDeleting] = useState(false);
   const stop = useRef<AbortController | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLElement>(null);
@@ -125,6 +124,15 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
   }, (text) => text);
   const edit = (lines: Lines, instruction: string, label: string) =>
     void rewrite(`${label}, one passage`, true, () => passageRequest(doc, lines, instruction, settings), (text) => replaceLines(doc.content, lines, text));
+  const remove = async () => {
+    try {
+      const deleted = await backend.deleteContent(id);
+      onBack();
+      undoDelete('Document deleted', deleted);
+    } catch (e) {
+      toast.error('The document was not deleted', { description: errorMessage(e) });
+    }
+  };
   const cover = doc.images.find((i) => i.id === doc.coverId);
   const busy = revising !== null;
   const titled = firstHeading(doc.content) === doc.title ? 'titled' : undefined;
@@ -176,7 +184,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
               {/* After the menu has closed, or it would be printed too. */}
               <DropdownMenuItem onSelect={() => setTimeout(() => backend.print().catch((e) => toast.error(errorMessage(e))), 250)}><Printer />PDF or print</DropdownMenuItem>
             </ExportMenu>
-            <Button variant="ghost" size="icon" aria-label="Delete document" disabled={busy} onClick={() => setDeleting(true)}><Trash2 /></Button>
+            <Button variant="ghost" size="icon" aria-label="Delete document" disabled={busy} onClick={() => void remove()}><Trash2 /></Button>
           </>
         ) : (
           <>
@@ -251,21 +259,6 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
         </aside>
       </div>}
       <VideoDialog moment={moment} onClose={() => setMoment(null)} />
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this document?"
-        description="Its versions and illustrations are deleted too. This cannot be undone."
-        confirmLabel="Delete"
-        onConfirm={async () => {
-          try {
-            await backend.deleteContent(id);
-            onBack();
-          } catch (e) {
-            toast.error(errorMessage(e));
-          }
-        }}
-      />
     </article>
   );
 }

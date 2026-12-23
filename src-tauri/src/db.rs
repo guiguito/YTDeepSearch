@@ -65,6 +65,8 @@ CREATE TABLE kept (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at INTEGER
 CREATE TABLE watched (video_id TEXT PRIMARY KEY, at REAL NOT NULL, length REAL NOT NULL, updated_at INTEGER NOT NULL);
 ", "
 CREATE TABLE assistant_log (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, client TEXT NOT NULL, tool TEXT NOT NULL, detail TEXT NOT NULL);
+", "
+CREATE TABLE trash (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, deleted_at INTEGER NOT NULL);
 "];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -375,6 +377,7 @@ impl Db {
         }
         Ok(())
     }
+    /// For good. What the user deletes goes through `delete` instead.
     pub fn delete_project(&self, id: &str) -> Result<()> {
         let mut c = self.lock();
         let tx = c.transaction()?;
@@ -416,10 +419,6 @@ impl Db {
             params![m.id, m.project_id, m.role, m.content, m.sources.to_string(), m.cost, m.model, m.created_at],
         )?;
         Ok(m)
-    }
-    pub fn clear_messages(&self, project_id: &str) -> Result<()> {
-        self.lock().execute("DELETE FROM messages WHERE project_id = ?1", [project_id])?;
-        Ok(())
     }
 
     // --- library ---
@@ -484,13 +483,6 @@ impl Db {
         self.lock().execute("UPDATE contents SET title = ?2, updated_at = ?3 WHERE id = ?1", params![id, title, now()])?;
         Ok(())
     }
-    /// Returns the image files that are now orphaned so the caller can remove them.
-    pub fn delete_content(&self, id: &str) -> Result<Vec<String>> {
-        let c = self.lock();
-        let files = images_of(&c, id)?.into_iter().map(|i| i.file).collect();
-        c.execute("DELETE FROM contents WHERE id = ?1", [id])?;
-        Ok(files)
-    }
     pub fn add_image(&self, content_id: &str, file: &str, prompt: &str, model: &str) -> Result<Image> {
         let img = Image { id: new_id(), content_id: content_id.into(), file: file.into(), prompt: prompt.into(), model: model.into(), created_at: now() };
         let mut c = self.lock();
@@ -509,18 +501,6 @@ impl Db {
     }
     pub fn image_file(&self, id: &str) -> Result<String> {
         Ok(self.lock().query_row("SELECT file FROM images WHERE id = ?1", [id], |r| r.get(0))?)
-    }
-    pub fn delete_image(&self, id: &str) -> Result<String> {
-        let mut c = self.lock();
-        let tx = c.transaction()?;
-        let (file, content_id): (String, String) =
-            tx.query_row("DELETE FROM images WHERE id = ?1 RETURNING file, content_id", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        tx.execute(
-            "UPDATE contents SET cover_id = (SELECT id FROM images WHERE content_id = ?1 ORDER BY created_at LIMIT 1) WHERE id = ?1 AND cover_id = ?2",
-            params![content_id, id],
-        )?;
-        tx.commit()?;
-        Ok(file)
     }
 
     // --- transcripts ---
@@ -761,18 +741,6 @@ mod tests {
         assert_eq!((c.version, c.content.as_str()), (2, "v2"));
         assert_eq!(c.versions.iter().map(|v| v.content.as_str()).collect::<Vec<_>>(), ["v2", "v1"]);
         assert_eq!(db.save_version("nope", "x", "").err().unwrap().code, "not_found");
-    }
-
-    #[test]
-    fn cover_moves_to_another_image_when_deleted() {
-        let db = Db::memory();
-        let c = db.create_content(&draft(None)).unwrap();
-        let a = db.add_image(&c.id, "a.png", "p", "m").unwrap();
-        let b = db.add_image(&c.id, "b.png", "p", "m").unwrap();
-        assert_eq!(db.content(&c.id).unwrap().cover_id, Some(a.id.clone()));
-        assert_eq!(db.delete_image(&a.id).unwrap(), "a.png");
-        assert_eq!(db.content(&c.id).unwrap().cover_id, Some(b.id));
-        assert_eq!(db.delete_content(&c.id).unwrap(), ["b.png"]);
     }
 
     #[test]

@@ -332,8 +332,8 @@ test('projects: rename and delete; documents survive', async ({ page, launch }) 
   await page.getByRole('button', { name: 'Rename' }).click();
   await page.getByRole('button', { name: 'Options for Bread' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(page.getByText('Its documents stay in Documents')).toBeVisible();
   await page.getByRole('link', { name: 'Documents' }).click();
   await expect(page.getByRole('button', { name: /^Sourdough Report/ })).toBeVisible();
 });

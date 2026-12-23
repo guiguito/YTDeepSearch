@@ -19,6 +19,7 @@ import { deliver, docHref } from './documents';
 import { firstHeading } from './export';
 import { NO_FILTERS } from './filters';
 import { count } from './format';
+import { undoDelete } from './undo';
 import { OUTSIDE } from './useLoad';
 
 export interface Group {
@@ -403,8 +404,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     ask,
     stopAnswer: () => chats.current.get(live.current.projectId ?? '')?.abort.abort(),
     clearChat: async () => {
-      if (live.current.projectId) await backend.clearMessages(live.current.projectId);
+      const id = live.current.projectId;
+      const deleted = id && await backend.clearMessages(id);
       patch({ messages: [], chatError: null });
+      if (deleted) undoDelete('Chat cleared', deleted, async () => {
+        const messages = await backend.messages(id);
+        if (live.current.projectId === id) patch({ messages });
+      });
     },
     write,
     stopWriting: () => drafts.current.get(live.current.projectId ?? '')?.abort.abort(),

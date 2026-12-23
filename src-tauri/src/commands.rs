@@ -1,6 +1,6 @@
 //! What the UI may ask for. Thin: validate, delegate, shape the answer.
 use crate::{
-    assistants, backup,
+    assistants, backup, connect,
     db::*,
     debug_env,
     error::{AppError, Result},
@@ -9,6 +9,7 @@ use crate::{
     library::*,
     notes,
     speech::Progress,
+    trash::{Deleted, Kind},
     ytdlp::{parse_list, parse_video_id, valid_id, Filters, ListLink, Transcript, VideoList},
     App,
 };
@@ -172,9 +173,14 @@ pub fn project_create(app: S, name: String, topic: String, videos: Value) -> Res
 pub fn project_update(app: S, id: String, patch: ProjectPatch) -> Result<()> {
     app.db.update_project(&id, &patch)
 }
+/// Returns the id to bring it back with. None for the example, which can be added again, and for what nobody
+/// needs back: the start of research that came to nothing.
 #[tauri::command]
-pub fn project_delete(app: S, id: String) -> Result<()> {
-    app.db.delete_project(&id)
+pub fn project_delete(app: S, id: String, forget: Option<bool>) -> Result<Option<String>> {
+    if forget == Some(true) || id == example::ID {
+        return app.db.delete_project(&id).map(|_| None);
+    }
+    app.db.delete(Kind::Project, &id).map(Some)
 }
 /// Returns the id of the example project, adding it first if needed.
 #[tauri::command]
@@ -190,8 +196,8 @@ pub fn message_add(app: S, message: Message) -> Result<Message> {
     app.db.add_message(message)
 }
 #[tauri::command]
-pub fn messages_clear(app: S, project_id: String) -> Result<()> {
-    app.db.clear_messages(&project_id)
+pub fn messages_clear(app: S, project_id: String) -> Result<String> {
+    app.db.delete(Kind::Chat, &project_id)
 }
 
 // --- library ---
@@ -217,20 +223,28 @@ pub fn content_rename(app: S, id: String, title: String) -> Result<()> {
     app.db.rename_content(&id, &title)
 }
 #[tauri::command]
-pub fn content_delete(app: S, id: String) -> Result<()> {
-    for f in app.db.delete_content(&id)? {
-        let _ = fs::remove_file(app.images.join(f));
-    }
-    Ok(())
+pub fn content_delete(app: S, id: String) -> Result<String> {
+    app.db.delete(Kind::Document, &id)
+}
+#[tauri::command]
+pub fn deleted_list(app: S) -> Result<Vec<Deleted>> {
+    app.db.deleted()
+}
+#[tauri::command]
+pub fn deleted_restore(app: S, id: String) -> Result<()> {
+    app.db.bring_back(&id)
+}
+#[tauri::command]
+pub fn deleted_empty(app: S) -> Result<()> {
+    app.forget_deleted(true)
 }
 #[tauri::command]
 pub fn image_set_cover(app: S, content_id: String, image_id: String) -> Result<()> {
     app.db.set_cover(&content_id, &image_id)
 }
 #[tauri::command]
-pub fn image_delete(app: S, id: String) -> Result<()> {
-    let _ = fs::remove_file(app.images.join(app.db.delete_image(&id)?));
-    Ok(())
+pub fn image_delete(app: S, id: String) -> Result<String> {
+    app.db.delete(Kind::Illustration, &id)
 }
 
 // --- search history and usage ---
@@ -315,7 +329,7 @@ pub async fn ytdlp_version(app: S<'_>) -> Result<String> {
 }
 #[tauri::command]
 pub async fn ytdlp_update(app: S<'_>) -> Result<String> {
-    app.ytdlp.update(&app.router.http).await
+    app.ytdlp.update().await
 }
 
 #[tauri::command]
@@ -484,6 +498,14 @@ pub fn assistant_log(app: S, limit: i64) -> Result<Vec<assistants::Activity>> {
     app.db.assistant_log(limit)
 }
 #[tauri::command]
+pub async fn assistant_connections(app: S<'_>) -> Result<Vec<connect::Connection>> {
+    connect::list(&app.db)
+}
+#[tauri::command]
+pub async fn assistant_connect(app: S<'_>, client: connect::Client, on: bool) -> Result<()> {
+    connect::set(&app.db, client, on).await
+}
+#[tauri::command]
 pub fn outside_changes(app: S) -> Result<i64> {
     app.db.outside_changes()
 }
@@ -575,6 +597,35 @@ pub async fn backup_restore(handle: AppHandle, app: S<'_>) -> Result<bool> {
         let Some(p) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else { return Ok(false) };
         p
     };
-    backup::restore(&app.db, &app.images, &path)?;
+    restore(&app, &path)?;
     Ok(true)
+}
+#[derive(Serialize)]
+pub struct Backups {
+    saved: Vec<backup::Saved>,
+    error: Option<String>,
+}
+/// Those the app made by itself.
+#[tauri::command]
+pub async fn backups_list(app: S<'_>) -> Result<Backups> {
+    Ok(Backups { saved: backup::saved(&app.backups), error: app.backup_error.lock().unwrap_or_else(|e| e.into_inner()).clone() })
+}
+#[tauri::command]
+pub async fn backup_restore_saved(app: S<'_>, name: String) -> Result<()> {
+    // Only a name from the list, so nothing else can be opened with it.
+    let one = backup::saved(&app.backups).into_iter().find(|s| s.name == name).ok_or_else(|| AppError::new("not_found", "That backup is no longer there."))?;
+    restore(&app, &app.backups.join(one.name))
+}
+/// What is there now is kept first, so a restore can itself be undone.
+fn restore(app: &App, path: &std::path::Path) -> Result<()> {
+    let allowed = app.db.setting("app")?.unwrap_or(json!({}));
+    backup::keep(&app.db, &app.images, &app.backups, backup::BEFORE_RESTORING)?;
+    backup::restore(&app.db, &app.images, path)?;
+    backup::prune(&app.backups, backup::BEFORE_RESTORING);
+    // What assistants may do is a decision about now, which a backup from another day must not change.
+    let mut settings = app.db.setting("app")?.unwrap_or(json!({}));
+    for k in ["assistants", "assistantsAdd"] {
+        settings[k] = json!(allowed[k] == true);
+    }
+    app.db.set_setting("app", &settings)
 }

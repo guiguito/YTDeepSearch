@@ -7,16 +7,15 @@ import { toast } from 'sonner';
 import type { Project } from '@/types';
 import { backend, errorMessage } from '@/lib/backend';
 import { ago, count, usd } from '@/lib/format';
+import { undoable } from '@/lib/undo';
 import { useWorkspace } from '@/lib/workspace';
 import { Button } from './ui/button';
-import { ConfirmDialog } from './ui/confirm-dialog';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Input } from './ui/input';
 
 export function ProjectList({ projects, onChange }: { projects: Project[]; onChange: () => Promise<void> }) {
   const ws = useWorkspace();
-  const [deleting, setDeleting] = useState<Project | null>(null);
   const [renaming, setRenaming] = useState<Project | null>(null);
 
   const rename = async (e: FormEvent<HTMLFormElement>) => {
@@ -30,6 +29,18 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
       setRenaming(null);
     } catch (e) {
       toast.error(errorMessage(e));
+    }
+  };
+  const remove = async (p: Project) => {
+    try {
+      ws.stopWork(p.id);
+      const deleted = await backend.deleteProject(p.id);
+      if (ws.projectId === p.id) ws.close();
+      await onChange();
+      // The example is not kept: it can be made again.
+      undoable(p.contentCount ? 'Project deleted. Its documents stay in Documents.' : 'Project deleted', () => (deleted ? backend.bringBack(deleted) : backend.addExample()));
+    } catch (e) {
+      toast.error('The project was not deleted', { description: errorMessage(e) });
     }
   };
   return (
@@ -56,7 +67,7 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
               <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="relative z-10" aria-label={`Options for ${p.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setRenaming(p)}>Rename</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDeleting(p)} className="text-destructive">Delete</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void remove(p)} className="text-destructive">Delete</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </li>
@@ -71,25 +82,6 @@ export function ProjectList({ projects, onChange }: { projects: Project[]; onCha
           </form>
         </DialogContent>
       </Dialog>
-      {deleting && (
-        <ConfirmDialog
-          open
-          onOpenChange={(o) => !o && setDeleting(null)}
-          title={`Delete “${deleting.name}”?`}
-          description="Its sources and chat are deleted. Documents you wrote stay in the Library, and its costs stay in Usage."
-          confirmLabel="Delete"
-          onConfirm={async () => {
-            try {
-              ws.stopWork(deleting.id);
-              await backend.deleteProject(deleting.id);
-              if (ws.projectId === deleting.id) ws.close();
-              await onChange();
-            } catch (e) {
-              toast.error(errorMessage(e));
-            }
-          }}
-        />
-      )}
     </>
   );
 }

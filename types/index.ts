@@ -166,6 +166,19 @@ export interface Model {
 /** Something an AI assistant did. */
 export interface Activity { at: number; client: string; tool: string; detail: string }
 
+/** An AI assistant this app can set itself up in. */
+export interface Connection {
+  client: 'claude-code' | 'claude-desktop';
+  /** It is on this computer. */
+  found: boolean;
+  /** `other`: our name is taken, for example by a copy of this app that has moved. */
+  setup: 'none' | 'added' | 'other';
+  /** When it last got through to this app. */
+  seen: number | null;
+}
+export interface Backups { saved: { name: string; at: number; size: number }[]; error: string | null }
+export interface Deleted { id: string; kind: 'document' | 'project' | 'chat' | 'illustration'; title: string; deletedAt: number }
+
 export interface KeyInfo { limitRemaining: number | null; usage: number | null }
 export interface KeyStatus { present: boolean; hint: string | null }
 
