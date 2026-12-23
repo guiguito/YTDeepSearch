@@ -40,7 +40,7 @@ it('measures passage edits and conversions', async () => {
     const timed = async (request: Parameters<typeof backend.generate>[0]) => {
       const from = Date.now();
       const r = await backend.generate(request);
-      return { after: unfenced(r.text), cost: r.cost, seconds: (Date.now() - from) / 1000, cut: r.truncated };
+      return { after: unfenced(r.text), cost: r.cost ?? 0, seconds: (Date.now() - from) / 1000, cut: r.truncated };
     };
     const edits = await once(`edits ${MODEL}`, () => pool(docs.flatMap((d, doc) => passages(d.content, CHANGES.length).map((lines, i) => ({ d, doc, lines, c: CHANGES[i] }))), 5, async ({ d, doc, lines, c }): Promise<Out> =>
       ({ doc, what: c.label, before: linesOf(d.content, lines), ...await timed(await passageRequest(d, lines, c.change, {})) })));

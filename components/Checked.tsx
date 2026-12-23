@@ -15,7 +15,7 @@ import { Button } from './ui/button';
 
 /** Text with citations, and what came of comparing each citation with its transcript. */
 export function Checked({ markdown, sources, projectId, onOpen }: { markdown: string; sources: Source[]; projectId?: string | null; onOpen: (m: Moment) => void }) {
-  const { key } = useApp();
+  const { ai } = useApp();
   const { check } = useCheck();
   const [verdicts, setVerdicts] = useState<(Verdict | null)[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,7 @@ export function Checked({ markdown, sources, projectId, onOpen }: { markdown: st
                 </details>
               )}
               {!weak.length && checked > 0 && <p className="flex items-center gap-1.5"><CircleCheck className="size-3.5 text-good" aria-hidden />{count(checked, 'citation')} checked against the transcripts</p>}
-              {checked < claims.length && key.present && (
+              {checked < claims.length && ai && (
                 <Button size="sm" variant="ghost" className="-ml-2.5 text-muted-foreground" onClick={() => void run()}>{checked ? `Check ${claims.length - checked} more` : 'Check citations'}</Button>
               )}
               {error && <p role="alert" className="text-destructive">{error}</p>}

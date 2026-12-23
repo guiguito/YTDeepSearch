@@ -71,7 +71,7 @@ function Body({ videoId, title, seconds }: Moment) {
   const reading = useRef(false);
   const search = useRef<HTMLInputElement>(null);
   const marking = useRef(false);
-  const { key, refreshCost } = useApp();
+  const { ai, refreshCost } = useApp();
   const [moments, setMoments] = useState<KeyMoment[]>([]);
   const [finding, setFinding] = useState(false);
   const [onlyKey, setOnlyKey] = useState(false);
@@ -344,7 +344,7 @@ function Body({ videoId, title, seconds }: Moment) {
                 <Button size="icon" variant="secondary" className="size-8" title="Previous moment (P)" aria-label="Previous moment" disabled={previous === undefined} onClick={keys.p}><SkipBack /></Button>
                 <Button size="sm" variant="secondary" disabled={next === undefined} onClick={keys.n}><SkipForward />Next moment<Key>N</Key></Button>
               </>
-            ) : key.present && length > 180 && (
+            ) : ai && length > 180 && (
               <Button size="sm" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? <Loader2 className="animate-spin" /> : <Sparkles />}{finding ? 'Finding the key moments' : 'Find the key moments'}</Button>
             )}
             {peak !== null && <Button size="sm" variant="secondary" onClick={() => watchFrom(peak)}><TrendingUp />Most replayed <span className="font-normal text-moment">{clock(peak)}</span></Button>}

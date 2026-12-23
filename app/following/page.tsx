@@ -26,7 +26,7 @@ import { useWorkspace } from '@/lib/workspace';
 export default function Following() {
   const router = useRouter();
   const ws = useWorkspace();
-  const { key, settings, save } = useApp();
+  const { ai, aiNeeds, settings, save } = useApp();
   const { follows, followsError, checking, checkFollows, reloadFollows, writing, failed, brief, stop } = useJobs();
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
@@ -107,7 +107,7 @@ export default function Following() {
               {one ? <Button size="sm" variant="ghost" onClick={() => setOnly(null)}>Show what is new</Button> : fresh.length > 0 && (
                 <>
                   <Button size="sm" variant="ghost" onClick={() => void seen(fresh)}>Mark all as seen</Button>
-                  <Button size="sm" disabled={!key.present || !!writing.brief} title={key.present ? undefined : 'Needs an OpenRouter key, in Settings'} onClick={() => void brief(fresh)}>{fresh.length > BRIEF_VIDEOS ? `Brief me on the latest ${BRIEF_VIDEOS}` : 'Brief me'}</Button>
+                  <Button size="sm" disabled={!ai || !!writing.brief} title={ai ? undefined : aiNeeds} onClick={() => void brief(fresh)}>{fresh.length > BRIEF_VIDEOS ? `Brief me on the latest ${BRIEF_VIDEOS}` : 'Brief me'}</Button>
                 </>
               )}
             </div>

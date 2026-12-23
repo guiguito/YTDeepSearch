@@ -58,7 +58,7 @@ export function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (
 function Finder({ choose, onPlay, onTopic }: { choose: (run: () => void) => void; onPlay: (m: Moment) => void; onTopic: (text: string) => void }) {
   const id = useId();
   const router = useRouter();
-  const { key, save } = useApp();
+  const { ai, save } = useApp();
   const { askLibrary, checkFollows, writing } = useJobs();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -104,7 +104,7 @@ function Finder({ choose, onPlay, onTopic }: { choose: (run: () => void) => void
     { name: 'Said in a video', items: q.length < 3 || said.q !== q ? [] : said.hits.map((h) => ({ id: `h${h.videoId}${h.start}`, icon: Quote, label: <HitText text={snippet(h.text)} />, hint: `${h.video.title}, ${clock(h.start)}`, run: () => onPlay({ videoId: h.videoId, title: h.video.title, seconds: Math.floor(h.start) }) })) },
     { name: 'Go further', items: !q ? [] : [
       { id: 'youtube', icon: Search, label: link ? 'Open this link in a new project' : `Search YouTube for “${q}”`, run: () => onTopic(q) },
-      ...(key.present && !link && !writing.answer ? [{ id: 'answer', icon: MessageCircleQuestion, label: `Answer “${q}” from your library`, hint: 'With AI', run: () => { router.push('/ask'); void askLibrary(q); } }] : []),
+      ...(ai && !link && !writing.answer ? [{ id: 'answer', icon: MessageCircleQuestion, label: `Answer “${q}” from your library`, hint: 'With AI', run: () => { router.push('/ask'); void askLibrary(q); } }] : []),
     ] },
     // With nothing typed, Enter goes back to the last project.
     ...(q ? [] : [act]),

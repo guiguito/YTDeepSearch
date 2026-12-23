@@ -5,6 +5,7 @@ import { useApp } from '@/lib/app';
 import { modelName, shortModel } from '@/lib/models';
 import { useOpenTopic } from '@/lib/useOpenTopic';
 import { cn } from '@/lib/utils';
+import { AiSource } from './AiSource';
 import { ExampleButton } from './ExampleButton';
 import { KeyForm } from './KeyForm';
 import { ModelPicker } from './ModelPicker';
@@ -18,9 +19,9 @@ const IDEAS = ['How sourdough works', 'Heat pumps in old houses', 'Sleep better'
 
 /** The first launch: what the app is for, a key, and straight into a first search. */
 export function Setup() {
-  const { key, save, textModel, imageModel, textModelId, imageModelId } = useApp();
+  const { ai, key, tool, save, textModel, imageModel, textModelId, imageModelId } = useApp();
   // A key can be there already, from an earlier install. Decided once, so the steps do not change underway.
-  const [steps] = useState<Step[]>(key.present ? ['welcome', 'topic'] : ['welcome', 'key', 'topic']);
+  const [steps] = useState<Step[]>(ai ? ['welcome', 'topic'] : ['welcome', 'key', 'topic']);
   const [at, setAt] = useState(0);
   const [models, setModels] = useState(false);
   const step = steps[at];
@@ -50,21 +51,21 @@ export function Setup() {
           )}
           {step === 'key' && (
             <>
-              <p className="mt-4 mb-8 text-base leading-relaxed text-muted-foreground">AI runs through OpenRouter, with your own key. You pay them for what you use, and the app shows every cent.</p>
-              <KeyForm onSaved={next} />
+              <p className="mt-4 mb-6 text-base leading-relaxed text-muted-foreground">With your own OpenRouter key, you pay for what you use and see every cent. Or use a plan you already have.</p>
+              <AiSource><KeyForm onSaved={next} /></AiSource>
             </>
           )}
           {step === 'topic' && (
             <>
               <p className="mt-4 mb-6 text-base leading-relaxed text-muted-foreground">
-                {key.present ? 'AI picks the best videos. Then ask them anything.' : 'Without a key you can search, watch and read transcripts. Add one any time in Settings.'}
+                {ai ? 'AI picks the best videos. Then ask them anything.' : 'Without AI you can search, watch and read transcripts. Set it up any time in Settings.'}
               </p>
               <SearchBox large label="Topic or YouTube link" placeholder="A topic or a link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={go} inputRef={topic} />
               {error && <Notice tone="error" className="mt-3">{error}</Notice>}
               <ul className="mt-3 flex flex-wrap gap-1.5">
                 {IDEAS.map((t) => <li key={t}><Button size="sm" variant="secondary" disabled={adding} onClick={() => go(t)}>{t}</Button></li>)}
               </ul>
-              {key.present && (models ? (
+              {!tool && key.present && (models ? (
                 <div className="mt-8 space-y-4">
                   <ModelPicker kind="text" label="Model for reading and writing" />
                   <ModelPicker kind="image" label="Model for illustrations" />
@@ -84,11 +85,12 @@ export function Setup() {
           </ol>
           <span className="flex-1" />
           {at > 0 && <Button variant="ghost" onClick={() => setAt((i) => i - 1)}>Back</Button>}
-          {step === 'key' && <Button variant="ghost" onClick={next}>{key.present ? 'Next' : 'Skip for now'}</Button>}
+          {step === 'key' && <Button variant="ghost" onClick={next}>{ai ? 'Next' : 'Skip for now'}</Button>}
           {step === 'topic' && <Button variant="ghost" onClick={() => void done()}>Go to the home screen</Button>}
         </footer>
       </div>
-      <SetupArt key={step} step={step} />
+      {/* Its prices are those of OpenRouter. */}
+      <SetupArt key={step} step={step === 'key' && tool ? 'topic' : step} />
     </main>
   );
 }

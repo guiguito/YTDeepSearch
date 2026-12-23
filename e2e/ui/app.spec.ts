@@ -25,7 +25,7 @@ test.describe('setup', () => {
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByRole('button', { name: 'Get started' }).click();
     await page.getByRole('button', { name: 'Skip for now' }).click();
-    await expect(page.getByText('Without a key you can search')).toBeVisible();
+    await expect(page.getByText('Without AI you can search')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Change models' })).toBeHidden();
     await page.getByRole('combobox').fill('https://www.youtube.com/playlist?list=empty');
     await page.keyboard.press('Enter');
@@ -69,7 +69,7 @@ test.describe('search', () => {
 
   test('works without a key: plain search, videos chosen by hand', async ({ page, launch }) => {
     await launch({ key: false });
-    await expect(page.getByText('Without an OpenRouter key')).toBeVisible();
+    await expect(page.getByText('Without an OpenRouter key, or a tool like Claude Code')).toBeVisible();
     await page.getByRole('combobox').fill('knots');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'knots', exact: true })).toBeVisible();

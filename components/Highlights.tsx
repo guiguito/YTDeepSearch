@@ -20,7 +20,7 @@ import { Busy, Empty, Field, Notice, Select } from './ui/misc';
 import { Textarea } from './ui/textarea';
 
 export function Highlights() {
-  const { key } = useApp();
+  const { ai, aiNeeds } = useApp();
   const { writing, failed, stop, writeHighlights } = useJobs();
   const { data, error, reload } = useLoad(() => backend.highlights(), []);
   const [query, setQuery] = useState('');
@@ -128,8 +128,8 @@ export function Highlights() {
         <Field label="Instructions" htmlFor="highlight-instructions" hint="Optional.">
           <Textarea id="highlight-instructions" rows={3} className="bg-background" placeholder="Audience, angle, length" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
         </Field>
-        <Button className="w-full" disabled={!key.present || !chosen.length} onClick={() => void writeHighlights(chosen, type, instructions.trim())}>Write from {count(chosen.length, 'highlight')}</Button>
-        {!key.present && <p className="text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
+        <Button className="w-full" disabled={!ai || !chosen.length} onClick={() => void writeHighlights(chosen, type, instructions.trim())}>Write from {count(chosen.length, 'highlight')}</Button>
+        {!ai && <p className="text-xs text-muted-foreground">{aiNeeds}</p>}
       </section>
       {/* Lines can be marked in there too. */}
       <VideoDialog moment={moment} onClose={() => { setMoment(null); void reload(); }} />

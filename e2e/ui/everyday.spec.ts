@@ -160,7 +160,7 @@ test.describe('find anything', () => {
 });
 
 test('finished work is announced to someone in another app, and a click opens it', async ({ page, launch }) => {
-  await launch({ away: true, pace: 40 });
+  await launch({ away: true, pace: 250, slow: 'library question' });
   await searched(page);
   await page.getByRole('link', { name: 'Ask' }).click();
   await page.getByRole('textbox', { name: 'Question or words' }).fill('how to feed it?');

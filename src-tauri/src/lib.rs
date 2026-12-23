@@ -1,5 +1,6 @@
 mod assistants;
 mod backup;
+mod cli;
 mod commands;
 mod connect;
 mod db;
@@ -23,6 +24,7 @@ pub struct App {
     pub db: db::Db,
     pub keys: secrets::KeyStore,
     pub router: openrouter::OpenRouter,
+    pub cli: cli::Cli,
     pub ytdlp: ytdlp::YtDlp,
     pub speech: speech::Speech,
     pub images: PathBuf,
@@ -63,6 +65,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         db: db::Db::open(&data.join("data.db"))?,
         keys,
         router: openrouter::OpenRouter::new(&debug_env("YDS_OPENROUTER_URL").unwrap_or("https://openrouter.ai/api/v1".into()))?,
+        cli: cli::Cli::new(cli::Programs::new()),
         ytdlp,
         speech: speech::Speech::new(data.join("speech")),
         images,
@@ -146,6 +149,7 @@ pub fn run() {
             commands::image_price,
             commands::text_generate,
             commands::text_stop,
+            commands::cli_status,
             commands::image_generate,
             commands::projects_list,
             commands::project_open,

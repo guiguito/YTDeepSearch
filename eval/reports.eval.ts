@@ -32,7 +32,7 @@ it('measures citations in reports and research', async () => {
       const videos = read.map((r) => r.video!);
       const from = Date.now();
       const r = await backend.generate(draftRequest({ topic: t.topic, videos, transcripts: Object.fromEntries(read.map((x) => [x.videoId, x])), settings: {}, modelContext: model.context, projectId: null }, contentType('comprehensive-report')!));
-      return { kind: 'report', title: t.topic, text: r.text, sources: toSources(videos), cost: r.cost, seconds: (Date.now() - from) / 1000 };
+      return { kind: 'report', title: t.topic, text: r.text, sources: toSources(videos), cost: r.cost ?? 0, seconds: (Date.now() - from) / 1000 };
     }));
     const research = await pool(RESEARCH, 2, (question, n) => once(`research ${n} ${MODEL}`, async (): Promise<Text> => {
       const p = await backend.createProject(question, question, []);

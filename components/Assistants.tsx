@@ -9,6 +9,7 @@ import { backend, errorMessage } from '@/lib/backend';
 import { ago } from '@/lib/format';
 import { useLoad } from '@/lib/useLoad';
 import type { Connection, Settings } from '@/types';
+import { Brand } from './Brand';
 import { copied } from './ExportMenu';
 import { Button } from './ui/button';
 import { Check, Notice } from './ui/misc';
@@ -27,8 +28,8 @@ function Snippet({ title, hint, text }: { title: string; hint: string; text: str
 }
 
 const CLIENTS = {
-  'claude-code': { name: 'Claude Code', next: 'Added. It works in Claude Code sessions you start from now on.' },
-  'claude-desktop': { name: 'Claude Desktop', next: 'Added. Quit Claude completely, then open it again. Closing its window is not enough.' },
+  'claude-code': { name: 'Claude Code', logo: '/brands/claude-code.svg', next: 'Added. It works in Claude Code sessions you start from now on.' },
+  'claude-desktop': { name: 'Claude Desktop', logo: '/brands/claude.svg', next: 'Added. Quit Claude completely, then open it again. Closing its window is not enough.' },
 };
 const status = ({ client, found, setup, seen }: Connection) =>
   setup === 'added' ? (seen ? `Connected, last seen ${ago(seen)}` : CLIENTS[client].next)
@@ -57,10 +58,11 @@ function Connections({ lasting }: { lasting: boolean }) {
   return (
     <ul aria-label="Assistants on this computer" className="divide-y border-y">
       {data?.map((c) => {
-        const { name } = CLIENTS[c.client];
+        const { name, logo } = CLIENTS[c.client];
         const added = c.setup === 'added';
         return (
           <li key={c.client} className="flex items-center gap-3 py-3">
+            <Brand src={logo} />
             <div className="min-w-0 flex-1">
               <h3 className="text-sm">{name}</h3>
               <p role="status" className="flex items-start gap-1.5 text-xs text-muted-foreground">{added && c.seen && <CircleCheck className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />}{status(c)}</p>

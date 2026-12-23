@@ -317,6 +317,23 @@ try {
     assert.equal(rows.length, router.billed.calls);
     assert.equal(rows.reduce((n, r) => n + Number(r.split(',')[at]), 0).toFixed(6), router.billed.total.toFixed(6));
   });
+  await step('Claude Code answers instead of OpenRouter', async () => {
+    const before = { ...router.billed };
+    await app.click('Settings', 'nav');
+    await app.until('it is ready', () => { const row = [...document.querySelectorAll('[role=radiogroup] label')].find((l) => /^Claude Code[\s\S]*Ready/.test(l.innerText)); row?.querySelector('input').click(); return !!row; });
+    await app.sees('at your own risk');
+    await app.click('Projects', 'nav');
+    await app.click('alpha', 'main ul.divide-y');
+    await app.click('Chat', '[role=tablist]');
+    await app.fill('[aria-label="Your question"]', 'And what is second?');
+    await app.submit('[aria-label="Your question"]');
+    await app.until('its answer', () => document.body.innerText.includes('claude-stand-in') && document.querySelectorAll('[aria-label="Copy answer"]').length === 2);
+    await app.click('Usage', 'nav');
+    await app.sees('In your plan');
+    assert.deepEqual({ ...router.billed }, before);
+    await app.click('Settings', 'nav');
+    await app.until('OpenRouter again', () => { const i = document.querySelector('[role=radiogroup] input'); i?.click(); return !!i?.checked; });
+  });
   await step('backup, delete, restore', async () => {
     await app.click('Settings');
     await app.click('Save a backup');

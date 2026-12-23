@@ -31,7 +31,7 @@ import { Busy, Notice } from './ui/misc';
 import { Textarea } from './ui/textarea';
 
 export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: () => void; backLabel: string }) {
-  const { settings, textModel, key, refreshCost } = useApp();
+  const { settings, textModel, ai, aiNeeds, refreshCost } = useApp();
   const { auto: check } = useCheck();
   const { writing, convert, stop: stopJob } = useJobs();
   const [doc, setDoc] = useState<Content | null>(null);
@@ -165,7 +165,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy || !key.present || !!writing.convert} title={key.present ? undefined : 'Needs an OpenRouter key, in Settings'}><Replace />Turn into</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy || !ai || !!writing.convert} title={ai ? undefined : aiNeeds}><Replace />Turn into</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 {CATEGORIES.map((c) => (
                   <div key={c.label} role="group" aria-label={c.label}>
@@ -215,7 +215,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
                   <div ref={body} className={titled}>{busy
                     ? <Cited markdown={revising.text} sources={doc.sources} onOpen={setMoment} />
                     : <Checked markdown={doc.content} sources={doc.sources} projectId={doc.projectId} onOpen={setMoment} />}</div>
-                  {!busy && key.present && <Passage key={doc.version} body={body} onChange={edit} />}
+                  {!busy && ai && <Passage key={doc.version} body={body} onChange={edit} />}
                 </div>
               )}
               {!busy && <Illustrations content={doc} onChange={load} />}
@@ -236,7 +236,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
           {editing === null && (
             <section className="no-print">
               <h2 className="mb-2 text-base">Revise</h2>
-              {key.present ? (
+              {ai ? (
                 <>
                   <div className="mb-3 flex flex-wrap gap-1.5">
                     {REFINE_PRESETS.map((p) => <Button key={p.label} size="sm" variant="secondary" disabled={busy} onClick={() => void refine(p.change, p.label)}>{p.label}</Button>)}
@@ -247,7 +247,7 @@ export function DocumentView({ id, onBack, backLabel }: { id: string; onBack: ()
                   </form>
                   <p className="mt-3 text-xs text-muted-foreground">To change one passage and leave the rest alone, select it in the text.</p>
                 </>
-              ) : <p className="text-muted-foreground">Add an OpenRouter key in Settings to revise with AI.</p>}
+              ) : <p className="text-muted-foreground">{aiNeeds}</p>}
             </section>
           )}
           {doc.sources.length > 0 && (

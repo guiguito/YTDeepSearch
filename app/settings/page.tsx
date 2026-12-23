@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Settings as Values } from '@/types';
+import { AiSource } from '@/components/AiSource';
 import { Assistants } from '@/components/Assistants';
 import { KeyForm } from '@/components/KeyForm';
 import { ModelPicker } from '@/components/ModelPicker';
@@ -31,7 +32,7 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 export default function Settings() {
-  const { settings, save, key, refreshKey, reload } = useApp();
+  const { settings, save, tool, key, refreshKey, reload } = useApp();
   const ws = useWorkspace();
   const { reloadFollows } = useJobs();
   const router = useRouter();
@@ -62,7 +63,9 @@ export default function Settings() {
   };
   return (
     <Page title="Settings">
-      <Section title="OpenRouter" description="Runs every AI feature. You pay OpenRouter directly for what you use.">
+      <Section title="AI" description="What answers your questions and writes your documents.">
+        <AiSource />
+        {tool && <h3 className="border-t pt-5 text-sm">OpenRouter, for illustrations</h3>}
         {key.present && !replacing ? (
           <div className="flex items-center gap-3">
             <div className="flex-1">
@@ -80,7 +83,7 @@ export default function Settings() {
             {replacing && <Button variant="ghost" size="sm" onClick={() => setReplacing(false)}>Keep the current key</Button>}
           </>
         )}
-        <ModelPicker kind="text" label="Model for reading and writing" />
+        {!tool && <ModelPicker kind="text" label="Model for reading and writing" />}
         <ModelPicker kind="image" label="Model for illustrations" />
         <Check checked={settings.checkCitations !== false} onChange={(on) => void change({ checkCitations: on })} label="Check citations" hint="After each answer or document, compares every citation with its transcript and marks the weak ones. Usually costs less than the answer itself." />
         <Field label="Monthly budget in US dollars" htmlFor="budget" hint="You get a warning in the sidebar when it is reached. Nothing is blocked. Leave empty for none.">

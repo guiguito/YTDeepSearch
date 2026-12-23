@@ -1,6 +1,6 @@
 //! What the UI may ask for. Thin: validate, delegate, shape the answer.
 use crate::{
-    assistants, backup, connect,
+    assistants, backup, cli, connect,
     db::*,
     debug_env,
     error::{AppError, Result},
@@ -103,13 +103,24 @@ pub async fn image_price(app: S<'_>, model: String) -> Result<Option<f64>> {
 
 #[tauri::command]
 pub async fn text_generate(app: S<'_>, request: TextRequest, on_delta: Channel<Delta>) -> Result<TextResult> {
-    let model = model(&app, "textModel", DEFAULT_TEXT_MODEL)?;
+    let settings = app.db.setting("app")?.unwrap_or(Value::Null);
     let running = Running::start(&app, &request.request_id);
-    app.router
-        .text(&app.db, &app.keys, &model, &request, running.token.clone(), move |d| {
-            let _ = on_delta.send(d);
-        })
-        .await
+    let tell = move |d| {
+        let _ = on_delta.send(d);
+    };
+    // A tool of the user's own, or OpenRouter for anything else.
+    if let Ok(tool) = serde_json::from_value::<cli::Tool>(settings["provider"].clone()) {
+        let model = settings["cliModels"][settings["provider"].as_str().unwrap_or("")].as_str().filter(|m| !m.is_empty());
+        return app.cli.text(&app.db, tool, model, &request, running.token.clone(), tell).await;
+    }
+    let model = model(&app, "textModel", DEFAULT_TEXT_MODEL)?;
+    app.router.text(&app.db, &app.keys, &model, &request, running.token.clone(), tell).await
+}
+/// Whether the command-line tools are there and signed in. All of them, or only the one asked about.
+#[tauri::command]
+pub async fn cli_status(app: S<'_>, tool: Option<cli::Tool>) -> Result<Vec<cli::Status>> {
+    let tools = tool.map_or(cli::ALL.to_vec(), |t| vec![t]);
+    Ok(futures_util::future::join_all(tools.into_iter().map(|t| app.cli.status(t))).await)
 }
 /// Work the user can stop, listed under an id for as long as it runs.
 struct Running<'a> {

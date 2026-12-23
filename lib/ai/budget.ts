@@ -33,7 +33,7 @@ export class Budget {
     let cost = worst;
     try {
       const r = await backend.generate({ ...req, projectId: this.projectId }, opts);
-      cost = r.cost;
+      cost = r.cost ?? 0;
       return r;
     } catch (e) {
       // Refused before any text was written: nothing was billed.

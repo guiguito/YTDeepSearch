@@ -9,7 +9,7 @@ const outside = (page: Page, change: string) => page.evaluate((change) => {
 
 test('assistants are off until allowed, and are told how to connect', async ({ page, launch }) => {
   await launch({}, '/settings');
-  await expect(page.getByText('Claude Code', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Assistants on this computer' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: /Let AI assistants read your library/ }).click();
   await expect.poll(async () => (await state(page)).settings).toMatchObject({ assistants: true });
   expect((await state(page)).settings.assistantsAdd).toBeUndefined();

@@ -132,7 +132,14 @@ export interface Content {
 
 export type NewContent = Pick<Content, 'projectId' | 'typeId' | 'title' | 'topic' | 'content' | 'sources'>;
 
+export type CliTool = 'claude' | 'codex' | 'vibe';
+/** `signedIn` is null when the tool cannot tell. */
+export interface CliStatus { tool: CliTool; found: boolean; signedIn: boolean | null }
+
 export interface Settings {
+  /** Where text is written. OpenRouter unless set. */
+  provider?: 'openrouter' | CliTool;
+  cliModels?: Partial<Record<CliTool, string>>;
   textModel?: string;
   imageModel?: string;
   theme?: 'light' | 'dark' | 'system';
@@ -182,7 +189,8 @@ export interface Deleted { id: string; kind: 'document' | 'project' | 'chat' | '
 export interface KeyInfo { limitRemaining: number | null; usage: number | null }
 export interface KeyStatus { present: boolean; hint: string | null }
 
-export interface TextResult { text: string; model: string; cost: number; truncated: boolean; cancelled: boolean }
+/** `cost` is null when it counts in a plan the user has elsewhere. */
+export interface TextResult { text: string; model: string; cost: number | null; truncated: boolean; cancelled: boolean }
 
 export interface UsageFilter {
   from?: number;

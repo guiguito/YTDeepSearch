@@ -102,7 +102,7 @@ const EMPTY = {
 type Data = typeof EMPTY;
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const { settings, key, textModel, refreshCost } = useApp();
+  const { settings, ai, aiNeeds, textModel, refreshCost } = useApp();
   const { auto: check } = useCheck();
   const router = useRouter();
   const [data, setData] = useState<Data>(EMPTY);
@@ -194,7 +194,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const current = () => session.current === s;
     const abort = (searching.current = new AbortController());
     let queries: SearchQuery[] = [];
-    if (key.present) {
+    if (ai) {
       relatedSearches(topic, abort.signal).then((related) => current() && patch({ related }), () => {});
       try {
         queries = await planSearches(topic, abort.signal);
@@ -202,7 +202,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (current()) patch({ notice: `AI search planning failed, so this is a plain search. ${errorMessage(e)}` });
       }
     } else {
-      patch({ notice: 'Add an OpenRouter key in Settings to have AI plan searches and pick videos for you.' });
+      patch({ notice: `AI can’t plan searches and pick videos for you. ${aiNeeds}` });
     }
     if (!current()) return;
     if (abort.signal.aborted) return patch({ phase: 'idle' });
@@ -211,7 +211,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const results = await Promise.all(groups.map((g, i) => runGroup(g, 0, i === 0 ? topic : undefined)));
     if (!current()) return;
     const unique = [...new Map(results.flat().map((v) => [v.id, v])).values()];
-    if (key.present && unique.length && !abort.signal.aborted) {
+    if (ai && unique.length && !abort.signal.aborted) {
       patch({ phase: 'choosing' });
       try {
         // Interleave, so every search is represented among the candidates.
@@ -224,7 +224,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
     void refreshCost();
     if (current()) patch({ phase: 'idle' });
-  }, [begin, key.present, patch, refreshCost, runGroup, select]);
+  }, [ai, aiNeeds, begin, patch, refreshCost, runGroup, select]);
 
   const open = useCallback(async (projectId: string) => {
     if (live.current.projectId === projectId) return;
@@ -349,7 +349,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     await saving.current;
     const s = session.current;
     const { projectId, questions, topic, selected } = live.current;
-    if (!projectId || questions.length || !key.present || loadingQuestions.current === s) return;
+    if (!projectId || questions.length || !ai || loadingQuestions.current === s) return;
     loadingQuestions.current = s;
     try {
       const found = await openingQuestions(topic, selected, projectId);
@@ -359,7 +359,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       // Suggestions are optional: the question box still works.
     }
     void refreshCost();
-  }, [key.present, patch, refreshCost]);
+  }, [ai, patch, refreshCost]);
 
   const value = useMemo<WorkspaceState>(() => ({
     ...data,

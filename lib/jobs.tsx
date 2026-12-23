@@ -41,7 +41,7 @@ interface Jobs {
   convert: (doc: Content, type: ContentType) => Promise<void>;
 
   research: Research | null;
-  startResearch: (question: string, limit: number) => Promise<void>;
+  startResearch: (question: string, limit: number, atMost?: number) => Promise<void>;
   /** Writes the report from what was read so far. */
   finishResearch: () => void;
   cancelResearch: () => void;
@@ -69,7 +69,7 @@ export const useJobs = () => {
 type Work = (o: TextOptions, setSources: (s: Source[]) => void) => Promise<{ result: TextResult; content: NewContent; saved?: () => Promise<void> } | null>;
 
 export function JobsProvider({ children }: { children: ReactNode }) {
-  const { ready, settings, key, textModel, refreshCost } = useApp();
+  const { ready, settings, ai, tool, textModel, refreshCost } = useApp();
   const { auto: check } = useCheck();
   const router = useRouter();
   const path = useRef('/');
@@ -165,22 +165,22 @@ export function JobsProvider({ children }: { children: ReactNode }) {
   }, doc.id), [settings, write]);
 
   const enough = useRef<AbortController | null>(null);
-  const startResearch = useCallback(async (question: string, limit: number) => {
+  const startResearch = useCallback(async (question: string, limit: number, atMost?: number) => {
     if (aborts.current.has('research')) return;
     const abort = new AbortController();
     aborts.current.set('research', abort);
     enough.current = new AbortController();
-    const start: Research = { question, limit, spent: 0, stage: 'searching', steps: [], videos: [], text: '', running: true };
+    const start: Research = { question, limit, atMost, spent: 0, stage: 'searching', steps: [], videos: [], text: '', running: true };
     setResearch(start);
     backend.allowNotifications();
     let projectId: string | null = null;
     let kept = false;
     try {
-      const priced = textModel && (textModel.promptPrice > 0 || textModel.completionPrice > 0 || textModel.id.endsWith(':free'));
+      const priced = textModel && (tool || textModel.promptPrice > 0 || textModel.completionPrice > 0 || textModel.id.endsWith(':free'));
       if (!priced) throw new Error('The price of your model is unknown, so a budget can’t be kept. Check your connection, or pick another model in Settings.');
       projectId = (await backend.createProject(question.slice(0, 200), question, [])).id;
       const r = await runResearch({
-        question, limit, price: textModel, modelContext: textModel.context, settings, projectId,
+        question, limit, atMost, price: textModel, modelContext: textModel.context, settings, projectId,
         signal: abort.signal, enough: enough.current.signal, onProgress: (p) => setResearch({ ...p, running: true }),
       });
       if (!r) return setResearch(null);
@@ -202,7 +202,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
       if (projectId && !kept) await backend.deleteProject(projectId, true).catch(() => {});
       void refreshCost();
     }
-  }, [refreshCost, router, settings, show, textModel]);
+  }, [refreshCost, router, settings, show, textModel, tool]);
 
   const checkingNow = useRef(false);
   const checkFollows = useCallback(async (all = true) => {
@@ -217,7 +217,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
         let news = 0;
         // One at a time: YouTube limits how fast it can be asked. A failure is kept with the follow and shown there.
         for (const f of due) news += await backend.checkFollow(f.id).catch(() => 0);
-        if (news && settings.autoBrief && key.present) {
+        if (news && settings.autoBrief && ai) {
           const fresh = newVideos(await backend.follows());
           if (fresh.length) void brief(fresh);
         }
@@ -228,7 +228,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
     checkingNow.current = false;
     setChecking(false);
     await reloadFollows();
-  }, [brief, key.present, reloadFollows, settings.autoBrief]);
+  }, [brief, ai, reloadFollows, settings.autoBrief]);
 
   // The timer outlives every render, so it calls the latest version.
   const latest = useRef(checkFollows);

@@ -22,6 +22,8 @@ export interface ReadVideo { video: Video; state: 'reading' | 'read' | 'nothing'
 export interface Progress {
   question: string;
   limit: number;
+  /** Set when it counts in the user's plan: then the videos are limited, not the money. */
+  atMost?: number;
   spent: number;
   stage: 'searching' | 'reading' | 'writing' | 'checking';
   steps: string[];
@@ -32,6 +34,7 @@ interface Note { at: string; point: string }
 interface Options {
   question: string;
   limit: number;
+  atMost?: number;
   price: Price;
   modelContext: number;
   settings: Settings;
@@ -135,10 +138,11 @@ ${notes}`;
 
 /** Searches, reads, looks for gaps and searches again, then writes a cited report. Never spends more than `limit`. */
 export async function runResearch(o: Options) {
-  let p: Progress = { question: o.question, limit: o.limit, spent: 0, stage: 'searching', steps: [], videos: [], text: '' };
+  let p: Progress = { question: o.question, limit: o.limit, atMost: o.atMost, spent: 0, stage: 'searching', steps: [], videos: [], text: '' };
   const tell = (change: Partial<Progress>) => { p = { ...p, ...change }; o.onProgress(p); };
   const step = (text: string) => tell({ steps: [...p.steps, text] });
   const budget = new Budget(o.limit, o.price, (spent) => tell({ spent }), o.projectId);
+  const most = o.atMost ?? MAX_VIDEOS;
   const kept = reserve(o.price);
   if (budget.left(kept + roundCost(o.price)) < 0) throw new Error('This budget is too small for this model. Raise it, or pick a cheaper model in Settings.');
 
@@ -178,7 +182,7 @@ export async function runResearch(o: Options) {
   };
 
   for (let round = 0; round < ROUNDS && !over(); round++) {
-    if (budget.left(kept) < roundCost(o.price) || seen.size >= MAX_VIDEOS) break;
+    if (budget.left(kept) < roundCost(o.price) || seen.size >= most) break;
     tell({ stage: 'searching' });
     let queries: SearchQuery[];
     try {
@@ -202,7 +206,7 @@ export async function runResearch(o: Options) {
     const mixed = Array.from({ length: 12 }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
     const candidates = [...new Map(mixed.map((v) => [v.id, v])).values()].filter((v) => !seen.has(v.id));
     if (!candidates.length || over()) continue;
-    const room = Math.min(PER_ROUND, MAX_VIDEOS - seen.size, Math.floor(budget.left(kept) / (cost(12_000, READ_TOKENS, o.price) || 1e-9)));
+    const room = Math.min(PER_ROUND, most - seen.size, Math.floor(budget.left(kept) / (cost(12_000, READ_TOKENS, o.price) || 1e-9)));
     if (room < 1) break;
     let picks: Video[];
     try {
@@ -234,6 +238,6 @@ export async function runResearch(o: Options) {
     // The report stands without it: an unchecked citation is shown as unchecked.
     await checkCitations(r.text, sources, { signal: o.signal, generate: budget.generate }).catch((e) => step(`Not every citation was checked. ${errorMessage(e)}`));
   }
-  step(`Done for ${usd(budget.spent)}`);
+  step(o.atMost ? 'Done' : `Done for ${usd(budget.spent)}`);
   return { text: r.text, truncated: r.truncated, videos, sources, spent: budget.spent };
 }

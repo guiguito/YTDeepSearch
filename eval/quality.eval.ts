@@ -46,13 +46,13 @@ async function answer(model: string, kind: Kind, question: string, c?: Context):
     // As in lib/workspace.tsx.
     hits = tooLongToChat(c) ? await findPassages(question, { videos: c.videos, maxChars: 40_000 }) : undefined;
     const r = await generate(chatRequest(c, [], question, hits && passageBlock(c.videos, hits)));
-    return { model, kind, question, text: r.text, sources: toSources(c.videos), cost: r.cost };
+    return { model, kind, question, text: r.text, sources: toSources(c.videos), cost: r.cost ?? 0 };
   }
   // As in lib/jobs.tsx.
   hits = await findPassages(question, { maxChars: 60_000 });
   const videos = videosOf(hits);
   const r = await generate(libraryRequest(question, videos, hits, {}));
-  return { model, kind, question, ...onlyCited(r.text, toSources(videos)), cost: r.cost };
+  return { model, kind, question, ...onlyCited(r.text, toSources(videos)), cost: r.cost ?? 0 };
 }
 
 /** The same "random" choice every run. */

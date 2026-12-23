@@ -18,7 +18,7 @@ const LENGTH: Record<ContentType['category'], number> = { report: 6000, academic
 
 export function Write() {
   const ws = useWorkspace();
-  const { key, textModel, textModelId } = useApp();
+  const { ai, aiNeeds, tool, textModel, textModelId } = useApp();
   const [type, setType] = useState(CONTENT_TYPES[0]);
   const [instructions, setInstructions] = useState('');
   const [moment, setMoment] = useState<Moment | null>(null);
@@ -27,9 +27,9 @@ export function Write() {
   const reading = selected.some((v) => (transcripts[v.id]?.status ?? 'loading') === 'loading');
   const missing = selected.filter((v) => transcripts[v.id]?.status === 'error').length;
   const estimate = useMemo(
-    () => (textModel && !reading ? estimateCost(draftRequest(context(), type), textModel, LENGTH[type.category]) : null),
+    () => (textModel && !tool && !reading ? estimateCost(draftRequest(context(), type), textModel, LENGTH[type.category]) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- context() reads the live workspace; transcripts and selected say when it changed
-    [context, transcripts, selected, textModel, type, reading],
+    [context, transcripts, selected, textModel, tool, type, reading],
   );
 
   return (
@@ -72,9 +72,9 @@ export function Write() {
           <Textarea id="instructions" rows={4} className="bg-background" placeholder="Audience, angle, length" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
         </Field>
         {missing > 0 && <Notice>{missing === 1 ? 'One video has' : `${missing} videos have`} no transcript, so only its title and description will be used.</Notice>}
-        <Button className="w-full" disabled={!key.present || reading} onClick={() => void ws.write(type, instructions.trim() || undefined)}>{reading ? 'Waiting for the captions' : `Write ${type.name.toLowerCase().replace(/^x /, 'X ').replace(/^linkedin/, 'LinkedIn').replace(/^instagram/, 'Instagram')}`}</Button>
+        <Button className="w-full" disabled={!ai || reading} onClick={() => void ws.write(type, instructions.trim() || undefined)}>{reading ? 'Waiting for the captions' : `Write ${type.name.toLowerCase().replace(/^x /, 'X ').replace(/^linkedin/, 'LinkedIn').replace(/^instagram/, 'Instagram')}`}</Button>
         <p className="text-xs text-muted-foreground">
-          {key.present ? <>With {textModel ? modelName(textModel) : shortModel(textModelId)}{estimate !== null && <>, about {usd(estimate)}</>}</> : 'Needs an OpenRouter key, in Settings.'}
+          {ai ? <>With {textModel ? modelName(textModel) : shortModel(textModelId)}{estimate !== null && <>, about {usd(estimate)}</>}{tool && ', in your plan'}</> : aiNeeds}
         </p>
       </section>
       <VideoDialog moment={moment} onClose={() => setMoment(null)} />

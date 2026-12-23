@@ -35,7 +35,8 @@ pub struct TextRequest {
 pub struct TextResult {
     pub text: String,
     pub model: String,
-    pub cost: f64,
+    /// None when it counts in the plan of a tool the user has.
+    pub cost: Option<f64>,
     /// The model hit its output limit, so the text is cut short.
     pub truncated: bool,
     pub cancelled: bool,
@@ -113,6 +114,31 @@ fn apply_usage(u: &mut Usage, v: &Value) {
     u.cost = v["cost"].as_f64().unwrap_or(0.0);
 }
 
+/// The usage row of a text request, before and after it ran.
+pub fn opened(req: &TextRequest, model: &str) -> Usage {
+    Usage {
+        id: new_id(),
+        created_at: now(),
+        kind: "text".into(),
+        feature: req.feature.clone(),
+        model: model.into(),
+        project_id: req.project_id.clone(),
+        status: "ok".into(),
+        ..Default::default()
+    }
+}
+pub fn closed<T>(u: &mut Usage, started: Instant, outcome: &Result<Option<T>>) {
+    u.duration_ms = started.elapsed().as_millis() as i64;
+    match outcome {
+        Ok(Some(_)) => {}
+        Ok(None) => u.status = "stopped".into(),
+        Err(e) => {
+            u.status = "error".into();
+            u.error = Some(e.message.clone());
+        }
+    }
+}
+
 impl OpenRouter {
     pub fn new(base: &str) -> Result<Self> {
         let http = reqwest::Client::builder()
@@ -146,7 +172,7 @@ impl OpenRouter {
         Ok(KeyInfo { limit_remaining: v["data"]["limit_remaining"].as_f64(), usage: v["data"]["usage"].as_f64() })
     }
 
-    /// The only way to run a text model. Success, failure or stop: it always leaves a usage row.
+    /// The only way to run a text model on OpenRouter. Success, failure or stop: it always leaves a usage row.
     pub async fn text(
         &self,
         db: &Db,
@@ -158,31 +184,14 @@ impl OpenRouter {
     ) -> Result<TextResult> {
         let key = keys.require()?;
         let started = Instant::now();
-        let mut u = Usage {
-            id: new_id(),
-            created_at: now(),
-            kind: "text".into(),
-            feature: req.feature.clone(),
-            model: model.into(),
-            project_id: req.project_id.clone(),
-            status: "ok".into(),
-            ..Default::default()
-        };
+        let mut u = opened(req, model);
         let mut text = String::new();
         let outcome = tokio::select! {
             biased;
             _ = cancel.cancelled() => Ok(None),
             r = self.stream(&key, model, req, &mut u, &mut text, &on_delta) => r.map(Some),
         };
-        u.duration_ms = started.elapsed().as_millis() as i64;
-        match &outcome {
-            Ok(Some(_)) => {}
-            Ok(None) => u.status = "stopped".into(),
-            Err(e) => {
-                u.status = "error".into();
-                u.error = Some(e.message.clone());
-            }
-        }
+        closed(&mut u, started, &outcome);
         db.log_usage(&u)?;
         // A dropped stream carries no usage chunk, but the tokens were still billed.
         if u.status != "ok" && u.cost == 0.0 {
@@ -194,7 +203,7 @@ impl OpenRouter {
         Ok(TextResult {
             text,
             model: model.into(),
-            cost: u.cost,
+            cost: Some(u.cost),
             truncated: finish.as_deref() == Some("length"),
             cancelled: finish.is_none(),
         })
@@ -440,7 +449,7 @@ mod tests {
         .await;
         let seen = Mutex::new(vec![]);
         let r = or.text(&db, &keys, "m", &req(), CancellationToken::new(), |d| seen.lock().unwrap().push(d)).await.unwrap();
-        assert_eq!((r.text.as_str(), r.cost, r.truncated), ("Hello", 0.0012, false));
+        assert_eq!((r.text.as_str(), r.cost, r.truncated), ("Hello", Some(0.0012), false));
         assert_eq!(*seen.lock().unwrap(), [Delta::Thinking, Delta::Text("Hel".into()), Delta::Text("lo".into())]);
         let row = &db.usage_log(&UsageFilter::default()).unwrap().rows[0];
         assert_eq!((row.cost, row.reasoning_tokens, row.provider.as_deref(), row.status.as_str()), (0.0012, 74, Some("Mistral"), "ok"));

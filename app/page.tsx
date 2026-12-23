@@ -16,7 +16,7 @@ import { useLoad } from '@/lib/useLoad';
 import { useOpenTopic } from '@/lib/useOpenTopic';
 
 export default function Home() {
-  const { key } = useApp();
+  const { ai, aiNeeds, tool } = useApp();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const { go, adding, error } = useOpenTopic();
@@ -35,16 +35,16 @@ export default function Home() {
     <div className="mx-auto w-full max-w-4xl px-8 pt-16 pb-12">
       <h1 className="mb-6 text-3xl">What do you want to learn?</h1>
       <SearchBox large label="Topic or YouTube link" placeholder="A topic, or a video, playlist or channel link" action={adding ? 'Opening' : 'Search'} disabled={adding} onSearch={go} inputRef={input}
-        other={key.present ? { label: 'Deep research', onClick: (text) => router.push(text ? `/research?q=${encodeURIComponent(text)}` : '/research') } : undefined} />
-      {key.present && (
+        other={ai ? { label: 'Deep research', onClick: (text) => router.push(text ? `/research?q=${encodeURIComponent(text)}` : '/research') } : undefined} />
+      {ai && (
         <p className="mt-3 text-muted-foreground">
-          Search finds videos for you to choose from. Deep research reads up to 30 of them and writes a report, within a budget you set.
+          Search finds videos for you to choose from. Deep research reads up to 30 of them and writes a report{tool ? '' : ', within a budget you set'}.
         </p>
       )}
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
-      {!key.present && (
-        <Notice className="mt-3" action={<Button asChild size="sm" variant="outline"><Link href="/settings">Add key</Link></Button>}>
-          Without an OpenRouter key you can search and read transcripts, but not use AI.
+      {!ai && (
+        <Notice className="mt-3" action={<Button asChild size="sm" variant="outline"><Link href="/settings">Set up AI</Link></Button>}>
+          {tool ? aiNeeds : 'Without an OpenRouter key, or a tool like Claude Code, you can search and read transcripts, but not use AI.'}
         </Notice>
       )}
       {!!searches.data?.length && (

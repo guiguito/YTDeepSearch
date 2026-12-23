@@ -35,6 +35,7 @@ for (const p of [...npm, ...crates]) {
     texts.set(key, { ...seen, names: seen.names.add(p.name) });
   }
 }
+bare.push('Lobe Icons, for the logos of AI providers: MIT, https://github.com/lobehub/lobe-icons. The logos belong to their companies');
 if (npm.length < 20 || crates.length < 100) throw new Error(`Too few packages found: ${npm.length} npm, ${crates.length} Rust`);
 
 const rule = '-'.repeat(80);

@@ -38,6 +38,8 @@ export async function mockOpenRouter() {
     if (pathname === '/models') return json(200, { data: [text('mistralai/mistral-5-flash', 'Mistral 5 Flash'), text('deepseek/deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash')] });
     if (pathname === '/images/models') return json(200, { data: [{ id: 'black-forest-labs/flux-3-image-klein', name: 'FLUX 3 Klein', created: 1, architecture: { output_modalities: ['image'] }, supported_parameters: { aspect_ratio: { values: ['1:1', '16:9'] } } }] });
     if (pathname.endsWith('/endpoints')) return json(200, { endpoints: [{ pricing: [{ billable: 'output_image', unit: 'image', cost_usd: 0.009 }] }] });
+    // What the stand-in for the `claude` command answers with. It counts in a plan, so nothing is billed.
+    if (pathname === '/plan') return res.end(answer(raw));
     if (req.headers.authorization !== 'Bearer sk-or-test') return json(401, { error: { message: 'No' } });
     if (pathname === '/key') return json(200, { data: { usage: 1, limit_remaining: null } });
     if (pathname === '/images') {

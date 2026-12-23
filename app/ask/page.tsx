@@ -24,7 +24,7 @@ const PER_VIDEO = 3;
 function Ask() {
   const router = useRouter();
   const open = useSearchParams().get('doc');
-  const { key } = useApp();
+  const { ai } = useApp();
   const { writing, failed, askLibrary, stop } = useJobs();
   const [text, setText] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
@@ -58,7 +58,7 @@ function Ask() {
         </Empty>
       ) : (
         <>
-          <form role="search" className="flex max-w-3xl gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!q || answer || !key.present) return; setText(''); void askLibrary(q); }}>
+          <form role="search" className="flex max-w-3xl gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!q || answer || !ai) return; setText(''); void askLibrary(q); }}>
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <input
@@ -66,9 +66,9 @@ function Ask() {
                 className="h-12 w-full rounded-md border border-input bg-background pr-4 pl-11 text-base focus-visible:outline-offset-0"
               />
             </div>
-            <Button type="submit" className="h-12 px-6 text-base" disabled={!q || !!answer || !key.present}>Answer with AI</Button>
+            <Button type="submit" className="h-12 px-6 text-base" disabled={!q || !!answer || !ai}>Answer with AI</Button>
           </form>
-          <p className="mt-2 text-xs text-muted-foreground">{key.present ? 'Exact matches show as you type, free and offline. AI also finds passages that use other words.' : 'Exact matches show as you type. AI answers need an OpenRouter key, in Settings.'}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{ai ? 'Exact matches show as you type, free and offline. AI also finds passages that use other words.' : 'Exact matches show as you type. For answers from AI, set it up in Settings.'}</p>
 
           {failed.answer && !answer && <Notice tone="error" className="mt-5 max-w-3xl">{failed.answer}</Notice>}
           {answer ? (
@@ -81,7 +81,7 @@ function Ask() {
             <section aria-label="Exact matches" className="mt-8 max-w-4xl">
               {error && <Notice tone="error">{error}</Notice>}
               <div role="status"><h2 className="text-base">{hits.length ? `${count(hits.length, 'passage')}${hits.length === 60 ? ' or more' : ''} in ${count(videos.length, 'video')}` : `No transcript contains “${searched}”`}</h2></div>
-              {!hits.length && key.present && <p className="mt-1 text-muted-foreground">AI may still find passages that say it in other words.</p>}
+              {!hits.length && ai && <p className="mt-1 text-muted-foreground">AI may still find passages that say it in other words.</p>}
               <ul className="mt-2 divide-y">
                 {videos.map((v) => {
                   const mine = hits.filter((h) => h.videoId === v.id);

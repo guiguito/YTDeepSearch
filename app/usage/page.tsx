@@ -13,6 +13,7 @@ import { backend, errorMessage } from '@/lib/backend';
 import { toCsv } from '@/lib/export';
 import { compact, count, dateTime, usd } from '@/lib/format';
 import { shortModel } from '@/lib/models';
+import { inPlan } from '@/lib/providers';
 import { columns, csvRow, periodStart, PERIODS, type Period } from '@/lib/usage';
 import { useLoad } from '@/lib/useLoad';
 
@@ -107,7 +108,7 @@ export default function Usage() {
                       <td className="text-right">{compact(r.promptTokens + r.completionTokens)}</td>
                       <td className="text-right">{(r.durationMs / 1000).toFixed(1)} s</td>
                       <td className={r.status === 'error' ? 'text-destructive' : r.status === 'stopped' ? 'text-warning' : 'text-muted-foreground'}>{STATUS[r.status]}</td>
-                      <td className="text-right">{usd(r.cost)}</td>
+                      <td className="text-right">{inPlan(r.provider) ? <span className="text-muted-foreground">In your plan</span> : usd(r.cost)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -132,7 +133,7 @@ export default function Usage() {
               <dt>Model</dt><dd>{detail.model}</dd>
               {detail.provider && <><dt>Provider</dt><dd>{detail.provider}</dd></>}
               {detail.projectName && <><dt>Project</dt><dd>{detail.projectName}</dd></>}
-              <dt>Cost</dt><dd>{usd(detail.cost)}</dd>
+              <dt>Cost</dt><dd>{inPlan(detail.provider) ? `Counts in your plan with ${detail.provider}` : usd(detail.cost)}</dd>
               <dt>Tokens read</dt><dd>{detail.promptTokens.toLocaleString('en')}{detail.cachedTokens > 0 && `, ${detail.cachedTokens.toLocaleString('en')} from cache`}</dd>
               <dt>Tokens written</dt><dd>{detail.completionTokens.toLocaleString('en')}{detail.reasoningTokens > 0 && `, ${detail.reasoningTokens.toLocaleString('en')} for reasoning`}</dd>
               <dt>Time</dt><dd>{(detail.durationMs / 1000).toFixed(1)} s</dd>

@@ -8,8 +8,8 @@ const running = new Map<string, Promise<Checked>>();
 export const runningCheck = (markdown: string) => running.get(markdown);
 
 export function useCheck() {
-  const { settings, key, refreshCost } = useApp();
-  const wanted = key.present && settings.checkCitations !== false;
+  const { settings, ai, refreshCost } = useApp();
+  const wanted = ai && settings.checkCitations !== false;
   return useMemo(() => {
     const check = (markdown: string, sources: Source[], projectId: string | null = null) => {
       const already = running.get(markdown);

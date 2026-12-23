@@ -19,6 +19,7 @@ import { useJobs, type Research } from '@/lib/jobs';
 import { modelName } from '@/lib/models';
 import { useLoad } from '@/lib/useLoad';
 
+const COUNTS = [10, 20, 30];
 const BUDGETS = [0.05, 0.1, 0.2, 0.5, 1, 2, 5];
 const STAGES = { searching: 'Deciding what to look for', reading: 'Reading transcripts', writing: 'Writing the report', checking: 'Comparing citations with the transcripts' };
 const STATES: Record<ReadVideo['state'], [string, typeof Tick]> = {
@@ -32,21 +33,28 @@ export default function ResearchPage() {
 
 function Start() {
   const router = useRouter();
-  const { key, textModel } = useApp();
+  const { ai, aiNeeds, tool, textModel } = useApp();
   const { research, startResearch, clearResearch } = useJobs();
   const [question, setQuestion] = useState(useSearchParams().get('q') ?? research?.question ?? '');
   const [limit, setLimit] = useState(research?.limit ?? 0.2);
+  const [atMost, setAtMost] = useState(research?.atMost ?? MAX_VIDEOS);
   const past = useLoad(async () => (await backend.contents()).filter((c) => c.typeId === 'deep-research'), []);
   const videos = textModel ? videosFor(limit, textModel) : null;
   return (
     <Page title="Deep research" description="AI searches YouTube, reads the best videos, looks for gaps, searches again, and writes a cited report. Reading 30 videos takes about four minutes.">
       <div className="max-w-2xl">
         {research?.error && <Notice tone="error" className="mb-6" action={<Button size="sm" variant="outline" onClick={clearResearch}>Dismiss</Button>}>{research.error}{research.spent > 0 && ` ${usd(research.spent)} was spent.`}</Notice>}
-        <form className="space-y-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (question.trim()) void startResearch(question.trim(), limit); }}>
+        <form className="space-y-5" onSubmit={(e: FormEvent) => { e.preventDefault(); if (question.trim()) void startResearch(question.trim(), limit, tool ? atMost : undefined); }}>
           <Field label="Your question" htmlFor="question" hint="The more precise, the better: who it is for, what you already know, what you need to decide.">
             <Textarea id="question" rows={4} autoFocus maxLength={1000} placeholder="Is a heat pump worth it in an old stone house with radiators?" value={question} onChange={(e) => setQuestion(e.target.value)} />
           </Field>
-          <Field
+          {tool ? (
+            <Field label="Videos to read, at most" htmlFor="at-most" hint={`It counts in your plan, through ${tool}. With 30 videos that is about 40 requests, some of them long, so it can use a good part of your limits.`}>
+              <Select id="at-most" className="block w-32" value={atMost} onChange={(e) => setAtMost(Number(e.target.value))}>
+                {COUNTS.map((n) => <option key={n}>{n}</option>)}
+              </Select>
+            </Field>
+          ) : <Field
             label="Budget"
             htmlFor="limit"
             hint={videos === null ? 'The price of your model is not known yet.'
@@ -56,9 +64,9 @@ function Start() {
             <Select id="limit" className="block w-32" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
               {BUDGETS.map((b) => <option key={b} value={b}>${b.toFixed(2)}</option>)}
             </Select>
-          </Field>
-          <Button type="submit" size="lg" disabled={!question.trim() || !key.present || !videos || videos < 3}>Start research</Button>
-          {!key.present && <p className="text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
+          </Field>}
+          <Button type="submit" size="lg" disabled={!question.trim() || !ai || !videos || videos < 3}>Start research</Button>
+          {!ai && <p className="text-xs text-muted-foreground">{aiNeeds}</p>}
         </form>
       </div>
       {!!past.data?.length && (
@@ -89,8 +97,8 @@ function Running({ research: r }: { research: Research }) {
             : <ol aria-label="Steps so far" className="space-y-2.5 border-l-2 pl-4 leading-relaxed">{r.steps.map((s, i) => <li key={i} className={i < r.steps.length - 1 ? 'text-muted-foreground' : undefined}>{s}</li>)}</ol>}
         </div>
         <aside className="rounded-xl border bg-surface p-4 lg:sticky lg:top-6">
-          <h2 className="text-base">{usd(r.spent)} of {usd(r.limit)}</h2>
-          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, (r.spent / r.limit) * 100)}%` }} /></span>
+          {r.atMost ? <h2 className="text-base">Up to {r.atMost} videos, in your plan</h2> : <><h2 className="text-base">{usd(r.spent)} of {usd(r.limit)}</h2>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary transition-[width]" style={{ width: `${Math.min(100, (r.spent / r.limit) * 100)}%` }} /></span></>}
           {r.videos.length > 0 && (
             <>
               <h3 className="mt-5 text-sm">{read.length} of {count(r.videos.length, 'video')} useful so far</h3>

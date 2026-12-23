@@ -3,6 +3,7 @@
 //! and only our own entry in it.
 use crate::{
     assistants::launch,
+    cli::Programs,
     db::Db,
     debug_env,
     error::{AppError, Result},
@@ -13,7 +14,6 @@ use std::{
     env, fs,
     io::Write,
     path::{Path, PathBuf},
-    process::Stdio,
     time::Duration,
 };
 
@@ -48,46 +48,33 @@ pub struct Connection {
 
 /// Where the settings of other programs are. Test runs get a home of their own, and never see the real one.
 struct Places {
-    home: PathBuf,
+    programs: Programs,
     config: PathBuf,
     /// Set by people who keep Claude Code's settings elsewhere.
     code: Option<PathBuf>,
-    /// Where else to look for the `claude` command. Nowhere, in a test.
-    search: Vec<PathBuf>,
 }
 impl Places {
     fn new() -> Option<Self> {
         Some(match debug_env("YDS_DATA_DIR") {
             Some(d) => Self::in_home(&Path::new(&d).join("home")),
-            None => Self {
-                home: dirs::home_dir()?,
-                config: dirs::config_dir()?,
-                code: env::var_os("CLAUDE_CONFIG_DIR").map(Into::into),
-                search: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from).into_iter().chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())).collect(),
-            },
+            None => Self { programs: Programs::new()?, config: dirs::config_dir()?, code: env::var_os("CLAUDE_CONFIG_DIR").map(Into::into) },
         })
     }
     fn in_home(home: &Path) -> Self {
-        Self { home: home.into(), config: home.join("config"), code: None, search: vec![] }
+        Self { programs: Programs::in_home(home), config: home.join("config"), code: None }
     }
     fn file(&self, client: Client) -> PathBuf {
         match client {
-            Client::ClaudeCode => self.code.as_ref().unwrap_or(&self.home).join(".claude.json"),
+            Client::ClaudeCode => self.code.as_ref().unwrap_or(&self.programs.home).join(".claude.json"),
             Client::ClaudeDesktop => self.config.join("Claude").join("claude_desktop_config.json"),
         }
     }
     fn found(&self, client: Client) -> bool {
         match client {
-            Client::ClaudeCode => self.file(client).exists() || self.claude().is_some(),
+            Client::ClaudeCode => self.file(client).exists() || self.programs.find("claude").is_some(),
             // Made the first time Claude is opened.
             Client::ClaudeDesktop => self.config.join("Claude").is_dir(),
         }
-    }
-    /// The `claude` command in the places its installers use. An app is not told the PATH of the user's terminal.
-    fn claude(&self) -> Option<PathBuf> {
-        let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
-        let usual = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin", "AppData/Roaming/npm"].map(|d| self.home.join(d));
-        usual.iter().chain(&self.search).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|f| f.is_file())
     }
     fn setup(&self, client: Client, command: &str) -> Setup {
         let ours = read(&self.file(client)).ok().and_then(|v| v.get("mcpServers")?.get(NAME).cloned());
@@ -98,20 +85,10 @@ impl Places {
         }
     }
     async fn run_claude(&self, args: &[&str]) -> Result<()> {
-        let claude = match self.claude() {
-            Some(c) => c,
-            None => if self.search.is_empty() { None } else { ask_shell().await }.ok_or_else(|| AppError::new("not_found", "The claude command was not found. Use the command under “Set up by hand” in a terminal instead."))?,
-        };
-        // Installed with npm, it needs the node beside it.
-        let known = env::var_os("PATH").unwrap_or_default();
-        let path = claude.parent().map(PathBuf::from).into_iter().chain(env::split_paths(&known));
-        let mut cmd = tokio::process::Command::new(&claude);
-        cmd.args(args).current_dir(&self.home).env("HOME", &self.home).stdin(Stdio::null()).kill_on_drop(true);
-        if let Ok(p) = env::join_paths(path) {
-            cmd.env("PATH", p);
-        }
-        #[cfg(windows)]
-        cmd.env("USERPROFILE", &self.home).creation_flags(0x0800_0000); // no console window
+        let claude = self.programs.find_anywhere("claude").await;
+        let claude = claude.ok_or_else(|| AppError::new("not_found", "The claude command was not found. Use the command under “Set up by hand” in a terminal instead."))?;
+        let mut cmd = self.programs.command(&claude);
+        cmd.args(args);
         let out = tokio::time::timeout(Duration::from_secs(30), cmd.output()).await.map_err(|_| AppError::new("claude", "Claude Code did not answer. Try again."))??;
         if !out.status.success() {
             let said = String::from_utf8_lossy(if out.stderr.is_empty() { &out.stdout } else { &out.stderr }).trim().chars().take(300).collect::<String>();
@@ -138,18 +115,6 @@ impl Places {
         }
         Ok(())
     }
-}
-
-/// Finds a `claude` that only the user's terminal knows about, such as one installed with nvm.
-async fn ask_shell() -> Option<PathBuf> {
-    if cfg!(windows) {
-        return None;
-    }
-    let mut cmd = tokio::process::Command::new(env::var_os("SHELL")?);
-    cmd.args(["-ilc", "command -v claude"]).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
-    let out = tokio::time::timeout(Duration::from_secs(8), cmd.output()).await.ok()?.ok()?;
-    // Its start-up files may print things too.
-    String::from_utf8_lossy(&out.stdout).lines().rev().map(PathBuf::from).find(|p| p.is_absolute() && p.is_file())
 }
 
 /// A file that is missing or empty has no settings yet. Anything else that is not settings is an error.

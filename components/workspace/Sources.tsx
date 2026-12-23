@@ -103,15 +103,15 @@ export function Sources({ onAsk, onWrite }: { onAsk: () => void; onWrite: () => 
 
 function Selection({ wide, onPlay, onAsk, onWrite }: { wide: boolean; onPlay: (v: Video) => void; onAsk: () => void; onWrite: () => void }) {
   const ws = useWorkspace();
-  const { key } = useApp();
+  const { ai, aiNeeds } = useApp();
   const seconds = ws.selected.reduce((n, v) => n + parseDuration(v.duration), 0);
   const next = ws.selected.length > 0 && (
     <div className={wide ? 'text-right' : 'mt-3'}>
       <div className={wide ? 'flex gap-2' : 'grid gap-2'}>
-        <Button disabled={!key.present} onClick={onAsk}><MessageCircleQuestion />Ask about these videos</Button>
-        <Button variant="outline" disabled={!key.present} onClick={onWrite}><PenLine />Write a document</Button>
+        <Button disabled={!ai} onClick={onAsk}><MessageCircleQuestion />Ask about these videos</Button>
+        <Button variant="outline" disabled={!ai} onClick={onWrite}><PenLine />Write a document</Button>
       </div>
-      {!key.present && <p className="mt-2 text-xs text-muted-foreground">Needs an OpenRouter key, in Settings.</p>}
+      {!ai && <p className="mt-2 text-xs text-muted-foreground">{aiNeeds}</p>}
     </div>
   );
   return (

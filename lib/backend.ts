@@ -2,7 +2,7 @@
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
-  Activity, Backups, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
+  Activity, Backups, CliStatus, CliTool, Connection, Content, Deleted, Filters, Follow, Highlight, Hit, Illustration, KeyInfo, KeyStatus, Message, Model, NewContent, Project, SelectedVideo, Icebreaker,
   Settings, SpeechProgress, TextResult, Transcript, Usage, UsageFilter, UsageSummary, Video, VideoList, Watched,
 } from '@/types';
 
@@ -52,6 +52,9 @@ export const backend = {
   setKey: (key: string) => call<KeyInfo>('key_set', { key }),
   removeKey: () => call<void>('key_remove'),
   keyInfo: () => call<KeyInfo>('key_info'),
+
+  /** Whether Claude Code, Codex and Vibe are there and signed in. */
+  cliStatus: (tool?: CliTool) => call<CliStatus[]>('cli_status', { tool }),
 
   models: (refresh = false) => call<Model[]>('models_list', { refresh }),
   imagePrice: (model: string) => call<number | null>('image_price', { model }),

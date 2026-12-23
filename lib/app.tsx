@@ -1,12 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { KeyStatus, Model, Settings } from '@/types';
+import type { CliStatus, KeyStatus, Model, Settings } from '@/types';
 import { backend, errorMessage } from './backend';
 import { toast } from 'sonner';
 import { OUTSIDE } from './useLoad';
 import { loadWatched } from './watched';
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TEXT_MODEL } from './models';
+import { CLIS, toolOf, usable } from './providers';
 
 interface AppState {
   ready: boolean;
@@ -16,6 +17,13 @@ interface AppState {
   save: (patch: Partial<Settings>) => Promise<void>;
   key: KeyStatus;
   refreshKey: () => Promise<void>;
+  /** Text can be written: there is a key, or the chosen tool is ready. Illustrations always need the key. */
+  ai: boolean;
+  /** What to tell the user when it can't. */
+  aiNeeds: string;
+  /** The tool that writes, when it is not OpenRouter. Its work counts in the user's plan, not in dollars. */
+  tool: string | null;
+  refreshCli: () => Promise<void>;
   models: Model[];
   modelsError: string | null;
   loadModels: (refresh?: boolean) => Promise<void>;
@@ -53,6 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [fatal, setFatal] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings>({});
   const [key, setKey] = useState<KeyStatus>({ present: false, hint: null });
+  const [cli, setCli] = useState<CliStatus | null>(null);
   const [models, setModels] = useState<Model[]>([]);
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [monthCost, setMonthCost] = useState(0);
@@ -118,6 +127,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else toast.dismiss('reader');
   }), []);
 
+  // Until it has answered, the tool is taken to be ready: it was when it was chosen.
+  const chosen = toolOf(settings);
+  const refreshCli = useCallback(async () => setCli(chosen ? (await backend.cliStatus(chosen).catch(() => []))[0] ?? null : null), [chosen]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- asks another program; the state is set once it answers
+    void refreshCli();
+  }, [refreshCli]);
+
   // A ref, so two saves in a row (leaving one field for another) both survive.
   const latest = useRef(settings);
   useEffect(() => { latest.current = settings; }, [settings]);
@@ -134,14 +151,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => {
-    const textModelId = settings.textModel || DEFAULT_TEXT_MODEL;
+    const tool = chosen && CLIS[chosen].name;
+    const own = chosen && (settings.cliModels?.[chosen] || (chosen === 'claude' ? 'sonnet' : ''));
+    const textModelId = own ?? (settings.textModel || DEFAULT_TEXT_MODEL);
+    // Nothing to pay here. The context is what the smallest of these models reads.
+    const cliModel: Model | null = tool === null ? null : { id: textModelId, name: own ? `${tool} (${own})` : tool, description: '', kind: 'text', created: 0, context: 200_000, promptPrice: 0, completionPrice: 0, aspectRatios: [] };
     const imageModelId = settings.imageModel || DEFAULT_IMAGE_MODEL;
     return {
-      ready, fatal, settings, save, key, refreshKey, models, modelsError, loadModels, monthCost, refreshCost, reload,
+      ready, fatal, settings, save, key, refreshKey, refreshCli, tool, models, modelsError, loadModels, monthCost, refreshCost, reload,
       textModelId, imageModelId,
-      textModel: models.find((m) => m.id === textModelId && m.kind === 'text'),
+      ai: tool ? !cli || cli.tool !== chosen || usable(cli) : key.present,
+      aiNeeds: tool ? `${tool} is not ready. See Settings, under AI.` : 'Needs an OpenRouter key, or a tool like Claude Code. See Settings.',
+      textModel: cliModel ?? models.find((m) => m.id === textModelId && m.kind === 'text'),
       imageModel: models.find((m) => m.id === imageModelId && m.kind === 'image'),
     };
-  }, [ready, fatal, settings, save, key, refreshKey, models, modelsError, loadModels, monthCost, refreshCost, reload]);
+  }, [ready, fatal, settings, save, key, refreshKey, refreshCli, cli, chosen, models, modelsError, loadModels, monthCost, refreshCost, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

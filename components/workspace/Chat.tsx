@@ -22,7 +22,7 @@ import { Notice } from '../ui/misc';
 export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
   const router = useRouter();
   const ws = useWorkspace();
-  const { key } = useApp();
+  const { ai, aiNeeds } = useApp();
   const [text, setText] = useState('');
   const [moment, setMoment] = useState<Moment | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -37,7 +37,7 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
 
   const ask = (question: string) => {
     const q = question.trim();
-    if (!q || busy || reading || !key.present) return;
+    if (!q || busy || reading || !ai) return;
     setText('');
     void ws.ask(q);
   };
@@ -91,8 +91,8 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
             aria-label="Your question"
             rows={1}
             autoFocus
-            placeholder={key.present ? 'Ask a question' : 'Add an OpenRouter key in Settings to ask questions'}
-            disabled={!key.present}
+            placeholder={ai ? 'Ask a question' : aiNeeds}
+            disabled={!ai}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -103,7 +103,7 @@ export function Chat({ onSaved }: { onSaved: () => Promise<void> }) {
           />
           {busy
             ? <Button type="button" size="icon" variant="secondary" aria-label="Stop answering" onClick={ws.stopAnswer}><Square /></Button>
-            : <Button type="submit" size="icon" aria-label="Ask" disabled={!text.trim() || reading || !key.present}><SendHorizontal /></Button>}
+            : <Button type="submit" size="icon" aria-label="Ask" disabled={!text.trim() || reading || !ai}><SendHorizontal /></Button>}
         </div>
         <div className="mt-1.5 flex justify-between px-2 text-xs text-muted-foreground">
           <span>{reading ? 'Waiting for the captions' : 'Enter to send, Shift+Enter for a new line'}</span>
