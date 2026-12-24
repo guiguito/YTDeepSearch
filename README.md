@@ -9,7 +9,7 @@
 A desktop app that finds the right YouTube videos, reads them for you, and answers with proof.<br>
 No account. No server. No subscription. Your library stays on your computer.
 
-[See it](#see-it) | [Everything else](#everything-else) | [Get started](#get-started) | [Develop](docs/developing.md)
+[See it](#see-it) | [Everything else](#everything-else) | [Download](#get-started) | [Develop](docs/developing.md)
 
 </div>
 
@@ -98,17 +98,25 @@ By day, feature, model and project, as billed. Every call is logged and exports 
 
 ## Get started
 
-There is no public download yet, so build it once. You need Node 22, Rust 1.94 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+**[Download the latest version](https://github.com/guiguito/YTDeepSearch/releases/latest)**, then pick the file for your computer:
 
-```bash
-npm install
-npm run setup       # downloads yt-dlp, collects licences
-npm run app:build   # the installer is in src-tauri/target/release/bundle
-```
+| Your computer | File ending in |
+| --- | --- |
+| Mac with Apple silicon, macOS 13.3 or later | `mac-apple-silicon.dmg` |
+| Mac with an Intel processor, macOS 13.3 or later | `mac-intel.dmg` |
+| Windows 10 or later | `windows-x64.exe` |
+| Ubuntu 22.04 or later, Debian 12 or later | `linux-x64.deb` |
+| Another recent Linux | `linux-x64.AppImage` |
+
+The app is not signed yet, so your computer warns you the first time:
+
+- **On a Mac,** open the app once and close the warning. Then go to **System Settings, Privacy & Security** and choose **Open Anyway**.
+- **On Windows,** choose **More info**, then **Run anyway**.
+- **On Linux,** the AppImage must be allowed to run first: `chmod +x YT-DeepSearch-*.AppImage`.
 
 Open the app and look around the example project, made from three NASA videos. It needs no key. Then paste an [OpenRouter key](https://openrouter.ai/keys) and ask something of your own. Searching, watching and transcripts work without one.
 
-It is used and tested on macOS with Apple silicon. The code targets Windows and Linux too, but neither has been tried yet.
+It is used and tested on Macs with Apple silicon. On Windows and Linux it passes the same automated tests, but has not had real use there yet. If something is wrong, [tell us](https://github.com/guiguito/YTDeepSearch/issues).
 
 If searches or captions stop working, YouTube has probably changed something. The app gets a corrected yt-dlp by itself as soon as there is one.
 
@@ -121,6 +129,14 @@ Install the tool and sign in to it yourself, then choose it in **Settings, AI**.
 You do this with your own account and at your own risk. These companies have rules about using a personal plan through other software, and they change. Check that yours allows it: [Anthropic](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI](https://openai.com/policies/terms-of-use/), [Mistral AI](https://legal.mistral.ai/terms), [Google](https://antigravity.google/terms). Google can suspend your access to Antigravity if it sees this use as a “raw model proxy”. An API key set up in the tool works too.
 
 ## Contribute
+
+To build it yourself, you need Node 22, Rust 1.94 or later, CMake, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+```bash
+npm install
+npm run setup       # downloads yt-dlp, collects licences
+npm run app:build   # the installer is in src-tauri/target/release/bundle
+```
 
 [Developing](docs/developing.md) covers setup, tests, debugging and releases. [Design](docs/design.md) explains how it is built and why.
 
