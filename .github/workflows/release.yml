@@ -40,6 +40,13 @@ jobs:
         with: { targets: '${{ matrix.target }}' }
       - run: npm ci
       - run: npm run setup
+      # The AppImage tool only looks for libraries in the system, and yt-dlp brings some of its own.
+      - if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/libs"
+          ldconfig -p > "$RUNNER_TEMP/known"
+          for f in src-tauri/resources/yt-dlp/_internal/*.so*; do grep -qF "$(basename "$f") " "$RUNNER_TEMP/known" || cp "$f" "$RUNNER_TEMP/libs/"; done
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/libs" >> "$GITHUB_ENV"
       - run: npm run app:build -- --target ${{ matrix.target }}
       - run: node scripts/collect-installers.mjs ${{ matrix.name }} ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
