@@ -355,7 +355,12 @@ function install(o: Options) {
   let next = 1;
   Object.assign(window, {
     fake: db,
-    emit: (event: string, payload: unknown) => listeners.filter((l) => l.event === event).forEach((l) => callbacks.get(l.handler)?.({ event, id: 1, payload })),
+    // Returns how many listened: the page may still be starting.
+    emit: (event: string, payload: unknown) => {
+      const to = listeners.filter((l) => l.event === event);
+      to.forEach((l) => callbacks.get(l.handler)?.({ event, id: 1, payload }));
+      return to.length;
+    },
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
     __TAURI_INTERNALS__: {
       transformCallback: (cb: (m: unknown) => void) => { callbacks.set(next, cb); return next++; },

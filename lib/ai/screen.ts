@@ -2,7 +2,7 @@
 import type { Segment, Settings, Transcript, Video } from '@/types';
 import { backend } from '../backend';
 import { clock, parseDuration } from '../format';
-import { canvasOf, failed, greys, jpegOf, moments, pause, withVideo, type Shot } from '../frames';
+import { canvasOf, failed, greys, jpegOf, moments, pause, pictures, type Shot } from '../frames';
 import { toolOf } from '../providers';
 import type { Price } from './budget';
 import { parseList } from './json';
@@ -89,17 +89,13 @@ const times = (length: number, step: number) => Array.from({ length: Math.max(1,
 
 /** The moments worth a look, and small pictures of them on numbered sheets. */
 async function choose(data: ArrayBuffer, signal: AbortSignal): Promise<{ all: number[]; sheets: string[] }> {
-  const seen = await withVideo(data, async (see, length) => {
-    const cell = canvasOf(256, 144);
-    const small = canvasOf(160, 90);
-    const seen: { at: number; grey: Uint8Array; thumb: string }[] = [];
-    for (const s of times(length, Math.max(2, length / 900))) {
-      stopped(signal);
-      await see(s, cell);
-      small.getContext('2d', { willReadFrequently: true })!.drawImage(cell, 0, 0, small.width, small.height);
-      seen.push({ at: s, grey: greys(small), thumb: jpegOf(cell) });
-    }
-    return seen;
+  const cell = canvasOf(256, 144);
+  const small = canvasOf(160, 90);
+  const seen: { at: number; grey: Uint8Array; thumb: string }[] = [];
+  await pictures(data, (length) => times(length, Math.max(2, length / 900)), cell, (at) => {
+    stopped(signal);
+    small.getContext('2d', { willReadFrequently: true })!.drawImage(cell, 0, 0, small.width, small.height);
+    seen.push({ at, grey: greys(small), thumb: jpegOf(cell) });
   });
   const kept = (await moments(seen.map((x) => x.grey), MOMENTS, pause)).map((i) => seen[i]);
   const sheets: string[] = [];
@@ -132,16 +128,13 @@ export async function readScreen(video: Video, t: Transcript | null, signal: Abo
     onProgress({ stage: 'video' });
     const data = await backend.screenVideo(video.id, size, signal);
     stopped(signal);
-    return withVideo(data, async (see, length) => {
-      const canvas = canvasOf(width, (width * 9) / 16);
-      const shots: Shot[] = [];
-      for (const s of at(length)) {
-        stopped(signal);
-        await see(s, canvas);
-        shots.push({ at: s, jpeg: jpegOf(canvas) });
-      }
-      return shots;
+    const canvas = canvasOf(width, (width * 9) / 16);
+    const shots: Shot[] = [];
+    await pictures(data, at, canvas, (s) => {
+      stopped(signal);
+      shots.push({ at: s, jpeg: jpegOf(canvas) });
     });
+    return shots;
   };
   const silent = nearlySilent(t, parseDuration(video.duration));
   let shots: Shot[];

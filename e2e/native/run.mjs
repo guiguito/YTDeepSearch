@@ -42,7 +42,7 @@ const step = async (name, fn) => {
   await fn();
   console.log(`ok  ${name} (${Date.now() - t} ms)`);
 };
-const watch = () => app.run(() => {
+const watch = () => app.hear().then(() => app.run(() => {
   window.problems = [];
   // macOS calls a window hidden while another covers it, and the app then stops looking for changes.
   Object.defineProperty(document, 'hidden', { get: () => false });
@@ -51,7 +51,7 @@ const watch = () => app.run(() => {
   // Thumbnails of made-up videos do not exist, and that is not a policy problem.
   document.addEventListener('securitypolicyviolation', (e) => window.problems.push(`CSP ${e.violatedDirective} ${e.blockedURI}`));
   return true;
-});
+}));
 const clean = async () => assert.deepEqual(await app.run(() => window.problems), []);
 const file = (end) => { const f = readdirSync(saves).find((n) => n.endsWith(end)); assert(f, `no ${end} in ${readdirSync(saves)}`); return readFileSync(join(saves, f)); };
 
@@ -70,17 +70,17 @@ try {
     await app.click('What Touching the Sun');
     await app.sees('may not hold up');
     await app.pick('Export', 'Web page');
-    await app.sees('File saved');
+    await app.told('File saved');
     const html = file('.html').toString();
     assert.match(html, /<a class="cite weak" title=/);
     assert.match(html, /youtube\.com\/watch\?v=LkaLfbuB_6E&#38;t=167s/);
     await app.pick('Export', 'Save to notes folder');
-    await app.sees('Saved as What Touching the Sun Revealed About Our Star.md');
+    await app.told('Saved as What Touching the Sun Revealed About Our Star.md');
     const note = join(notes, 'What Touching the Sun Revealed About Our Star.md');
     assert.match(readFileSync(note, 'utf8'), /^---\ntitle: "What Touching/);
     writeFileSync(note, 'my own words');
     await app.pick('Export', 'Save to notes folder');
-    await app.sees('left alone');
+    await app.told('left alone');
     assert.equal(readFileSync(note, 'utf8'), 'my own words');
     await app.click('Projects', 'nav');
     await app.pick('Options for Example', 'Delete');
@@ -192,7 +192,7 @@ try {
     const report = before.find((d) => d.images.length).title;
     await app.click(report, 'main');
     await app.click('Delete document');
-    await app.sees('Document deleted');
+    await app.told('Document deleted');
     assert.equal((await listed()).length, before.length - 1);
     await app.click('Undo');
     await app.until('it is back', (t) => [...document.querySelectorAll('main button')].some((b) => (b.ariaLabel ?? b.innerText).trim().startsWith(t)), report);
@@ -243,7 +243,7 @@ try {
     const send = (page) => app.run((p) => { window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'deep-link://new-url', payload: [`yt-deepsearch://open?url=${encodeURIComponent(p)}`] }); return true; }, page);
     const here = await app.run(() => location.href);
     await send('https://evil.example/watch?v=vid00000321');
-    await app.sees('Open a video, playlist or channel on YouTube first');
+    await app.told('Open a video, playlist or channel on YouTube first');
     await send('https://www.youtube.com/watch?v=vid00000321&t=9s');
     await app.sees('1 selected video');
     await app.run(() => { window.page = null; window.__TAURI_INTERNALS__.invoke('bookmark_open', {}).then((p) => { window.page = p; }); return true; });
@@ -348,7 +348,7 @@ try {
     await app.click('Usage', 'nav');
     await app.sees('Every call');
     await app.click('Export CSV');
-    await app.sees('exported');
+    await app.told('exported');
     const [head, ...rows] = file('.csv').toString().split('\r\n');
     const at = head.split(',').indexOf('cost_usd');
     assert.equal(rows.length, router.billed.calls);
@@ -374,7 +374,7 @@ try {
   await step('backup, delete, restore', async () => {
     await app.click('Settings');
     await app.click('Save a backup');
-    await app.sees('Backup saved');
+    await app.told('Backup saved');
     env.YDS_RESTORE_FILE = join(saves, readdirSync(saves).find((n) => n.endsWith('.zip')));
     assert(!file('.zip').includes('sk-or-test'), 'the key must not be in a backup');
     await app.click('Projects', 'nav');

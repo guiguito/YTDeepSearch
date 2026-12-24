@@ -183,8 +183,10 @@ export const backend = {
   /** Page that plays a video inside the app: add ?v=<id>&t=<seconds>. */
   /** What a bookmark in the browser asked to open, once. Empty when it was not on a video, playlist or channel. */
   takeLink: () => call<string | null>('link_take'),
+  /** Calls back once it listens, as one may be waiting: it can be what started the app. Then for each new one. */
   onLink(tell: () => void) {
     const stop = listen('open-link', tell);
+    stop.then(tell, tell);
     return () => void stop.then((off) => off(), () => {});
   },
   /** Opens the page with that bookmark in the user's browser. */

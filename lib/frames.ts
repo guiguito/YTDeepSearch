@@ -18,57 +18,32 @@ export const pause = (ms = 0) => new Promise<void>((resolve) => {
   c.port2.postMessage(0);
 });
 
-/** Opens a video for as long as `work` runs. `see` goes to a second and draws that picture on a canvas. */
-export async function withVideo<T>(data: ArrayBuffer, work: (see: (at: number, canvas: HTMLCanvasElement) => Promise<void>, length: number) => Promise<T>): Promise<T> {
-  const url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
-  const video = document.createElement('video');
-  Object.assign(video, { muted: true, playsInline: true, preload: 'auto' });
-  video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none';
-  video.setAttribute('aria-hidden', 'true');
-  const wait = (event: string, go: () => void) => new Promise<void>((resolve, reject) => {
-    const done = (then: () => void) => () => { clearTimeout(timer); video.removeEventListener(event, ok); video.removeEventListener('error', bad); then(); };
-    const ok = done(resolve);
-    const bad = done(() => reject(failed()));
-    const timer = setTimeout(bad, 20_000);
-    video.addEventListener(event, ok);
-    video.addEventListener('error', bad);
-    go();
-  });
+/**
+ * Draws the picture of each of these seconds on the canvas, whole and in the middle, and calls `each`. Decodes the
+ * file itself: a <video> says it has moved before its picture has, and in a covered window may stay on an old one.
+ */
+export async function pictures(data: ArrayBuffer, seconds: (length: number) => number[], canvas: HTMLCanvasElement, each: (at: number) => void): Promise<void> {
+  const { BufferSource, Input, MP4, VideoSampleSink } = await import('mediabunny');
+  const input = new Input({ formats: [MP4], source: new BufferSource(data) });
   try {
-    await wait('loadeddata', () => { video.src = url; });
-    return await work(async (at, canvas) => {
-      await wait('seeked', () => { video.currentTime = at; });
-      const g = canvas.getContext('2d', { willReadFrequently: true })!;
-      // The whole picture, also of an upright video.
-      const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
-      const [w, h] = [video.videoWidth * scale, video.videoHeight * scale];
-      // Whether there was a picture to draw. The web view does not say so, but leaves the canvas empty.
-      const draw = () => {
-        g.clearRect(0, 0, canvas.width, canvas.height);
-        g.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-        return g.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 0;
-      };
-      for (let tries = 0; !draw(); tries++) {
-        // Better no answer than one from empty pictures.
-        if (tries === 10) throw failed();
-        await pause(60);
-        // While the display of a Mac is off, the first picture only comes late. On Linux none comes until the video is
-        // part of the page.
-        if (tries === 3) {
-          document.body.append(video);
-          await wait('seeked', () => { video.currentTime = Math.max(0, at - 0.02); });
-        }
-      }
-      g.globalCompositeOperation = 'destination-over';
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) throw failed();
+    const at = seconds(await track.computeDuration());
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    let n = 0;
+    for await (const picture of new VideoSampleSink(track).samplesAtTimestamps(at)) {
+      // Better no answer than one from missing pictures.
+      if (!picture) throw failed();
+      const scale = Math.min(canvas.width / picture.displayWidth, canvas.height / picture.displayHeight);
+      const [w, h] = [picture.displayWidth * scale, picture.displayHeight * scale];
       g.fillStyle = 'black';
       g.fillRect(0, 0, canvas.width, canvas.height);
-      g.globalCompositeOperation = 'source-over';
-    }, video.duration);
+      picture.draw(g, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      picture.close();
+      each(at[n++]);
+    }
   } finally {
-    video.removeAttribute('src');
-    video.load();
-    video.remove();
-    URL.revokeObjectURL(url);
+    input.dispose();
   }
 }
 

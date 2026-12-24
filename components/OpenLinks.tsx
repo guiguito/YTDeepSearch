@@ -20,11 +20,7 @@ export function OpenLinks() {
     if (known) router.push(`/workspace?project=${known.id}&tab=sources`);
     else go(link);
   });
-  useEffect(() => {
-    // One may be waiting: it can be what started the app.
-    void open();
-    return backend.onLink(() => void open());
-  }, []);
+  useEffect(() => backend.onLink(() => void open()), []);
   useEffect(() => {
     if (!adding) return;
     toast.loading('Opening it from YouTube', { id: 'link', duration: Infinity });

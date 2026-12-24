@@ -93,8 +93,8 @@ test('automatic backups are listed and one can be restored', async ({ page, laun
 
 test('waiting for a newer YouTube reader is explained', async ({ page, launch }) => {
   await launch();
-  const tell = (waiting: boolean) => page.evaluate((w) => (window as unknown as { emit: (e: string, p: unknown) => void }).emit('reader-update', w), waiting);
-  await tell(true);
+  const tell = (waiting: boolean) => page.evaluate((w) => (window as unknown as { emit: (e: string, p: unknown) => number }).emit('reader-update', w), waiting);
+  await expect.poll(() => tell(true)).toBeGreaterThan(0);
   const toast = page.getByText('Getting the latest YouTube reader, then trying again');
   await expect(toast).toBeVisible();
   await tell(false);

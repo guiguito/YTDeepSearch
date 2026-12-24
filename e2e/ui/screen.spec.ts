@@ -6,6 +6,19 @@ const picture = readFileSync(`${import.meta.dirname}/../picture.mp4`).toString('
 const go = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Read what’s on screen' });
 
 test('what is on screen is read once told to, for a price said first, and can be taken out', async ({ page, launch }) => {
+  // How bright each large picture is, as it is handed to AI.
+  await page.addInitScript(() => {
+    const w = window as unknown as { light: number[] };
+    w.light = [];
+    const original = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (this.height === 720) {
+        const { data } = this.getContext('2d')!.getImageData(0, 0, this.width, this.height);
+        w.light.push(data.reduce((n, x, i) => (i % 4 ? n : n + x), 0) / (data.length / 4));
+      }
+      return original.apply(this, args);
+    };
+  });
   await launch({ picture });
   await searched(page);
   await page.getByRole('button', { name: 'Watch with transcript' }).first().click();
@@ -19,6 +32,10 @@ test('what is on screen is read once told to, for a price said first, and can be
   expect(await page.getByRole('dialog').locator('li', { hasText: 'def feed' }).innerText()).toContain('def feed():\n    return 1');
   const s = await state(page);
   expect(s.fetched).toEqual(['small', 'large']);
+  // The white slide, then the dark one: each from its own second, not whatever was there before.
+  const [white, dark] = await page.evaluate(() => (window as unknown as { light: number[] }).light);
+  expect(white).toBeGreaterThan(200);
+  expect(dark).toBeLessThan(80);
   // One contact sheet, then the two pictures picked from it.
   expect(s.requests.filter((r: { feature: string }) => r.feature === 'reading the screen').map((r: { pictures: number }) => r.pictures)).toEqual([1, 2]);
   await page.getByRole('button', { name: 'Close' }).click();

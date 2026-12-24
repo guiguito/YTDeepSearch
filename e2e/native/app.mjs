@@ -46,15 +46,37 @@ export async function launch(binary, env) {
 
   /** Runs `fn(...args)` in the page. Must be synchronous. */
   const run = (fn, ...args) => send('execute_js', { script: `return (${fn})(...${JSON.stringify(args)})` });
-  const until = async (what, fn, ...args) => {
-    for (const end = Date.now() + 15_000; Date.now() < end; await sleep(80)) {
+  const within = async (ms, what, fn, ...args) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) {
       const v = await run(fn, ...args).catch(() => null);
       if (v) return v;
     }
     throw new Error(`Timed out: ${what}\n--- page ---\n${await run(() => document.body.innerText).catch(() => '(no page)')}\n--- app ---\n${output.slice(-1500)}`);
   };
+  const until = (what, fn, ...args) => within(15_000, what, fn, ...args);
+  // The first start on a new computer is slow, most of all on Windows.
+  await within(90_000, 'the first screen', () => !!document.body.innerText.trim());
+  let heard = 0;
   return {
     run, until, send,
+    /** Writes down the short messages from now on. They may be gone again before anyone looks. */
+    async hear() {
+      heard = 0;
+      await run(() => {
+        window.toasts = [];
+        new MutationObserver((all) => {
+          for (const n of all.flatMap((m) => [...m.addedNodes])) {
+            const el = n.nodeType === 1 && (n.matches('[data-sonner-toast]') ? n : n.querySelector('[data-sonner-toast]'));
+            if (el) window.toasts.push(el.textContent);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+        return true;
+      });
+    },
+    /** A short message, said since the last one asked for. */
+    async told(text) {
+      heard = await until(`message "${text}"`, (t, from) => window.toasts.findIndex((x, i) => i >= from && x.includes(t)) + 1, text, heard);
+    },
     sees: (text) => until(`text "${text}"`, (t) => document.body.innerText.includes(t), text),
     click: (name, scope = 'body') => until(`button "${name}"`, (n, s) => {
       const label = (e) => (e.getAttribute('aria-label') ?? e.innerText).trim();
