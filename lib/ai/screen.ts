@@ -2,7 +2,7 @@
 import type { Segment, Settings, Transcript, Video } from '@/types';
 import { backend } from '../backend';
 import { clock, parseDuration } from '../format';
-import { canvasOf, greys, jpegOf, moments, withVideo, type Shot } from '../frames';
+import { canvasOf, failed, greys, jpegOf, moments, pause, withVideo, type Shot } from '../frames';
 import { toolOf } from '../providers';
 import type { Price } from './budget';
 import { parseList } from './json';
@@ -46,8 +46,6 @@ export function screenNeeds(settings: Settings, model: { name: string; sees?: bo
 }
 
 const stopped = (signal: AbortSignal) => { if (signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
-/** Lets the page answer a click. Not a timer: those are held back while another window covers this one. */
-const breathe = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
 async function ask<T>(prompt: string, pictures: string[], maxTokens: number, isItem: (x: Partial<T>) => boolean, signal: AbortSignal): Promise<T[]> {
   const r = await backend.generate({ feature: 'reading the screen', messages: [{ role: 'user', content: prompt }], pictures, temperature: 0.2, maxTokens, reasoningEffort: 'low' }, { signal });
@@ -103,7 +101,7 @@ async function choose(data: ArrayBuffer, signal: AbortSignal): Promise<{ all: nu
     }
     return seen;
   });
-  const kept = (await moments(seen.map((x) => x.grey), MOMENTS, breathe)).map((i) => seen[i]);
+  const kept = (await moments(seen.map((x) => x.grey), MOMENTS, pause)).map((i) => seen[i]);
   const sheets: string[] = [];
   for (let from = 0; from < kept.length; from += PER_SHEET) {
     stopped(signal);
@@ -155,7 +153,7 @@ export async function readScreen(video: Video, t: Transcript | null, signal: Abo
     onProgress({ stage: 'choosing' });
     const { all, sheets } = await choose(data, signal);
     // Not one picture that is more than an empty screen: the player failed, not the video.
-    if (!all.length) throw new Error('The picture of this video could not be read on this computer.');
+    if (!all.length) throw failed();
     const picked = await look(all, sheets, video.title, signal);
     shots = picked.length ? await take('large', (length) => picked.filter((s) => s < length), 1280) : [];
   }
@@ -169,13 +167,13 @@ export async function readScreen(video: Video, t: Transcript | null, signal: Abo
     return notes;
   }));
   stopped(signal);
-  const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [{ reason: r.reason, n: batches[i].length }] : []));
-  if (failed.length && failed.length === batches.length) throw failed[0].reason;
+  const lost = results.flatMap((r, i) => (r.status === 'rejected' ? [{ reason: r.reason, n: batches[i].length }] : []));
+  if (lost.length && lost.length === batches.length) throw lost[0].reason;
   const notes = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   if (notes.length) await backend.saveScreen(video.id, notes, video);
   // So that a video with nothing to read is not paid for twice.
-  else if (!failed.length) await backend.keep({ [keyOf(video.id)]: true });
-  return { found: notes.length, missed: failed.reduce((n, f) => n + f.n, 0) };
+  else if (!lost.length) await backend.keep({ [keyOf(video.id)]: true });
+  return { found: notes.length, missed: lost.reduce((n, f) => n + f.n, 0) };
 }
 
 const keyOf = (videoId: string) => `screen:${videoId}`;

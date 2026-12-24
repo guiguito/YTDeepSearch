@@ -66,6 +66,22 @@ export async function launch(binary, env) {
       else el.click();
       return true;
     }, name, scope),
+    /** Opens a menu and picks from it. Tried again when it closed at once. One left half-closed, as in a covered window, will do. */
+    async pick(menu, item) {
+      for (let tries = 5; ; tries--) {
+        await this.click(menu);
+        for (let i = 0; i < 15; i++) {
+          const done = await run((n) => {
+            const el = [...document.querySelectorAll('[role=menu] [role=menuitem]')].find((e) => e.innerText.trim().startsWith(n));
+            el?.click();
+            return !!el;
+          }, item).catch(() => false);
+          if (done) return;
+          await sleep(100);
+        }
+        if (!tries) throw new Error(`No “${item}” in the menu “${menu}”`);
+      }
+    },
     fill: (selector, value) => until(`field ${selector}`, (s, v) => {
       const el = document.querySelector(s);
       if (!el || el.disabled) return false;

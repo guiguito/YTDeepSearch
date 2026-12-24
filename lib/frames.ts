@@ -2,17 +2,29 @@
 
 export interface Shot { at: number; jpeg: string }
 
-const failed = () => new Error('The picture of this video could not be read on this computer.');
+/** Ubuntu and others leave H.264 out until asked. */
+const LINUX = typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent);
+export const failed = () => new Error(`The picture of this video could not be read on this computer.${LINUX ? ' It may lack H.264 video: install the package gstreamer1.0-libav, then restart the app.' : ''}`);
+
+/** Lets the page do other things for a while. Timers hardly run in a covered window, and not at all with the display off. */
+export const pause = (ms = 0) => new Promise<void>((resolve) => {
+  const until = performance.now() + ms;
+  const c = new MessageChannel();
+  c.port1.onmessage = () => {
+    if (performance.now() < until) return c.port2.postMessage(0);
+    c.port1.close();
+    resolve();
+  };
+  c.port2.postMessage(0);
+});
 
 /** Opens a video for as long as `work` runs. `see` goes to a second and draws that picture on a canvas. */
 export async function withVideo<T>(data: ArrayBuffer, work: (see: (at: number, canvas: HTMLCanvasElement) => Promise<void>, length: number) => Promise<T>): Promise<T> {
   const url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
   const video = document.createElement('video');
   Object.assign(video, { muted: true, playsInline: true, preload: 'auto' });
-  // On Linux a video draws nothing unless it is part of the page.
   video.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none';
   video.setAttribute('aria-hidden', 'true');
-  document.body.append(video);
   const wait = (event: string, go: () => void) => new Promise<void>((resolve, reject) => {
     const done = (then: () => void) => () => { clearTimeout(timer); video.removeEventListener(event, ok); video.removeEventListener('error', bad); then(); };
     const ok = done(resolve);
@@ -30,9 +42,27 @@ export async function withVideo<T>(data: ArrayBuffer, work: (see: (at: number, c
       // The whole picture, also of an upright video.
       const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
       const [w, h] = [video.videoWidth * scale, video.videoHeight * scale];
+      // Whether there was a picture to draw. The web view does not say so, but leaves the canvas empty.
+      const draw = () => {
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        g.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        return g.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] > 0;
+      };
+      for (let tries = 0; !draw(); tries++) {
+        // Better no answer than one from empty pictures.
+        if (tries === 10) throw failed();
+        await pause(60);
+        // While the display of a Mac is off, the first picture only comes late. On Linux none comes until the video is
+        // part of the page.
+        if (tries === 3) {
+          document.body.append(video);
+          await wait('seeked', () => { video.currentTime = Math.max(0, at - 0.02); });
+        }
+      }
+      g.globalCompositeOperation = 'destination-over';
       g.fillStyle = 'black';
       g.fillRect(0, 0, canvas.width, canvas.height);
-      g.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+      g.globalCompositeOperation = 'source-over';
     }, video.duration);
   } finally {
     video.removeAttribute('src');

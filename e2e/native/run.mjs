@@ -69,25 +69,21 @@ try {
     await app.click('Documents', '[role=tablist]');
     await app.click('What Touching the Sun');
     await app.sees('may not hold up');
-    await app.click('Export');
-    await app.click('Web page');
+    await app.pick('Export', 'Web page');
     await app.sees('File saved');
     const html = file('.html').toString();
     assert.match(html, /<a class="cite weak" title=/);
     assert.match(html, /youtube\.com\/watch\?v=LkaLfbuB_6E&#38;t=167s/);
-    await app.click('Export');
-    await app.click('Save to notes folder');
+    await app.pick('Export', 'Save to notes folder');
     await app.sees('Saved as What Touching the Sun Revealed About Our Star.md');
     const note = join(notes, 'What Touching the Sun Revealed About Our Star.md');
     assert.match(readFileSync(note, 'utf8'), /^---\ntitle: "What Touching/);
     writeFileSync(note, 'my own words');
-    await app.click('Export');
-    await app.click('Save to notes folder');
+    await app.pick('Export', 'Save to notes folder');
     await app.sees('left alone');
     assert.equal(readFileSync(note, 'utf8'), 'my own words');
     await app.click('Projects', 'nav');
-    await app.click('Options for Example');
-    await app.click('Delete');
+    await app.pick('Options for Example', 'Delete');
     await app.sees('No projects yet');
     await app.click('Documents', 'nav');
     await app.sees('Nothing written yet');
@@ -166,8 +162,7 @@ try {
     await app.click('Create illustration', '[role=dialog]');
     await app.until('the image file is shown', () => [...document.images].some((i) => /asset/.test(i.src) && i.naturalWidth > 0));
     for (const [item, end] of [['Markdown file', '.md'], ['Word document', '.docx']]) {
-      await app.click('Export');
-      await app.click(item);
+      await app.pick('Export', item);
       for (let i = 0; i < 50 && !readdirSync(saves).some((n) => n.endsWith(end)); i++) await new Promise((r) => setTimeout(r, 100));
     }
     assert.match(file('.md').toString(), /## Sources/);
@@ -185,8 +180,7 @@ try {
     await app.sees('1 passage changed since version 1');
     await app.click('Undo this change');
     await app.sees('Version 3');
-    await app.click('Turn into');
-    await app.click('Blog post');
+    await app.pick('Turn into', 'Blog post');
     await app.sees('Turned into a post');
     await app.sees('Version 1');
   });
@@ -222,6 +216,8 @@ try {
     await app.sees('3 new videos');
     await app.click('Brief me');
     await app.sees('Fresh uploads');
+    // Its own page, which opens once it is written. Leaving at that moment would be undone.
+    await app.sees('Version 1');
   });
   await step('deep research, start to finish', async () => {
     await app.click('Home', 'nav');
@@ -382,8 +378,7 @@ try {
     env.YDS_RESTORE_FILE = join(saves, readdirSync(saves).find((n) => n.endsWith('.zip')));
     assert(!file('.zip').includes('sk-or-test'), 'the key must not be in a backup');
     await app.click('Projects', 'nav');
-    await app.click('Options for alpha');
-    await app.click('Delete');
+    await app.pick('Options for alpha', 'Delete');
     await app.until('alpha is gone', () => !document.querySelector('[aria-label="Options for alpha"]'));
   });
   await clean();
