@@ -195,6 +195,8 @@ try {
     await app.sees('Document deleted');
     assert.equal((await listed()).length, before.length - 1);
     await app.click('Undo');
+    await new Promise((r) => setTimeout(r, 3000));
+    console.log('DIAG', JSON.stringify({ report, engine: await app.run(() => navigator.userAgent), hidden: await app.run(() => document.visibilityState), cards: await app.run(() => [...document.querySelectorAll('main button')].map((b) => ({ aria: b.ariaLabel, text: b.innerText.slice(0, 60), html: b.outerHTML.slice(0, 700) }))) }));
     await app.until('it is back', (t) => [...document.querySelectorAll('main button')].some((b) => (b.ariaLabel ?? b.innerText).startsWith(t)), report);
     assert.deepEqual(await listed(), before);
     await app.click(report, 'main');
