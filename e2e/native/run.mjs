@@ -195,9 +195,7 @@ try {
     await app.sees('Document deleted');
     assert.equal((await listed()).length, before.length - 1);
     await app.click('Undo');
-    await new Promise((r) => setTimeout(r, 3000));
-    console.log('DIAG', JSON.stringify({ report, engine: await app.run(() => navigator.userAgent), hidden: await app.run(() => document.visibilityState), cards: await app.run(() => [...document.querySelectorAll('main button')].map((b) => ({ aria: b.ariaLabel, text: b.innerText.slice(0, 60), html: b.outerHTML.slice(0, 700) }))) }));
-    await app.until('it is back', (t) => [...document.querySelectorAll('main button')].some((b) => (b.ariaLabel ?? b.innerText).startsWith(t)), report);
+    await app.until('it is back', (t) => [...document.querySelectorAll('main button')].some((b) => (b.ariaLabel ?? b.innerText).trim().startsWith(t)), report);
     assert.deepEqual(await listed(), before);
     await app.click(report, 'main');
     await app.until('its illustration still loads', () => [...document.images].some((i) => /asset/.test(i.src) && i.naturalWidth > 0));
@@ -272,7 +270,7 @@ try {
     await app.fill('[aria-label="Find anything"]', 'says line 18');
     await app.sees('Said in a video');
     await app.fill('[aria-label="Find anything"]', 'topic part');
-    await app.until('a video by its title', () => [...document.querySelectorAll('[role=option]')].some((o) => /^Topic part \d+/.test(o.innerText)));
+    await app.until('a video by its title', () => [...document.querySelectorAll('[role=option]')].some((o) => /^Topic part \d+/.test(o.innerText.trim())));
     await key();
     // Not whether it is gone: macOS pauses the animation while another window covers this one.
     await app.until('it closes', () => !document.querySelector('[role=dialog][data-state=open]'));
@@ -359,7 +357,7 @@ try {
   await step('Claude Code answers instead of OpenRouter', async () => {
     const before = { ...router.billed };
     await app.click('Settings', 'nav');
-    await app.until('it is ready', () => { const row = [...document.querySelectorAll('[role=radiogroup] label')].find((l) => /^Claude Code[\s\S]*Ready/.test(l.innerText)); row?.querySelector('input').click(); return !!row; });
+    await app.until('it is ready', () => { const row = [...document.querySelectorAll('[role=radiogroup] label')].find((l) => /^Claude Code[\s\S]*Ready/.test(l.innerText.trim())); row?.querySelector('input').click(); return !!row; });
     await app.sees('at your own risk');
     await app.click('Projects', 'nav');
     await app.click('alpha', 'main ul.divide-y');
@@ -407,14 +405,14 @@ try {
     await app.sees('before a restore');
     await app.click('Restore the backup of');
     await app.click('Restore', '[role=dialog]');
-    await app.until('the project is gone again', () => document.body.innerText.includes('Pick up where you left off') && ![...document.querySelectorAll('main ul.divide-y a')].some((a) => a.innerText === 'alpha'));
+    await app.until('the project is gone again', () => document.body.innerText.includes('Pick up where you left off') && ![...document.querySelectorAll('main ul.divide-y a')].some((a) => a.innerText.trim() === 'alpha'));
     await app.click('Settings', 'nav');
     await app.click('Restore from a file');
     await app.click('Choose a file');
     await app.sees('Pick up where you left off');
     await app.click('alpha', 'main ul.divide-y');
     // It opens on what was written from it.
-    await app.until('the documents tab', () => /^Documents/.test(document.querySelector('[role=tab][aria-selected=true]')?.innerText ?? ''));
+    await app.until('the documents tab', () => /^Documents/.test(document.querySelector('[role=tab][aria-selected=true]')?.innerText.trim() ?? ''));
     await app.click('Sources', '[role=tablist]');
     await app.sees('4 selected videos');
     await app.until('how far a video was watched', () => !!document.querySelector('[aria-label$=", watched up to 10:00"]'));
